@@ -146,6 +146,42 @@ async function criarPix(config, dados, transporte) {
     transacaoId: String(corpo.IdTransacao), qrCodeId: String(corpo.qrCodeId || '') };
 }
 
+async function cotarPix(config, dados, transporte) {
+  const moeda = String(dados?.moeda || '').trim().toUpperCase();
+  const valor = Number(dados?.valor);
+  if (!/^[A-Z]{3}$/.test(moeda) || !Number.isFinite(valor) || valor <= 0) {
+    throw falha('Moeda ou valor de cotação inválido',
+      'PLUGPAY_COTACAO_INVALIDA', 400);
+  }
+  if (!config?.documentMerchant) {
+    throw falha('Merchant PlugPay não configurado',
+      'PLUGPAY_CREDENCIAIS_INCOMPLETAS', 503);
+  }
+  const token = await autenticar(config, transporte);
+  const corpo = await requisitar(config, '/v1/partners/transactionPix/quote', {
+    method: 'POST', token, body: {
+      originCurrencie: moeda,
+      value: valor,
+      documentMerchant: config.documentMerchant
+    }
+  }, transporte);
+  const valorOrigem = Number(corpo.value ?? corpo.valorOrigem ?? valor);
+  const valorBRL = Number(corpo.valueBRL ?? corpo.valorEmBRL);
+  const cotacaoInformada = Number(corpo.cotacao ?? corpo.exchangeRate ?? corpo.rate);
+  const cotacao = Number.isFinite(cotacaoInformada) && cotacaoInformada > 0
+    ? cotacaoInformada
+    : (Number.isFinite(valorBRL) && valorOrigem > 0 ? valorBRL / valorOrigem : NaN);
+  if (!Number.isFinite(cotacao) || cotacao <= 0) {
+    throw falha('Resposta de cotação PlugPay incompleta', 'PLUGPAY_RESPOSTA_INVALIDA');
+  }
+  return {
+    moeda_origem: moeda,
+    valor_origem: valorOrigem,
+    cotacao,
+    valor_brl: Number.isFinite(valorBRL) ? valorBRL : valorOrigem * cotacao
+  };
+}
+
 async function consultarPix(config, referencia, transporte) {
   if (!/^[A-Za-z0-9_-]{8,120}$/.test(String(referencia || ''))) {
     throw falha('Referência PlugPay inválida', 'PLUGPAY_REFERENCIA_INVALIDA', 400);
@@ -183,5 +219,6 @@ async function consultarPix(config, referencia, transporte) {
 function limparCacheTokens() { CACHE_TOKENS.clear(); }
 
 module.exports = {
-  BASES, autenticar, criarPix, consultarPix, requisitar, limparCacheTokens
+  BASES, autenticar, cotarPix, criarPix, consultarPix, requisitar,
+  limparCacheTokens
 };

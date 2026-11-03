@@ -3,9 +3,10 @@
 const assert = require('assert');
 const path = require('path');
 const dotenv = require('dotenv');
+const express = require('express');
 const mysql = require('mysql2/promise');
 const {
-  autenticar, criarPix, consultarPix, limparCacheTokens
+  autenticar, cotarPix, criarPix, consultarPix, limparCacheTokens
 } = require('./cliente-plugpay');
 const { criarCobrancaPedidoPlugPay } = require('./plugpay-pix');
 const {
@@ -39,6 +40,9 @@ async function executar() {
     if (url.endsWith('/auth/token')) return resposta(200, {
       token: 'token-ficticio', refresh_token: 'refresh-ficticio'
     });
+    if (url.endsWith('/transactionPix/quote')) return resposta(200, {
+      originCurrencie: 'USD', value: 1, valueBRL: '5.43'
+    });
     if (url.includes('/create')) return resposta(200, {
       IdTransacao: 889, referenciaInterna: 'cb1edd809cb411f1948543742',
       qrCodeId: 'Bcb1edd809cb411f1948543742', qrCodeCopiaCola: '000201teste'
@@ -51,9 +55,46 @@ async function executar() {
   assert.strictEqual(JSON.parse(chamadas[0].opcoes.body).client_id, 'cliente-ficticio');
   assert.strictEqual(JSON.parse(chamadas[1].opcoes.body).originCurrencie, 'BRL');
   assert.strictEqual(chamadas[1].opcoes.headers.Authorization, 'Bearer token-ficticio');
+  const cotacao = await cotarPix(config, { moeda: 'usd', valor: 1 }, transporte);
+  assert.deepStrictEqual(cotacao, { moeda_origem: 'USD', valor_origem: 1,
+    cotacao: 5.43, valor_brl: 5.43 });
+  const chamadaCotacao = chamadas.find(item => item.url.endsWith('/transactionPix/quote'));
+  assert.deepStrictEqual(JSON.parse(chamadaCotacao.opcoes.body), {
+    originCurrencie: 'USD', value: 1, documentMerchant: 'merchant-ficticio'
+  });
   assert.strictEqual((await consultarPix(config, pix.referencia, transporte)).status, 1);
-  assert.match(chamadas[2].url, /transactionPix\/qrcode\/cb1edd/);
+  assert.match(chamadas.find(item => item.url.includes('/qrcode/')).url,
+    /transactionPix\/qrcode\/cb1edd/);
   assert.strictEqual(chamadas.filter(item => item.url.endsWith('/auth/token')).length, 1);
+  await assert.rejects(() => cotarPix(config, { moeda: 'USD', valor: 0 }, transporte),
+    erro => erro.codigo === 'PLUGPAY_COTACAO_INVALIDA');
+
+  limparCacheTokens();
+  const app = express();
+  app.use(express.json());
+  app.locals.autenticarToken = (req, res, next) => next();
+  app.locals.exigirPermissao = () => (req, res, next) => next();
+  require('./rotas-integracoes')(app, { query: async () => [[]] }, {
+    configuracaoPlugPay: config,
+    transportePlugPay: transporte
+  });
+  const servidor = await new Promise((resolve, reject) => {
+    const instancia = app.listen(0, '127.0.0.1', () => resolve(instancia));
+    instancia.once('error', reject);
+  });
+  try {
+    const respostaHttp = await fetch(
+      `http://127.0.0.1:${servidor.address().port}/api/pagamentos/plugpay/cotacao`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ moeda: 'USD', valor: 1 }) });
+    assert.strictEqual(respostaHttp.status, 200);
+    const corpoHttp = await respostaHttp.json();
+    assert.strictEqual(corpoHttp.cotacao, 5.43);
+    assert.strictEqual(corpoHttp.valor_brl, 5.43);
+  } finally {
+    await new Promise((resolve, reject) =>
+      servidor.close(error => error ? reject(error) : resolve()));
+  }
 
   limparCacheTokens();
   const chamadasFallback = [];

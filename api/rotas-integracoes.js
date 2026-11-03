@@ -12,6 +12,7 @@ const {
   processarWebhookSicoob
 } = require('./sicoob-pix');
 const { criarCobrancaPedidoPlugPay } = require('./plugpay-pix');
+const { cotarPix } = require('./cliente-plugpay');
 const {
   autenticacaoWebhookValida,
   receberWebhookPlugPay
@@ -334,6 +335,23 @@ module.exports = function registrarRotasIntegracoes(app, pool, opcoes = {}) {
       const config = opcoes.configuracaoPlugPay || await obterConfiguracaoPlugPay(pool);
       return res.json({ ok: true, disponivel: Boolean(config.habilitado),
         codigo: config.habilitado ? 'PRONTO' : 'CONFIGURACAO_PENDENTE' });
+    });
+
+  app.post('/api/pagamentos/plugpay/cotacao', autenticarToken,
+    exigirPermissao('FINANCEIRO', 'visualizar'), async (req, res) => {
+      try {
+        const config = opcoes.configuracaoPlugPay || await obterConfiguracaoPlugPay(pool);
+        const resultado = await cotarPix(config, {
+          moeda: req.body?.moeda,
+          valor: req.body?.valor
+        }, opcoes.transportePlugPay);
+        return res.json({ ok: true, ...resultado });
+      } catch (error) {
+        const status = Number(error.status) || 500;
+        return res.status(status).json({ ok: false,
+          error: status >= 500 ? 'Cotação PlugPay indisponível' : error.message,
+          codigo: error.codigo || 'ERRO_COTACAO_PLUGPAY' });
+      }
     });
 
   app.post('/api/pedidos/:id/pagamentos/plugpay', autenticarToken,

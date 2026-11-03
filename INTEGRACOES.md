@@ -120,7 +120,8 @@ ser copiadas para o repositório.
 O guia transacional v2.3, de 14/10/2026, define sandbox em
 `https://apisandbox.plugpayapi.com`, produção em `https://api.plugpayapi.com`,
 autenticação em `POST /v1/partners/auth/token`, criação Pix em
-`POST /v1/partners/transactionPix/create` e consulta em
+`POST /v1/partners/transactionPix/create`, cotação cambial em
+`POST /v1/partners/transactionPix/quote` e consulta em
 `GET /v1/partners/transactionPix/status/{referenciaInterna}`. Em 27/10/2026,
 o sandbox respondeu `Cannot GET` nessa rota, enquanto
 `GET /v1/partners/transactionPix/qrcode/{referenciaInterna}` retornou a transação
@@ -129,6 +130,12 @@ fallback compatível com o manual. A Central possui
 conector para criar e consultar Pix, valida referência, valor e moeda, e aplica
 a confirmação pela base financeira idempotente. Timeout de criação fica como
 estado incerto e bloqueia uma segunda cobrança automática.
+
+A rota de cotação foi informada diretamente pela PlugPay em 03/11/2026, pois
+não constava no guia v2.3 recebido. Ela recebe moeda de origem, valor e documento
+do merchant. A Central expõe a operação autenticada em
+`POST /api/pagamentos/plugpay/cotacao`, sem devolver token ou credenciais. Para
+consultar a taxa atual de USD, envia `moeda: "USD"` e `valor: 1`.
 
 O token de acesso dura 60 minutos e o refresh token, 24 horas. A Central mantém
 o token somente em memória, renova com margem de um minuto e volta à autenticação
