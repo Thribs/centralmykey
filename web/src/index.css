@@ -1,9 +1,10 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
+  color-scheme: light dark;
   font-family: Inter, Arial, sans-serif;
-  color: #181b35;
-  background: #f7f8ff;
+  color: light-dark(#181b35, #eef0ff);
+  background: light-dark(#f7f8ff, #121626);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -15,7 +16,7 @@
 
 html {
   min-width: 320px;
-  background: #f7f8ff;
+  background: light-dark(#f7f8ff, #121626);
 }
 
 body {
@@ -27,4 +28,12 @@ body {
 button,
 input {
   font-family: inherit;
+}
+
+:root[data-tema='claro'] {
+  color-scheme: light;
+}
+
+:root[data-tema='escuro'] {
+  color-scheme: dark;
 }

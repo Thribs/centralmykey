@@ -10,7 +10,31 @@ import { buscarSessao, fazerLogin, trocarSenha } from './api';
 import Painel from './Painel';
 import './App.css';
 
-function Login({ aoEntrar }) {
+const chaveTema = 'central_mykey_tema';
+
+function lerTema() {
+  try {
+    const tema = localStorage.getItem(chaveTema);
+    return ['claro', 'escuro'].includes(tema) ? tema : 'sistema';
+  } catch {
+    return 'sistema';
+  }
+}
+
+function SeletorTema({ tema, aoAlterar }) {
+  return (
+    <label className="seletor-tema">
+      Tema
+      <select aria-label="Tema" value={tema} onChange={evento => aoAlterar(evento.target.value)}>
+        <option value="sistema">Sistema</option>
+        <option value="claro">Claro</option>
+        <option value="escuro">Escuro</option>
+      </select>
+    </label>
+  );
+}
+
+function Login({ aoEntrar, seletorTema }) {
   const [login, setLogin] = useState('');
   const [senha, setSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
@@ -48,6 +72,7 @@ function Login({ aoEntrar }) {
     <main className="login-page">
       <section className="login-panel">
         <div className="login-card">
+          {seletorTema}
           <div className="logo-window">
             <img
               src="/logo-mykey.jpeg"
@@ -133,7 +158,7 @@ function Login({ aoEntrar }) {
   );
 }
 
-function TrocaSenha({ usuario, aoConcluir, aoSair }) {
+function TrocaSenha({ usuario, aoConcluir, aoSair, seletorTema }) {
   const [senhaAtual, setSenhaAtual] = useState('');
   const [novaSenha, setNovaSenha] = useState('');
   const [confirmacao, setConfirmacao] = useState('');
@@ -183,6 +208,7 @@ function TrocaSenha({ usuario, aoConcluir, aoSair }) {
     <main className="login-page">
       <section className="login-panel">
         <div className="login-card password-card">
+          {seletorTema}
           <div className="logo-window">
             <img
               src="/logo-mykey.jpeg"
@@ -301,6 +327,22 @@ function Carregando() {
 }
 
 export default function App() {
+  const [tema, setTema] = useState(lerTema);
+
+  useEffect(() => {
+    document.documentElement.dataset.tema = tema;
+  }, [tema]);
+
+  function alterarTema(preferencia) {
+    setTema(preferencia);
+    try {
+      localStorage.setItem(chaveTema, preferencia);
+    } catch {
+      // A seleção continua valendo nesta sessão.
+    }
+  }
+
+  const seletorTema = <SeletorTema tema={tema} aoAlterar={alterarTema} />;
   const [sessao, setSessao] = useState(null);
   const [trocaObrigatoria, setTrocaObrigatoria] = useState(
     () => localStorage.getItem('central_mykey_troca_senha') === '1'
@@ -346,7 +388,7 @@ export default function App() {
   }
 
   if (!sessao) {
-    return <Login aoEntrar={entrar} />;
+    return <Login aoEntrar={entrar} seletorTema={seletorTema} />;
   }
 
   if (trocaObrigatoria) {
@@ -354,6 +396,7 @@ export default function App() {
       <TrocaSenha
         usuario={sessao.usuario}
         aoConcluir={concluirTroca}
+        seletorTema={seletorTema}
         aoSair={sair}
       />
     );
@@ -363,6 +406,7 @@ export default function App() {
     <Painel
       usuario={sessao.usuario}
       permissoes={sessao.permissoes || []}
+      seletorTema={seletorTema}
       aoSair={sair}
     />
   );

@@ -347,7 +347,8 @@ function Dashboard({ usuario, modulos }) {
 export default function Painel({
   usuario,
   permissoes,
-  aoSair
+  aoSair,
+  seletorTema
 }) {
   const [moduloAtivo, setModuloAtivo] = useState('DASHBOARD');
   const [menuAberto, setMenuAberto] = useState(false);
@@ -534,6 +535,7 @@ export default function Painel({
           </div>
 
           <div className="topbar-actions">
+            {seletorTema}
             <div className="global-search-wrap">
               <label className="global-search">
                 <Search size={18} />
