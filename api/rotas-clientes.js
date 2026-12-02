@@ -74,12 +74,15 @@ function dataValida(valor) {
 function erroValidacaoCliente(dados, atualizacao = false) {
   const nome = texto(dados.nome);
   const telefone = normalizarTelefone(dados.telefone);
+  const whatsapp = texto(dados.whatsapp);
+  const whatsappNormalizado = whatsapp ? normalizarTelefone(whatsapp) : null;
   const cpf = texto(dados.cpf);
   const cnpj = texto(dados.cnpj);
   const cpfNormalizado = cpf ? somenteNumeros(cpf) : null;
   const cnpjNormalizado = cnpj ? somenteNumeros(cnpj) : null;
 
   if (!nome || !telefone) return 'Nome e telefone são obrigatórios';
+  if (whatsapp && !whatsappNormalizado) return 'WhatsApp inválido';
   if (cpfNormalizado && !validarCPF(cpfNormalizado)) return 'CPF inválido';
   if (cnpjNormalizado && !validarCNPJ(cnpjNormalizado)) return 'CNPJ inválido';
 
@@ -197,17 +200,28 @@ module.exports = function registrarRotasClientes(app, pool) {
       try {
         const busca = String(req.query.busca || '').trim();
         const numeros = somenteNumeros(busca);
+        const limite = Math.min(200, Math.max(1,
+          Number.parseInt(req.query.limite, 10) || 200));
+        const somenteAtivos = String(req.query.somente_ativos || '') === '1';
         const params = [];
-        let filtro = '';
+        const filtros = [];
         if (busca) {
-          filtro = `WHERE c.nome LIKE ? OR c.email LIKE ?
-            OR c.telefone_normalizado LIKE ? OR c.cpf_normalizado LIKE ?
-            OR c.cnpj_normalizado LIKE ?`;
-          params.push(`%${busca}%`, `%${busca}%`, `%${numeros}%`,
-            `%${numeros}%`, `%${numeros}%`);
+          const campos = ['c.nome LIKE ?', 'c.nome_fantasia LIKE ?', 'c.email LIKE ?'];
+          const termo = `%${busca.replace(/[!%_]/g, '!$&')}%`;
+          params.push(termo, termo, termo);
+          if (numeros.length >= 3 && /^[\d\s()+./-]+$/.test(busca)) {
+            campos.push('c.telefone_normalizado LIKE ?', 'c.whatsapp_normalizado LIKE ?',
+              'c.cpf_normalizado LIKE ?', 'c.cnpj_normalizado LIKE ?');
+            params.push(...Array(4).fill(`%${numeros}%`));
+          }
+          filtros.push(`(${campos.map(campo => `${campo} ESCAPE '!'`).join(' OR ')})`);
         }
+        if (somenteAtivos) filtros.push('c.ativo = 1');
+        const filtro = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
         const [rows] = await pool.query(
-          `SELECT c.id, c.nome, c.telefone, c.telefone_normalizado,
+          `SELECT c.id, c.nome, c.nome_fantasia,
+                  c.telefone, c.telefone_normalizado,
+                  c.whatsapp, c.whatsapp_normalizado,
                   c.cpf, c.cnpj, c.email, c.cidade, c.cadastro_status,
                   c.tipo_cobranca, c.dia_fechamento,
                   c.prazo_pagamento_dias, c.limite_credito,
@@ -230,7 +244,7 @@ module.exports = function registrarRotasClientes(app, pool) {
              FROM clientes c
              LEFT JOIN cliente_vip v ON v.cliente_id = c.id
              ${filtro}
-            ORDER BY c.id DESC LIMIT 200`,
+            ORDER BY c.nome ASC, c.id DESC LIMIT ${limite}`,
           params
         );
         return res.json({ ok: true, total: rows.length, dados: rows });
@@ -319,26 +333,40 @@ module.exports = function registrarRotasClientes(app, pool) {
       try {
         await connection.beginTransaction();
         const nome = texto(req.body.nome);
+        const nomeFantasia = texto(req.body.nome_fantasia);
         const telefone = texto(req.body.telefone);
         const telefoneNormalizado = normalizarTelefone(telefone);
+        const whatsapp = texto(req.body.whatsapp);
+        const whatsappNormalizado = whatsapp ? normalizarTelefone(whatsapp) : null;
         const cpf = texto(req.body.cpf);
         const cnpj = texto(req.body.cnpj);
         const cpfNormalizado = cpf ? somenteNumeros(cpf) : null;
         const cnpjNormalizado = cnpj ? somenteNumeros(cnpj) : null;
         const [duplicados] = await connection.query(
-          `SELECT id, nome FROM clientes
-            WHERE telefone_normalizado = ?
-               OR (? IS NOT NULL AND cpf_normalizado = ?)
-               OR (? IS NOT NULL AND cnpj_normalizado = ?)
+          `SELECT c.id, c.nome, c.nome_fantasia, c.telefone, c.whatsapp,
+                  c.cpf, c.cnpj, c.email, c.cidade, c.cadastro_status,
+                  c.tipo_cobranca, c.ativo,
+                  CASE WHEN v.status = 'ATIVO'
+                    AND (v.proximo_vencimento IS NULL
+                      OR v.proximo_vencimento >= CURDATE())
+                    THEN 1 ELSE 0 END AS vip_elegivel
+             FROM clientes c
+             LEFT JOIN cliente_vip v ON v.cliente_id = c.id
+            WHERE c.telefone_normalizado IN (?, ?)
+               OR c.whatsapp_normalizado IN (?, ?)
+               OR (? IS NOT NULL AND c.cpf_normalizado = ?)
+               OR (? IS NOT NULL AND c.cnpj_normalizado = ?)
             LIMIT 1 FOR UPDATE`,
-          [telefoneNormalizado, cpfNormalizado, cpfNormalizado,
+          [telefoneNormalizado, whatsappNormalizado,
+            telefoneNormalizado, whatsappNormalizado,
+            cpfNormalizado, cpfNormalizado,
             cnpjNormalizado, cnpjNormalizado]
         );
         if (duplicados.length) {
           await connection.rollback();
           return res.status(409).json({
             ok: false,
-            error: 'Telefone, CPF ou CNPJ já cadastrado',
+            error: 'Telefone, WhatsApp, CPF ou CNPJ já cadastrado',
             cliente: duplicados[0]
           });
         }
@@ -356,12 +384,14 @@ module.exports = function registrarRotasClientes(app, pool) {
           ? null : Number(entrada.limite_credito);
         const [resultado] = await connection.query(
           `INSERT INTO clientes (
-             nome, telefone, telefone_normalizado, cpf, cpf_normalizado,
+             nome, nome_fantasia, telefone, telefone_normalizado,
+             whatsapp, whatsapp_normalizado, cpf, cpf_normalizado,
              cnpj, cnpj_normalizado, email, cidade, cadastro_status,
              tipo_cobranca, dia_fechamento, prazo_pagamento_dias,
              limite_credito, credito_status, credito_observacao
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [nome, telefone, telefoneNormalizado, cpf, cpfNormalizado,
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [nome, nomeFantasia, telefone, telefoneNormalizado,
+            whatsapp, whatsappNormalizado, cpf, cpfNormalizado,
             cnpj, cnpjNormalizado, texto(req.body.email),
             texto(req.body.cidade), cadastroStatus, entrada.tipo_cobranca,
             diaFechamento, prazoPagamento, limiteCredito,
@@ -370,6 +400,19 @@ module.exports = function registrarRotasClientes(app, pool) {
         const clienteId = resultado.insertId;
         let vip = null;
         if (req.body.vip === true) vip = await salvarVip(connection, clienteId, req.body);
+        const [[clienteCriado]] = await connection.query(
+          `SELECT c.id, c.nome, c.nome_fantasia, c.telefone, c.whatsapp,
+                  c.cpf, c.cnpj, c.email, c.cidade, c.cadastro_status,
+                  c.tipo_cobranca, c.ativo,
+                  CASE WHEN v.status = 'ATIVO'
+                    AND (v.proximo_vencimento IS NULL
+                      OR v.proximo_vencimento >= CURDATE())
+                    THEN 1 ELSE 0 END AS vip_elegivel
+             FROM clientes c
+             LEFT JOIN cliente_vip v ON v.cliente_id = c.id
+            WHERE c.id = ? LIMIT 1`,
+          [clienteId]
+        );
         await registrarAuditoria(connection, req, 'CRIAR_CLIENTE', clienteId,
           `Cliente ${nome} cadastrado`, null,
           { nome, telefone_normalizado: telefoneNormalizado, cadastro_status: cadastroStatus,
@@ -384,12 +427,13 @@ module.exports = function registrarRotasClientes(app, pool) {
           ok: true,
           mensagem: 'Cliente cadastrado com sucesso',
           cliente_id: clienteId,
-          cadastro_status: cadastroStatus
+          cadastro_status: cadastroStatus,
+          cliente: clienteCriado
         });
       } catch (error) {
         await connection.rollback();
         if (error.code === 'ER_DUP_ENTRY') {
-          return res.status(409).json({ ok: false, error: 'Telefone, CPF ou CNPJ já cadastrado' });
+          return res.status(409).json({ ok: false, error: 'Telefone, WhatsApp, CPF ou CNPJ já cadastrado' });
         }
         console.error('Erro ao cadastrar cliente:', error);
         return res.status(error.status || 500).json({
@@ -425,33 +469,42 @@ module.exports = function registrarRotasClientes(app, pool) {
         }
         const antes = clientes[0];
         const nome = texto(req.body.nome);
+        const nomeFantasia = texto(req.body.nome_fantasia);
         const telefone = texto(req.body.telefone);
         const telefoneNormalizado = normalizarTelefone(telefone);
+        const whatsapp = texto(req.body.whatsapp);
+        const whatsappNormalizado = whatsapp ? normalizarTelefone(whatsapp) : null;
         const cpf = texto(req.body.cpf);
         const cnpj = texto(req.body.cnpj);
         const cpfNormalizado = cpf ? somenteNumeros(cpf) : null;
         const cnpjNormalizado = cnpj ? somenteNumeros(cnpj) : null;
         const [duplicados] = await connection.query(
           `SELECT id, nome FROM clientes WHERE id <> ? AND (
-             telefone_normalizado = ?
+             telefone_normalizado IN (?, ?)
+             OR whatsapp_normalizado IN (?, ?)
              OR (? IS NOT NULL AND cpf_normalizado = ?)
              OR (? IS NOT NULL AND cnpj_normalizado = ?)) LIMIT 1 FOR UPDATE`,
-          [id, telefoneNormalizado, cpfNormalizado, cpfNormalizado,
+          [id, telefoneNormalizado, whatsappNormalizado,
+            telefoneNormalizado, whatsappNormalizado,
+            cpfNormalizado, cpfNormalizado,
             cnpjNormalizado, cnpjNormalizado]
         );
         if (duplicados.length) {
           await connection.rollback();
           return res.status(409).json({
             ok: false,
-            error: 'Telefone, CPF ou CNPJ já utilizado por outro cliente',
+            error: 'Telefone, WhatsApp, CPF ou CNPJ já utilizado por outro cliente',
             cliente: duplicados[0]
           });
         }
         const semanal = req.body.tipo_cobranca === 'FATURAMENTO_SEMANAL';
         const depois = {
           nome,
+          nome_fantasia: nomeFantasia,
           telefone,
           telefone_normalizado: telefoneNormalizado,
+          whatsapp,
+          whatsapp_normalizado: whatsappNormalizado,
           cpf,
           cpf_normalizado: cpfNormalizado,
           cnpj,
@@ -469,7 +522,8 @@ module.exports = function registrarRotasClientes(app, pool) {
           credito_observacao: texto(req.body.credito_observacao)
         };
         await connection.query(
-          `UPDATE clientes SET nome=?, telefone=?, telefone_normalizado=?,
+          `UPDATE clientes SET nome=?, nome_fantasia=?,
+             telefone=?, telefone_normalizado=?, whatsapp=?, whatsapp_normalizado=?,
              cpf=?, cpf_normalizado=?, cnpj=?, cnpj_normalizado=?, email=?,
              cidade=?, cadastro_status=?, tipo_cobranca=?, dia_fechamento=?,
              prazo_pagamento_dias=?, limite_credito=?, credito_status=?,
@@ -485,7 +539,7 @@ module.exports = function registrarRotasClientes(app, pool) {
       } catch (error) {
         await connection.rollback();
         if (error.code === 'ER_DUP_ENTRY') {
-          return res.status(409).json({ ok: false, error: 'Telefone, CPF ou CNPJ já utilizado por outro cliente' });
+          return res.status(409).json({ ok: false, error: 'Telefone, WhatsApp, CPF ou CNPJ já utilizado por outro cliente' });
         }
         console.error('Erro ao atualizar cliente:', error);
         return res.status(error.status || 500).json({

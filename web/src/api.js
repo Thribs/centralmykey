@@ -17,6 +17,7 @@ export async function lerResposta(resposta) {
     erro.status = resposta.status;
     erro.codigo = dados.codigo || null;
     erro.requestId = requestId;
+    erro.dados = dados;
     throw erro;
   }
 
@@ -540,9 +541,11 @@ export async function alterarStatusSenha(token, senhaId, ativo) {
 }
 
 
-export async function listarClientes(token, busca = '') {
+export async function listarClientes(token, busca = '', opcoes = {}) {
   const parametros = new URLSearchParams();
   if (busca) parametros.set('busca', busca);
+  if (opcoes.limite) parametros.set('limite', String(opcoes.limite));
+  if (opcoes.somenteAtivos) parametros.set('somente_ativos', '1');
 
   const resposta = await requisitar(
     `${API_URL}/api/clientes?${parametros.toString()}`,

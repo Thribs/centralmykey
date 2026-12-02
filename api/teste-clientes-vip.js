@@ -128,7 +128,9 @@ async function executar() {
 
     const criado = await requisitar(`${api.url}/api/clientes`, json({
       nome: marcador,
+      nome_fantasia: `FANTASIA ${sufixo}`,
       telefone,
+      whatsapp: `5598${sufixo}`,
       cpf,
       email: `cliente-${sufixo}@teste.invalid`,
       cidade: 'Cidade de Teste',
@@ -146,6 +148,7 @@ async function executar() {
     assert.strictEqual(criado.resposta.status, 201);
     assert.strictEqual(criado.corpo.ok, true);
     assert.strictEqual(criado.corpo.cadastro_status, 'COMPLETO');
+    assert.strictEqual(criado.corpo.cliente.nome_fantasia, `FANTASIA ${sufixo}`);
     clienteId = criado.corpo.cliente_id;
 
     const duplicado = await requisitar(`${api.url}/api/clientes`, json({
@@ -173,6 +176,18 @@ async function executar() {
     assert.strictEqual(Number(lista.corpo.dados[0].vip_elegivel), 1);
     assert.strictEqual(Number(lista.corpo.dados[0].credito_comprometido_brl), 75);
 
+    const listaFantasia = await requisitar(
+      `${api.url}/api/clientes?busca=${encodeURIComponent(`FANTASIA ${sufixo}`)}`
+    );
+    assert.strictEqual(listaFantasia.corpo.total, 1);
+    assert.strictEqual(listaFantasia.corpo.dados[0].id, clienteId);
+
+    const listaWhatsapp = await requisitar(
+      `${api.url}/api/clientes?busca=${encodeURIComponent(`(98) ${sufixo}`)}`
+    );
+    assert.strictEqual(listaWhatsapp.corpo.total, 1);
+    assert.strictEqual(listaWhatsapp.corpo.dados[0].id, clienteId);
+
     const detalhe = await requisitar(`${api.url}/api/clientes/${clienteId}`);
     assert.strictEqual(detalhe.resposta.status, 200);
     assert.strictEqual(Number(detalhe.corpo.cliente.valor_mensalidade), 99.9);
@@ -184,7 +199,9 @@ async function executar() {
 
     const dadosEdicao = {
       nome: `${marcador} EDITADO`,
+      nome_fantasia: `FANTASIA EDITADA ${sufixo}`,
       telefone,
+      whatsapp: `5598${sufixo}`,
       cpf,
       cnpj: '',
       email: `editado-${sufixo}@teste.invalid`,

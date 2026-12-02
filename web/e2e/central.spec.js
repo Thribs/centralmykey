@@ -362,7 +362,8 @@ test('formulários GM permanecem acessíveis em celular tablet e desktop', async
 
     await page.getByRole('button', { name: 'Novo pedido' }).click();
     let modal = page.getByRole('dialog', { name: 'Novo pedido' });
-    await modal.locator('select[name="cliente_id"]').selectOption('720001');
+    await modal.getByLabel('Buscar cliente').fill('CLIENTE RESPONSIVO');
+    await modal.getByRole('button', { name: /CLIENTE RESPONSIVO E2E/ }).click();
     await expect(modal.locator('select[name="servico_id"] option', {
       hasText: 'Senha GM'
     })).toContainText('VIP BRL 50');
@@ -428,8 +429,9 @@ test('pedido pós-pago respeita o limite de crédito BRL', async ({ page }) => {
   await abrirModulo(page, 'Pedidos e senhas', 1280);
   await page.getByRole('button', { name: 'Novo pedido' }).click();
   const modal = page.getByRole('dialog', { name: 'Novo pedido' });
-  await modal.locator('select[name="cliente_id"]')
-    .selectOption(String(contexto.cliente_id));
+  await modal.getByLabel('Buscar cliente').fill(contexto.cliente_nome);
+  await modal.getByRole('button', { name: new RegExp(contexto.cliente_nome) })
+    .click();
   await modal.locator('select[name="servico_id"]')
     .selectOption(String(contexto.servico_id));
   await modal.getByLabel('Chassi').fill(contexto.chassi);

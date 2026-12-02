@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Plus, Search, X } from 'lucide-react';
 import {
+  cadastrarCliente,
   criarPedido,
   listarClientes,
   listarServicos
@@ -24,6 +25,35 @@ const INICIAL = {
   pagador_email: ''
 };
 
+const CLIENTE_INICIAL = {
+  nome: '',
+  nome_fantasia: '',
+  telefone: '',
+  whatsapp: '',
+  cpf: '',
+  cnpj: '',
+  email: '',
+  cidade: ''
+};
+
+function somenteNumeros(valor) {
+  return String(valor || '').replace(/\D/g, '');
+}
+
+function cadastroComBusca(busca) {
+  const valor = busca.trim();
+  const numeros = somenteNumeros(valor);
+  const cadastro = { ...CLIENTE_INICIAL };
+
+  if (numeros.length === 11) cadastro.cpf = valor;
+  else if (numeros.length === 14) cadastro.cnpj = valor;
+  else if (numeros.length >= 8 && numeros.length <= 13) {
+    cadastro.telefone = valor;
+  } else if (valor) cadastro.nome = valor;
+
+  return cadastro;
+}
+
 function precoParaCliente(servico, cliente) {
   const temPrecoVip = servico.preco_vip !== null &&
     servico.preco_vip !== undefined && servico.preco_vip !== '';
@@ -34,45 +64,175 @@ function precoParaCliente(servico, cliente) {
   };
 }
 
-export default function NovoPedido({
-  token,
-  aoFechar,
-  aoCriado
+function identificacaoCliente(cliente) {
+  return cliente.cpf || cliente.cnpj ||
+    cliente.whatsapp || cliente.telefone || 'Sem documento';
+}
+
+function CadastroRapidoCliente({
+  busca,
+  erro,
+  duplicado,
+  salvando,
+  aoCancelar,
+  aoSelecionarDuplicado,
+  aoSalvar
 }) {
+  const [dados, setDados] = useState(() => cadastroComBusca(busca));
+  const [erroLocal, setErroLocal] = useState('');
+
+  function alterar(evento) {
+    const { name, value } = evento.target;
+    setDados(atual => ({ ...atual, [name]: value }));
+    setErroLocal('');
+  }
+
+  function salvar() {
+    if (!dados.nome.trim() || !somenteNumeros(dados.telefone)) {
+      setErroLocal('Nome e telefone são obrigatórios.');
+      return;
+    }
+    aoSalvar(dados);
+  }
+
+  return (
+    <div className="quick-client-card">
+      <div className="quick-client-heading">
+        <div>
+          <strong>Cadastrar novo cliente</strong>
+          <small>Os dados já preenchidos no pedido serão preservados.</small>
+        </div>
+        <button type="button" onClick={aoCancelar} aria-label="Voltar à busca">
+          <X size={17} />
+        </button>
+      </div>
+
+      {(erroLocal || erro) && (
+        <div className="vault-error">{erroLocal || erro}</div>
+      )}
+
+      {duplicado && (
+        <div className="quick-client-duplicate">
+          <div>
+            <strong>Este cliente já está cadastrado</strong>
+            <small>{duplicado.nome} · {identificacaoCliente(duplicado)}</small>
+          </div>
+          <button type="button" onClick={() => aoSelecionarDuplicado(duplicado)}>
+            Selecionar cliente
+          </button>
+        </div>
+      )}
+
+      <div className="quick-client-grid">
+        <label className="wide">
+          Nome ou razão social
+          <input autoFocus name="nome" value={dados.nome} onChange={alterar} />
+        </label>
+        <label>
+          Nome fantasia
+          <input name="nome_fantasia" value={dados.nome_fantasia} onChange={alterar} />
+        </label>
+        <label>
+          Telefone
+          <input name="telefone" value={dados.telefone} onChange={alterar} inputMode="tel" />
+        </label>
+        <label>
+          WhatsApp
+          <input name="whatsapp" value={dados.whatsapp} onChange={alterar} inputMode="tel" />
+        </label>
+        <label>
+          CPF
+          <input name="cpf" value={dados.cpf} onChange={alterar} inputMode="numeric" maxLength="14" />
+        </label>
+        <label>
+          CNPJ
+          <input name="cnpj" value={dados.cnpj} onChange={alterar} inputMode="numeric" maxLength="18" />
+        </label>
+        <label>
+          E-mail
+          <input type="email" name="email" value={dados.email} onChange={alterar} />
+        </label>
+        <label className="wide">
+          Cidade
+          <input name="cidade" value={dados.cidade} onChange={alterar} />
+        </label>
+      </div>
+
+      <div className="quick-client-actions">
+        <button type="button" className="vault-secondary" onClick={aoCancelar}>
+          Voltar à busca
+        </button>
+        <button type="button" className="vault-primary" onClick={salvar} disabled={salvando}>
+          {salvando ? 'Cadastrando...' : 'Cadastrar e selecionar'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function NovoPedido({ token, aoFechar, aoCriado }) {
   const [formulario, setFormulario] = useState(INICIAL);
-  const [clientes, setClientes] = useState([]);
   const [servicos, setServicos] = useState([]);
+  const [clienteSelecionado, setClienteSelecionado] = useState(null);
+  const [buscaCliente, setBuscaCliente] = useState('');
+  const [resultadosCliente, setResultadosCliente] = useState([]);
+  const [buscandoCliente, setBuscandoCliente] = useState(false);
+  const [buscaConcluida, setBuscaConcluida] = useState(false);
+  const [listaAberta, setListaAberta] = useState(false);
+  const [cadastroRapido, setCadastroRapido] = useState(false);
+  const [salvandoCliente, setSalvandoCliente] = useState(false);
+  const [erroCliente, setErroCliente] = useState('');
+  const [clienteDuplicado, setClienteDuplicado] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const [compradorEhCliente, setCompradorEhCliente] = useState(true);
   const [pagadorEhComprador, setPagadorEhComprador] = useState(true);
+  const buscaAtual = useRef(0);
+
   const servicoSelecionado = servicos.find(
     item => String(item.id) === String(formulario.servico_id)
-  ) || null;
-  const clienteSelecionado = clientes.find(
-    item => String(item.id) === String(formulario.cliente_id)
   ) || null;
   const exigeDocumento = Boolean(Number(servicoSelecionado?.exige_documento));
   const documentoClienteAusente = exigeDocumento && compradorEhCliente &&
     clienteSelecionado && !clienteSelecionado.cpf && !clienteSelecionado.cnpj;
 
   useEffect(() => {
-    Promise.all([
-      listarClientes(token),
-      listarServicos(token)
-    ])
-      .then(([respostaClientes, respostaServicos]) => {
-        setClientes(
-          (respostaClientes.dados || []).filter(item => item.ativo)
-        );
-        setServicos(
-          (respostaServicos.dados || []).filter(item => item.ativo)
-        );
+    listarServicos(token)
+      .then(resposta => {
+        setServicos((resposta.dados || []).filter(item => item.ativo));
       })
       .catch(falha => setErro(falha.message))
       .finally(() => setCarregando(false));
   }, [token]);
+
+  useEffect(() => {
+    const termo = buscaCliente.trim();
+    if (clienteSelecionado || cadastroRapido || termo.length < 3) return undefined;
+
+    const numeroBusca = buscaAtual.current + 1;
+    buscaAtual.current = numeroBusca;
+    const temporizador = window.setTimeout(async () => {
+      setBuscandoCliente(true);
+      setBuscaConcluida(false);
+      try {
+        const resposta = await listarClientes(token, termo, {
+          limite: 20,
+          somenteAtivos: true
+        });
+        if (buscaAtual.current !== numeroBusca) return;
+        setResultadosCliente(resposta.dados || []);
+        setBuscaConcluida(true);
+        setListaAberta(true);
+      } catch (falha) {
+        if (buscaAtual.current === numeroBusca) setErro(falha.message);
+      } finally {
+        if (buscaAtual.current === numeroBusca) setBuscandoCliente(false);
+      }
+    }, 300);
+
+    return () => window.clearTimeout(temporizador);
+  }, [buscaCliente, cadastroRapido, clienteSelecionado, token]);
 
   function alterar(evento) {
     const { name, value } = evento.target;
@@ -87,15 +247,80 @@ export default function NovoPedido({
     });
   }
 
+  function alterarBuscaCliente(evento) {
+    const valor = evento.target.value;
+    setBuscaCliente(valor);
+    setErro('');
+    if (valor.trim().length < 3) {
+      buscaAtual.current += 1;
+      setResultadosCliente([]);
+      setBuscaConcluida(false);
+      setBuscandoCliente(false);
+    }
+  }
+
+  function selecionarCliente(cliente) {
+    setClienteSelecionado(cliente);
+    setFormulario(atual => ({ ...atual, cliente_id: String(cliente.id) }));
+    setBuscaCliente('');
+    setResultadosCliente([]);
+    setListaAberta(false);
+    setCadastroRapido(false);
+    setErroCliente('');
+    setClienteDuplicado(null);
+  }
+
+  function trocarCliente() {
+    setClienteSelecionado(null);
+    setFormulario(atual => ({ ...atual, cliente_id: '' }));
+    setBuscaCliente('');
+    setBuscaConcluida(false);
+  }
+
+  function abrirCadastroRapido() {
+    setListaAberta(false);
+    setErroCliente('');
+    setClienteDuplicado(null);
+    setCadastroRapido(true);
+  }
+
+  async function salvarCliente(dados) {
+    setSalvandoCliente(true);
+    setErroCliente('');
+    setClienteDuplicado(null);
+    try {
+      const resposta = await cadastrarCliente(token, dados);
+      selecionarCliente(resposta.cliente || {
+        ...dados,
+        id: resposta.cliente_id,
+        ativo: 1,
+        vip_elegivel: 0
+      });
+    } catch (falha) {
+      setErroCliente(falha.message);
+      if (falha.status === 409 && falha.dados?.cliente) {
+        setClienteDuplicado(falha.dados.cliente);
+      }
+    } finally {
+      setSalvandoCliente(false);
+    }
+  }
+
   async function enviar(evento) {
     evento.preventDefault();
-    setSalvando(true);
     setErro('');
 
+    if (!formulario.cliente_id || !clienteSelecionado) {
+      setErro('Busque e selecione um cliente cadastrado.');
+      return;
+    }
+    if (documentoClienteAusente) {
+      setErro('O cliente selecionado não possui documento para este serviço');
+      return;
+    }
+
+    setSalvando(true);
     try {
-      if (documentoClienteAusente) {
-        throw new Error('O cliente selecionado não possui documento para este serviço');
-      }
       const {
         comprador_nome,
         comprador_documento,
@@ -134,54 +359,110 @@ export default function NovoPedido({
 
   return (
     <div className="vault-overlay">
-      <section
-        className="vault-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="new-order-title"
-      >
+      <section className="vault-modal" role="dialog" aria-modal="true" aria-labelledby="new-order-title">
         <header>
           <div>
             <span>CENTRAL OPERACIONAL</span>
             <h2 id="new-order-title">Novo pedido</h2>
           </div>
-          <button type="button" onClick={aoFechar} aria-label="Fechar">
-            <X size={20} />
-          </button>
+          <button type="button" onClick={aoFechar} aria-label="Fechar"><X size={20} /></button>
         </header>
 
         <form onSubmit={enviar}>
           {erro && <div className="vault-error">{erro}</div>}
-
-          {carregando ? (
-            <p>Carregando clientes e serviços...</p>
-          ) : (
+          {carregando ? <p>Carregando serviços...</p> : (
             <div className="vault-form-grid">
-              <label className="wide">
-                Cliente
-                <select
-                  name="cliente_id"
-                  value={formulario.cliente_id}
-                  onChange={alterar}
-                  required
-                >
-                  <option value="">Selecione o cliente</option>
-                  {clientes.map(cliente => (
-                    <option key={cliente.id} value={cliente.id}>
-                      {cliente.nome} — {cliente.cpf || cliente.cnpj || cliente.telefone}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="wide client-search-field">
+                <span className="vault-field-label">Cliente</span>
+                {clienteSelecionado ? (
+                  <div className="selected-client">
+                    <span><Check size={18} /></span>
+                    <div>
+                      <strong>{clienteSelecionado.nome}</strong>
+                      {clienteSelecionado.nome_fantasia && <span>{clienteSelecionado.nome_fantasia}</span>}
+                      <small>{identificacaoCliente(clienteSelecionado)}</small>
+                    </div>
+                    <button type="button" onClick={trocarCliente}>Trocar</button>
+                  </div>
+                ) : cadastroRapido ? (
+                  <CadastroRapidoCliente
+                    busca={buscaCliente}
+                    erro={erroCliente}
+                    duplicado={clienteDuplicado}
+                    salvando={salvandoCliente}
+                    aoCancelar={() => setCadastroRapido(false)}
+                    aoSelecionarDuplicado={selecionarCliente}
+                    aoSalvar={salvarCliente}
+                  />
+                ) : (
+                  <div
+                    className="client-search-control"
+                    onBlur={evento => {
+                      if (!evento.currentTarget.contains(evento.relatedTarget)) {
+                        setListaAberta(false);
+                      }
+                    }}
+                  >
+                    <div className="client-search-input">
+                      <Search size={18} />
+                      <input
+                        autoFocus
+                        aria-label="Buscar cliente"
+                        value={buscaCliente}
+                        onChange={alterarBuscaCliente}
+                        onFocus={() => setListaAberta(true)}
+                        placeholder="Nome, fantasia, telefone, WhatsApp, CPF ou CNPJ"
+                        autoComplete="off"
+                      />
+                      {buscandoCliente && <small>Buscando...</small>}
+                    </div>
+                    {buscaCliente.trim().length > 0 && buscaCliente.trim().length < 3 && (
+                      <small className="client-search-hint">Digite pelo menos 3 caracteres.</small>
+                    )}
+
+                    {listaAberta && buscaCliente.trim().length >= 3 && (
+                      <div className="client-search-results">
+                        {resultadosCliente.map(cliente => (
+                          <button
+                            type="button"
+                            key={cliente.id}
+                            onMouseDown={evento => evento.preventDefault()}
+                            onClick={() => selecionarCliente(cliente)}
+                          >
+                            <div>
+                              <strong>{cliente.nome}</strong>
+                              <small>{cliente.nome_fantasia || cliente.telefone || cliente.whatsapp}</small>
+                            </div>
+                            <span>{identificacaoCliente(cliente)}</span>
+                          </button>
+                        ))}
+
+                        {buscaConcluida && !buscandoCliente && resultadosCliente.length === 0 && (
+                          <div className="client-not-found">
+                            <strong>Cliente não encontrado</strong>
+                            <small>Confira a busca ou faça o cadastro rápido.</small>
+                          </div>
+                        )}
+
+                        {buscaConcluida && !buscandoCliente && (
+                          <button
+                            type="button"
+                            className="create-client-option"
+                            onMouseDown={evento => evento.preventDefault()}
+                            onClick={abrirCadastroRapido}
+                          >
+                            <Plus size={17} /> Cadastrar novo cliente
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
               <label className="wide">
                 Serviço
-                <select
-                  name="servico_id"
-                  value={formulario.servico_id}
-                  onChange={alterar}
-                  required
-                >
+                <select name="servico_id" value={formulario.servico_id} onChange={alterar} required>
                   <option value="">Selecione o serviço</option>
                   {servicos.map(servico => {
                     const preco = precoParaCliente(servico, clienteSelecionado);
@@ -194,69 +475,30 @@ export default function NovoPedido({
               </label>
 
               <div className="wide order-party-toggle">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={compradorEhCliente}
-                    onChange={evento => setCompradorEhCliente(evento.target.checked)}
-                  />
-                  O comprador é o próprio cliente
-                </label>
+                <label><input type="checkbox" checked={compradorEhCliente}
+                  onChange={evento => setCompradorEhCliente(evento.target.checked)} />
+                  O comprador é o próprio cliente</label>
               </div>
 
-              {!compradorEhCliente && (
-                <>
-                  <label>
-                    Nome do comprador
-                    <input name="comprador_nome" value={formulario.comprador_nome} onChange={alterar} required />
-                  </label>
-                  <label>
-                    Documento do comprador
-                    <input name="comprador_documento" value={formulario.comprador_documento}
-                      onChange={alterar} maxLength="30" required={exigeDocumento} />
-                  </label>
-                  <label>
-                    Telefone do comprador
-                    <input name="comprador_telefone" value={formulario.comprador_telefone} onChange={alterar} maxLength="25" />
-                  </label>
-                  <label>
-                    E-mail do comprador
-                    <input type="email" name="comprador_email" value={formulario.comprador_email} onChange={alterar} maxLength="180" />
-                  </label>
-                </>
-              )}
+              {!compradorEhCliente && <>
+                <label>Nome do comprador<input name="comprador_nome" value={formulario.comprador_nome} onChange={alterar} required /></label>
+                <label>Documento do comprador<input name="comprador_documento" value={formulario.comprador_documento} onChange={alterar} maxLength="30" required={exigeDocumento} /></label>
+                <label>Telefone do comprador<input name="comprador_telefone" value={formulario.comprador_telefone} onChange={alterar} maxLength="25" /></label>
+                <label>E-mail do comprador<input type="email" name="comprador_email" value={formulario.comprador_email} onChange={alterar} maxLength="180" /></label>
+              </>}
 
               <div className="wide order-party-toggle">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={pagadorEhComprador}
-                    onChange={evento => setPagadorEhComprador(evento.target.checked)}
-                  />
-                  O pagador é o próprio comprador
-                </label>
+                <label><input type="checkbox" checked={pagadorEhComprador}
+                  onChange={evento => setPagadorEhComprador(evento.target.checked)} />
+                  O pagador é o próprio comprador</label>
               </div>
 
-              {!pagadorEhComprador && (
-                <>
-                  <label>
-                    Nome do pagador
-                    <input name="pagador_nome" value={formulario.pagador_nome} onChange={alterar} required />
-                  </label>
-                  <label>
-                    Documento do pagador
-                    <input name="pagador_documento" value={formulario.pagador_documento} onChange={alterar} maxLength="30" />
-                  </label>
-                  <label>
-                    Telefone do pagador
-                    <input name="pagador_telefone" value={formulario.pagador_telefone} onChange={alterar} maxLength="25" />
-                  </label>
-                  <label>
-                    E-mail do pagador
-                    <input type="email" name="pagador_email" value={formulario.pagador_email} onChange={alterar} maxLength="180" />
-                  </label>
-                </>
-              )}
+              {!pagadorEhComprador && <>
+                <label>Nome do pagador<input name="pagador_nome" value={formulario.pagador_nome} onChange={alterar} required /></label>
+                <label>Documento do pagador<input name="pagador_documento" value={formulario.pagador_documento} onChange={alterar} maxLength="30" /></label>
+                <label>Telefone do pagador<input name="pagador_telefone" value={formulario.pagador_telefone} onChange={alterar} maxLength="25" /></label>
+                <label>E-mail do pagador<input type="email" name="pagador_email" value={formulario.pagador_email} onChange={alterar} maxLength="180" /></label>
+              </>}
 
               {documentoClienteAusente && <div className="wide vault-error">
                 O cliente selecionado não possui CPF/CNPJ, obrigatório para este serviço.
@@ -264,45 +506,23 @@ export default function NovoPedido({
 
               {servicoSelecionado && <>
                 {Boolean(Number(servicoSelecionado.exige_chassi)) && <label>
-                  Chassi
-                  <input name="chassi" value={formulario.chassi} onChange={alterar}
-                    minLength="8" maxLength="30" required />
+                  Chassi<input name="chassi" value={formulario.chassi} onChange={alterar} minLength="8" maxLength="30" required />
                 </label>}
-
                 {Boolean(Number(servicoSelecionado.exige_placa)) && <label>
-                  Placa para consulta
-                  <input name="placa" value={formulario.placa} onChange={alterar}
-                    maxLength="10" autoComplete="off" required />
+                  Placa para consulta<input name="placa" value={formulario.placa} onChange={alterar} maxLength="10" autoComplete="off" required />
                   <small>A placa não será armazenada.</small>
                 </label>}
-
-                <label>Marca
-                  <input name="marca" value={formulario.marca} onChange={alterar} />
-                </label>
-                <label>Modelo
-                  <input name="modelo" value={formulario.modelo} onChange={alterar} />
-                </label>
-                <label>Ano
-                  <input type="number" name="ano" value={formulario.ano}
-                    onChange={alterar} min="1900" max="2100" />
-                </label>
+                <label>Marca<input name="marca" value={formulario.marca} onChange={alterar} /></label>
+                <label>Modelo<input name="modelo" value={formulario.modelo} onChange={alterar} /></label>
+                <label>Ano<input type="number" name="ano" value={formulario.ano} onChange={alterar} min="1900" max="2100" /></label>
               </>}
             </div>
           )}
 
           <footer>
-            <button
-              type="button"
-              className="vault-secondary"
-              onClick={aoFechar}
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              className="vault-primary"
-              disabled={carregando || salvando || Boolean(documentoClienteAusente)}
-            >
+            <button type="button" className="vault-secondary" onClick={aoFechar}>Cancelar</button>
+            <button type="submit" className="vault-primary"
+              disabled={carregando || salvando || salvandoCliente || !clienteSelecionado || Boolean(documentoClienteAusente)}>
               {salvando ? 'Criando...' : 'Criar pedido'}
             </button>
           </footer>
