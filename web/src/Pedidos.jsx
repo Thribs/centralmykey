@@ -216,7 +216,7 @@ function DetalhePedido({
         <header>
           <div>
             <span>DETALHES DO PEDIDO</span>
-            <h2 id="order-detail-title">{pedido.sku ? `SKU ${pedido.sku}` : pedido.protocolo}</h2>
+            <h2 id="order-detail-title">{pedido.sku ?? pedido.protocolo}</h2>
             {pedido.sku && <small>Protocolo {pedido.protocolo}</small>}
           </div>
           <button type="button" onClick={aoFechar} aria-label="Fechar">
@@ -725,7 +725,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
               type="search"
               value={busca}
               onChange={evento => setBusca(evento.target.value)}
-              placeholder="Protocolo, SKU, cliente, chassi ou serviço"
+              placeholder="Número do pedido, cliente, chassi ou serviço"
             />
           </label>
 
@@ -758,7 +758,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             <table className="orders-table">
               <thead>
                 <tr>
-                  <th>Pedido (SKU)</th>
+                  <th>Pedido</th>
                   <th>Cliente</th>
                   <th>Veículo</th>
                   <th>Serviço</th>
@@ -771,7 +771,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                 {pedidos.map(pedido => (
                   <tr key={pedido.id} onClick={() => abrirPedido(pedido.id)}>
                     <td>
-                      <strong>{pedido.sku ? `SKU ${pedido.sku}` : pedido.protocolo}</strong>
+                      <strong>{pedido.sku ?? pedido.protocolo}</strong>
                       <small>{dataHora(pedido.criado_em)}</small>
                     </td>
                     <td>{pedido.cliente}</td>
@@ -916,7 +916,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
       )}
 
       {pedidoCriado?.sku && <div className="order-sku-confirmacao" role="status">
-        Pedido criado com SKU <strong>{pedidoCriado.sku}</strong>.
+        Pedido <strong>{pedidoCriado.sku}</strong> criado.
         <button type="button" className="vault-secondary" onClick={() => abrirPedido(pedidoCriado.id)}>Ver pedido</button>
         <button type="button" className="vault-secondary" onClick={() => setPedidoCriado(null)}>Fechar</button>
       </div>}

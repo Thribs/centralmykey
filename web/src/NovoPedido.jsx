@@ -499,7 +499,7 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
             <span>CENTRAL OPERACIONAL</span>
             <h2 id="new-order-title">Novo pedido</h2>
             <div className="order-sku-preview">
-              <strong>SKU {proximoSku ?? 'automático'}</strong>
+              <strong>{proximoSku ?? 'Número automático'}</strong>
               <small>{proximoSku ? 'Estimativa. Confirmado ao criar.' : 'Definido ao criar o pedido.'}</small>
             </div>
           </div>
