@@ -973,13 +973,13 @@ function Cabecalho({ tipo, carregando, podeCriar, aoAtualizar, aoNovo, aoCatalog
         <span>CENTRAL OPERACIONAL</span>
         <h1>Cadastro de Cliente e Fornecedor</h1>
         <p>
-          {cliente
+          {tipo === 'todos' ? 'Consulte clientes e fornecedores na mesma lista.' : cliente
             ? 'Cadastros, cobranças, crédito e relacionamento.'
             : 'Parceiros, sistemas, horários e canais de atendimento.'}
         </p>
       </div>
       <div className="registry-actions">
-        {!cliente && <button type="button" onClick={aoCatalogo}>
+        {!cliente && aoCatalogo && <button type="button" onClick={aoCatalogo}>
           <Wrench size={16} /> Catálogo de serviços
         </button>}
         <button type="button" onClick={aoAtualizar}>
@@ -988,7 +988,7 @@ function Cabecalho({ tipo, carregando, podeCriar, aoAtualizar, aoNovo, aoCatalog
         </button>
         {podeCriar && <button type="button" className="registry-new" onClick={aoNovo}>
           <Plus size={17} />
-          {cliente ? 'Novo cliente' : 'Novo fornecedor'}
+          {tipo === 'todos' ? 'Novo cadastro' : cliente ? 'Novo cliente' : 'Novo fornecedor'}
         </button>}
       </div>
     </div>
@@ -1032,8 +1032,23 @@ function Indicadores({ tipo, resumo }) {
   );
 }
 
-function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
+function mesclarCadastros(clientes, fornecedores) {
+  const registros = new Map(clientes.map(cliente => [
+    `cliente-${cliente.id}`, { ...cliente, clienteRegistro: cliente }
+  ]));
+  for (const fornecedor of fornecedores) {
+    const chave = fornecedor.cliente_id
+      ? `cliente-${fornecedor.cliente_id}` : `fornecedor-${fornecedor.id}`;
+    const existente = registros.get(chave);
+    registros.set(chave, { ...fornecedor, ...existente, fornecedorRegistro: fornecedor });
+  }
+  return [...registros.entries()].map(([chave, registro]) => ({ ...registro, chave }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, iniciarNovo }) {
   const cliente = tipo === 'cliente';
+  const todos = tipo === 'todos';
   const token = useMemo(() => obterToken(), []);
   const permissao = permissoes.find(item =>
     item.codigo === (cliente ? 'CLIENTES' : 'FORNECEDORES')
@@ -1042,6 +1057,8 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
   const podeEditar = Number(permissao.editar) === 1;
   const podeCriarCliente = permissoes.some(item => item.codigo === 'CLIENTES' && Number(item.criar) === 1);
   const podeCriarFornecedor = permissoes.some(item => item.codigo === 'FORNECEDORES' && Number(item.criar) === 1);
+  const podeVerClientes = permissoes.some(item => item.codigo === 'CLIENTES' && Number(item.visualizar) === 1);
+  const podeVerFornecedores = permissoes.some(item => item.codigo === 'FORNECEDORES' && Number(item.visualizar) === 1);
   const [dados, setDados] = useState([]);
   const [resumo, setResumo] = useState({});
   const [busca, setBusca] = useState(buscaInicial);
@@ -1050,7 +1067,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [erroModal, setErroModal] = useState('');
-  const [modal, setModal] = useState(null);
+  const [modal, setModal] = useState(() => iniciarNovo ? {} : null);
   const [servicosFornecedor, setServicosFornecedor] = useState(null);
   const [catalogoServicos, setCatalogoServicos] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -1060,6 +1077,31 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
     setErro('');
 
     try {
+      if (todos) {
+        const [clientes, fornecedores] = await Promise.all([
+          podeVerClientes ? listarClientes(token, filtro) : {},
+          podeVerFornecedores ? listarFornecedores(token) : {}
+        ]);
+        const termo = filtro.toLocaleLowerCase('pt-BR');
+        const numeros = termo.replace(/\D/g, '');
+        const fornecedoresFiltrados = (fornecedores.dados || []).filter(item =>
+          !termo || [item.nome, item.contato, item.telefone, item.whatsapp, item.email,
+            item.cpf, item.cnpj, item.endereco].some(valor =>
+            valor && String(valor).toLocaleLowerCase('pt-BR').includes(termo)
+          ) || (numeros.length >= 3 && /^[\d\s()+./-]+$/.test(termo) &&
+            [item.cpf, item.cnpj, item.telefone, item.whatsapp].some(valor =>
+              String(valor || '').replace(/\D/g, '').includes(numeros)
+            ))
+        );
+        const clientesEncontrados = clientes.dados || [];
+        const ids = new Set(clientesEncontrados.map(item => String(item.id)));
+        const vinculados = (fornecedores.dados || []).filter(item =>
+          item.cliente_id && ids.has(String(item.cliente_id)));
+        const fornecedoresPorId = new Map([...fornecedoresFiltrados, ...vinculados]
+          .map(item => [item.id, item]));
+        setDados(mesclarCadastros(clientesEncontrados, [...fornecedoresPorId.values()]));
+        return;
+      }
       const [lista, indicadores] = cliente
         ? await Promise.all([
             listarClientes(token, filtro),
@@ -1077,7 +1119,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
     } finally {
       setCarregando(false);
     }
-  }, [cliente, token, filtro]);
+  }, [cliente, token, filtro, todos, podeVerClientes, podeVerFornecedores]);
 
   useEffect(() => {
     carregar();
@@ -1087,6 +1129,10 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
     const termo = filtro.toLowerCase();
 
     return dados.filter(registro => {
+      if (todos) {
+        return status === '' || [registro.clienteRegistro, registro.fornecedorRegistro]
+          .some(item => item && Number(item.ativo) === Number(status));
+      }
       if (status !== '' && Number(registro.ativo) !== Number(status)) {
         return false;
       }
@@ -1107,7 +1153,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
         (/^[\d./-]+$/.test(termo) &&
           [registro.cpf, registro.cnpj].some(valor => valor?.includes(termo.replace(/\D/g, ''))));
     });
-  }, [dados, filtro, status, cliente]);
+  }, [dados, filtro, status, cliente, todos]);
 
   async function salvar(formulario) {
     setSalvando(true);
@@ -1178,18 +1224,21 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
       <Cabecalho
         tipo={tipo}
         carregando={carregando}
-        podeCriar={podeCriar}
+        podeCriar={todos ? podeCriarCliente || podeCriarFornecedor : podeCriar}
         aoAtualizar={carregar}
-        aoNovo={() => setModal({})}
-        aoCatalogo={() => setCatalogoServicos(true)}
+        aoNovo={() => todos
+          ? mudarTipo(podeCriarCliente ? 'cliente' : 'fornecedor', busca, true)
+          : setModal({})}
+        aoCatalogo={tipo === 'fornecedor' ? () => setCatalogoServicos(true) : null}
       />
 
-      <Indicadores tipo={tipo} resumo={resumo} />
+      {!todos && <Indicadores tipo={tipo} resumo={resumo} />}
 
       <div className="registry-panel">
         <form className="registry-filters" onSubmit={pesquisar}>
           <select aria-label="Tipo de cadastro" value={tipo}
             onChange={evento => mudarTipo(evento.target.value, busca)}>
+            <option value="todos">Todos</option>
             {permissoes.some(item => item.codigo === 'CLIENTES' && Number(item.visualizar) === 1) &&
               <option value="cliente">Clientes</option>}
             {permissoes.some(item => item.codigo === 'FORNECEDORES' && Number(item.visualizar) === 1) &&
@@ -1201,7 +1250,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
               value={busca}
               onChange={evento => setBusca(evento.target.value)}
               placeholder={
-                cliente
+                cliente || todos
                   ? 'Nome, telefone, CPF, CNPJ ou e-mail'
                   : 'Nome, contato, telefone, WhatsApp ou e-mail'
               }
@@ -1221,7 +1270,44 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
 
         {erro && <div className="registry-page-error">{erro}</div>}
 
-        <div className="registry-table-wrap">
+        {todos ? (
+          <div className="registry-table-wrap">
+            <table className="registry-table">
+              <thead><tr><th>Nome</th><th>Cadastro</th><th>CPF ou CNPJ</th>
+                <th>Contato</th><th>Status</th><th>Abrir lista</th></tr></thead>
+              <tbody>
+                {carregando && <tr><td colSpan="6">Carregando…</td></tr>}
+                {!carregando && !dadosFiltrados.length &&
+                  <tr><td colSpan="6" className="registry-empty">Nenhum registro encontrado.</td></tr>}
+                {dadosFiltrados.map(registro => {
+                  const perfis = [
+                    ['cliente', 'Cliente', registro.clienteRegistro],
+                    ['fornecedor', 'Fornecedor', registro.fornecedorRegistro]
+                  ].filter(([, , item]) => item);
+                  return (
+                    <tr key={registro.chave}>
+                      <td><strong>{registro.nome}</strong></td>
+                      <td>{perfis.map(([, rotulo]) => rotulo).join(' e ')}</td>
+                      <td>{registro.cpf || registro.cnpj || '—'}</td>
+                      <td>{registro.telefone || registro.whatsapp || registro.email || '—'}</td>
+                      <td>{perfis.map(([chave, rotulo, item]) =>
+                        <div key={chave}>{rotulo}: {Number(item.ativo) === 1 ? 'ativo' : 'bloqueado'}</div>
+                      )}</td>
+                      <td><div className="registry-row-actions">
+                        {perfis.map(([chave, rotulo, item]) => (
+                          <button key={chave} type="button" style={{ width: 'auto', paddingInline: 6 }}
+                            onClick={() => mudarTipo(chave, item.cpf || item.cnpj || item.nome)}>
+                            {rotulo}
+                          </button>
+                        ))}
+                      </div></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : <div className="registry-table-wrap">
           <table className="registry-table">
             <thead>
               {cliente ? (
@@ -1371,7 +1457,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
 
         <footer className="registry-footer">
           {dadosFiltrados.length} registro(s) exibido(s)
@@ -1414,8 +1500,8 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
 function CadastroUnificado({ inicial, buscaInicial, permissoes }) {
   const [filtro, setFiltro] = useState({ tipo: inicial, busca: buscaInicial });
   return <TelaCadastro key={filtro.tipo} tipo={filtro.tipo}
-    buscaInicial={filtro.busca} permissoes={permissoes}
-    mudarTipo={(tipo, busca) => setFiltro({ tipo, busca })} />;
+    buscaInicial={filtro.busca} permissoes={permissoes} iniciarNovo={filtro.iniciarNovo}
+    mudarTipo={(tipo, busca, iniciarNovo) => setFiltro({ tipo, busca, iniciarNovo })} />;
 }
 
 export function Clientes({ buscaInicial = '', permissoes = [] }) {
