@@ -217,6 +217,7 @@ function DetalhePedido({
           <div>
             <span>DETALHES DO PEDIDO</span>
             <h2 id="order-detail-title">{pedido.protocolo}</h2>
+            {pedido.sku && <small>SKU {pedido.sku}</small>}
           </div>
           <button type="button" onClick={aoFechar} aria-label="Fechar">
             <X size={20} />
@@ -224,6 +225,10 @@ function DetalhePedido({
         </header>
 
         <div className="order-detail-scroll">
+          {Object.entries({ forma_pagamento: 'Forma de pagamento', vendedor: 'Vendedor', senheiro: 'Senheiro' })
+            .map(([campo, rotulo]) => pedido.campos_operacionais?.[campo]?.nome && (
+              <div key={campo}><strong>{rotulo}</strong> {pedido.campos_operacionais[campo].nome}</div>
+            ))}
           <div className="order-detail-status">
             <span className={`order-status status-order-${pedido.status}`}>
               {STATUS[pedido.status] || pedido.status}
@@ -719,7 +724,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
               type="search"
               value={busca}
               onChange={evento => setBusca(evento.target.value)}
-              placeholder="Protocolo, cliente, chassi ou serviço"
+              placeholder="Protocolo, SKU, cliente, chassi ou serviço"
             />
           </label>
 
@@ -766,6 +771,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                   <tr key={pedido.id} onClick={() => abrirPedido(pedido.id)}>
                     <td>
                       <strong>{pedido.protocolo}</strong>
+                      {pedido.sku && <small>SKU {pedido.sku}</small>}
                       <small>{dataHora(pedido.criado_em)}</small>
                     </td>
                     <td>{pedido.cliente}</td>

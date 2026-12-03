@@ -1320,3 +1320,12 @@ export async function confirmarPagamentoManual(
     window.clearTimeout(temporizador);
   }
 }
+
+export async function acessarCamposPedido(token, caminho, metodo = 'GET', dados) {
+  const resposta = await requisitar(`${API_URL}/api/campos-pedido/${caminho}`, {
+    method: metodo,
+    headers: cabecalhoAutenticado(token, dados === undefined ? {} : { 'Content-Type': 'application/json' }),
+    ...(dados === undefined ? {} : { body: JSON.stringify(dados) })
+  });
+  return lerResposta(resposta);
+}

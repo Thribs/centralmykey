@@ -1,8 +1,9 @@
+import { CadastrosAuxiliares } from './CamposPedido';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Atendimento from './Atendimento';
 import Pedidos from './Pedidos';
 import BancoSenhas from './BancoSenhas';
-import { CadastroServicos, CadastroUnificado } from './Cadastros';
+import { CadastroUnificado } from './Cadastros';
 import Financeiro from './Financeiro';
 import Relatorios from './Relatorios';
 import { Integracoes, Configuracoes } from './Administracao';
@@ -68,7 +69,7 @@ const MODULOS = [
   {
     codigo: 'CADASTRO_SERVICOS',
     permissaoCodigo: 'FORNECEDORES',
-    nome: 'Cadastro de serviços',
+    nome: 'Cadastros auxiliares',
     icone: Wrench
   },
   {
@@ -640,7 +641,7 @@ export default function Painel({
               permissoes={permissoes}
             />
           ) : atual?.codigo === 'CADASTRO_SERVICOS' ? (
-            <CadastroServicos token={token} permissoes={permissoes} />
+            <CadastrosAuxiliares token={token} permissoes={permissoes} />
           ) : atual?.codigo === 'FINANCEIRO' ? (
             <Financeiro permissoes={permissoes} />
           ) : atual?.codigo === 'RELATORIOS' ? (

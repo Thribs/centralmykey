@@ -1,3 +1,4 @@
+const { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido } = require('./campos-pedido');
 const {
   buscarSenhaNoBanco,
   normalizarChassi
@@ -32,6 +33,8 @@ const { calcularPrecoPedido } = require('./preco-pedido');
 module.exports = function (app, pool) {
   const autenticarToken = app.locals.autenticarToken;
   const exigirPermissao = app.locals.exigirPermissao;
+
+  registrarRotasCamposPedido(app, pool);
 
   function objetoResultado(valor) {
     if (valor && typeof valor === 'object') return valor;
@@ -104,6 +107,15 @@ module.exports = function (app, pool) {
       }
 
       await connection.beginTransaction();
+      const campos = await resolverCamposPedido(connection, req.body.campos_operacionais);
+      if (!campos) {
+        await connection.rollback();
+        return res.status(409).json({
+          ok: false,
+          error: 'Uma opção do pedido é inválida ou foi desativada. Atualize a lista.'
+        });
+      }
+
 
       // --------------------------------------------------------
       // 1. Buscar serviço
@@ -401,6 +413,7 @@ if (cliente.tipo_cobranca === 'ANTECIPADO') {
     );
   }
 
+  const sku = await gravarCamposPedido(connection, pedidoAguardando.insertId, campos);
   await connection.commit();
 
   return res.status(201).json({
@@ -409,6 +422,7 @@ if (cliente.tipo_cobranca === 'ANTECIPADO') {
     pedido: {
       id: pedidoAguardando.insertId,
       protocolo: protocoloPagamento,
+      sku,
       cliente: cliente.nome,
       servico: servico.nome,
       valor_venda: precoPedido.valor,
@@ -837,6 +851,7 @@ if (bancoProprio.length) {
             JSON.stringify({ atendimento_id: Number(req.automacaoAtendimentoId) })]
         );
       }
+      const sku = await gravarCamposPedido(connection, resultado.insertId, campos);
       await connection.commit();
 
       return res.status(201).json({
@@ -845,6 +860,7 @@ if (bancoProprio.length) {
         pedido: {
           id: resultado.insertId,
           protocolo,
+          sku,
           servico: servico.nome,
           fornecedor_id: fornecedorId,
           fornecedor: fornecedorNome,
@@ -1920,6 +1936,8 @@ if (bancoProprio.length) {
         `SELECT
            p.id,
            p.protocolo,
+           p.sku,
+           p.campos_operacionais,
            p.status,
            p.placa,
            p.chassi,
@@ -2283,8 +2301,10 @@ if (bancoProprio.length) {
       }
 
       if (busca) {
+        const skuBusca = /^(?:SKU\s*)?(\d{1,10})$/i.exec(busca);
         filtros.push(`(
           p.protocolo LIKE ?
+          ${skuBusca ? 'OR p.sku = ?' : ''}
           OR p.placa LIKE ?
           OR p.chassi LIKE ?
           OR c.nome LIKE ?
@@ -2295,6 +2315,7 @@ if (bancoProprio.length) {
 
         parametros.push(
           termo,
+          ...(skuBusca ? [Number(skuBusca[1])] : []),
           termo,
           termo,
           termo,
@@ -2321,6 +2342,8 @@ if (bancoProprio.length) {
         `SELECT
            p.id,
            p.protocolo,
+           p.sku,
+           p.campos_operacionais,
            p.status,
            p.placa,
            p.chassi,

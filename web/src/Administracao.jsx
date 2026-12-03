@@ -1,3 +1,4 @@
+import { SequenciaSkuPedido } from './CamposPedido';
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -1659,11 +1660,12 @@ function PermissoesPorUsuario({ podeEditar }) {
 }
 
 export function Configuracoes({ permissoes = [] }) {
-  const parametros = permissoes.some(item => item.codigo === 'CONFIGURACOES' && Number(item.visualizar) === 1);
+  const parametros = permissoes.find(item => item.codigo === 'CONFIGURACOES' && Number(item.visualizar) === 1);
   const usuarios = permissoes.find(item => item.codigo === 'USUARIOS' && Number(item.visualizar) === 1);
   const [aba, setAba] = useState(parametros ? 'parametros' : 'usuarios');
   const abas = [
     parametros && ['parametros', 'Parâmetros'],
+    parametros && ['sku', 'Numeração dos pedidos'],
     usuarios && ['usuarios', 'Usuários'],
     usuarios && ['permissoes', 'Permissões']
   ].filter(Boolean);
@@ -1679,6 +1681,8 @@ export function Configuracoes({ permissoes = [] }) {
         ))}
       </nav>
       {aba === 'parametros' && parametros && <Parametros permissoes={permissoes} />}
+      {aba === 'sku' && parametros && <SequenciaSkuPedido
+        token={localStorage.getItem('central_mykey_token') || ''} podeEditar={Number(parametros.editar) === 1} />}
       {aba === 'usuarios' && usuarios && <Usuarios permissoes={permissoes} />}
       {aba === 'permissoes' && usuarios && <PermissoesPorUsuario podeEditar={Number(usuarios.editar) === 1} />}
     </section>

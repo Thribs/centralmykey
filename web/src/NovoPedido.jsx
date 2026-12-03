@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Pencil, Plus, Search, X } from 'lucide-react';
 import {
+  acessarCamposPedido,
   atualizarDadosCliente,
   buscarFichaCliente,
   cadastrarCliente,
@@ -19,6 +20,9 @@ const INICIAL = {
   marca: '',
   modelo: '',
   ano: '',
+  forma_pagamento: '',
+  vendedor: '',
+  senheiro: '',
   comprador_nome: '',
   comprador_documento: '',
   comprador_telefone: '',
@@ -229,6 +233,17 @@ function CadastroRapidoCliente({
 }
 
 export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado }) {
+  const [opcoesPedido, setOpcoesPedido] = useState([]);
+  const [erroOpcoes, setErroOpcoes] = useState('');
+
+  useEffect(() => {
+    let vigente = true;
+    acessarCamposPedido(token, 'opcoes')
+      .then(resposta => { if (vigente) setOpcoesPedido(resposta.dados); })
+      .catch(falha => { if (vigente) setErroOpcoes(falha.message); });
+    return () => { vigente = false; };
+  }, [token]);
+
   const [formulario, setFormulario] = useState(INICIAL);
   const [servicos, setServicos] = useState([]);
   const [clienteSelecionado, setClienteSelecionado] = useState(null);
@@ -428,8 +443,10 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
         pagador_documento,
         pagador_telefone,
         pagador_email,
+        forma_pagamento, vendedor, senheiro,
         ...pedido
       } = formulario;
+      pedido.campos_operacionais = { forma_pagamento, vendedor, senheiro };
       if (!compradorEhCliente) {
         pedido.comprador = {
           nome: comprador_nome,
@@ -453,6 +470,16 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
     } finally {
       setSalvando(false);
     }
+  }
+
+  function seletorOperacional(tipo, rotulo) {
+    return <label>{rotulo}
+      <select name={tipo} value={formulario[tipo]} onChange={alterar}>
+        <option value="">Selecione</option>
+        {opcoesPedido.filter(item => item.tipo === tipo).map(item =>
+          <option key={item.id} value={item.id}>{item.nome}</option>)}
+      </select>
+    </label>;
   }
 
   return (
@@ -576,6 +603,10 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
                 </select>
               </label>
 
+              {erroOpcoes && <div className="wide vault-error" role="alert">{erroOpcoes}</div>}
+              {seletorOperacional('forma_pagamento', 'Forma de pagamento')}
+              {seletorOperacional('vendedor', 'Vendedor')}
+
               <div className="wide order-party-toggle">
                 <label><input type="checkbox" checked={compradorEhCliente}
                   onChange={evento => setCompradorEhCliente(evento.target.checked)} />
@@ -617,6 +648,7 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
                 <label>Marca<input name="marca" value={formulario.marca} onChange={alterar} /></label>
                 <label>Modelo<input name="modelo" value={formulario.modelo} onChange={alterar} /></label>
                 <label>Ano<input type="number" name="ano" value={formulario.ano} onChange={alterar} min="1900" max="2100" /></label>
+                {seletorOperacional('senheiro', 'Senheiro')}
               </>}
             </div>
           )}

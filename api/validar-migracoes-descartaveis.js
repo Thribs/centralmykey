@@ -25,7 +25,8 @@ const MIGRACOES = [
   '20261202_busca_clientes_pedido.sql',
   '20261203_cadastro_cliente_fornecedor.sql',
   '20261203_categoria_fornecedor.sql',
-  '20261203_cadastro_simulacao.sql'
+  '20261203_cadastro_simulacao.sql',
+  '20261203_campos_operacionais_pedido.sql'
 ];
 
 const TABELAS_ESPERADAS = [
@@ -42,7 +43,9 @@ const TABELAS_ESPERADAS = [
   'integracao_autoridades',
   'integracao_status_mapeamentos',
   'integracao_oauth_estados',
-  'integracao_oauth_tokens'
+  'integracao_oauth_tokens',
+  'opcoes_pedido',
+  'sequencia_sku_pedido'
 ];
 
 function executar(comando, argumentos, opcoes = {}) {
