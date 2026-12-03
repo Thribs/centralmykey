@@ -5654,3 +5654,9 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 .order-client-heading .vault-field-label { margin:0; }
 .order-client-actions { display:flex; flex-wrap:wrap; gap:4px; }
 .order-client-actions button { display:inline-flex; align-items:center; gap:4px; min-height:27px; padding:3px 7px; border-radius:4px; font-size:12px; }
+
+.quick-client-grid input[aria-invalid='true'] {
+  border-color: light-dark(#b42318, #ff9b9b);
+  outline: 2px solid light-dark(#ffd0ca, #8b4646);
+}
+.quick-client-card #ficha-cliente-aviso { margin:8px 0 0; }

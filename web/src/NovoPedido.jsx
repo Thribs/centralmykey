@@ -85,24 +85,60 @@ function CadastroRapidoCliente({
   const [dados, setDados] = useState(() => ficha
     ? Object.fromEntries(Object.keys(CLIENTE_INICIAL).map(campo => [campo, ficha[campo] ?? '']))
     : cadastroComBusca(busca));
+  const [campoInvalido, setCampoInvalido] = useState('');
   const [erroLocal, setErroLocal] = useState('');
+  const camposRef = useRef(null);
+  const avisoRef = useRef(null);
+
+  useEffect(() => {
+    if (erro) avisoRef.current?.focus();
+  }, [erro]);
 
   function alterar(evento) {
     const { name, value } = evento.target;
     setDados(atual => ({ ...atual, [name]: value }));
-    setErroLocal('');
+    if (campoInvalido === name) {
+      setCampoInvalido('');
+      setErroLocal('');
+    }
   }
 
   function salvar() {
-    if (!dados.nome.trim() || !somenteNumeros(dados.telefone)) {
-      setErroLocal('Nome e telefone são obrigatórios.');
+    if (salvando) return;
+    const inputs = camposRef.current.querySelectorAll('input[name]');
+    const preenchido = Object.fromEntries(Array.from(inputs, input => [input.name, input.value]));
+    const efetivo = { ...dados, ...preenchido };
+    setDados(efetivo);
+
+    const telefone = somenteNumeros(efetivo.telefone);
+    const campo = !efetivo.nome.trim() ? 'nome'
+      : !telefone ? 'telefone'
+      : !camposRef.current.querySelector('[name="email"]').validity.valid ? 'email' : '';
+    if (campo) {
+      setCampoInvalido(campo);
+      setErroLocal({
+        nome: 'Informe o nome ou a razão social.',
+        telefone: 'Informe o telefone do cliente, com DDD.',
+        email: 'Informe um e-mail válido ou deixe o campo em branco.'
+      }[campo]);
+      camposRef.current.querySelector(`[name="${campo}"]`).focus();
       return;
     }
-    aoSalvar(dados);
+
+    setCampoInvalido('');
+    setErroLocal('');
+    aoSalvar(efetivo);
+  }
+
+  function tratarTecla(evento) {
+    if (evento.key === 'Enter' && !evento.nativeEvent.isComposing && evento.target.tagName === 'INPUT') {
+      evento.preventDefault();
+      salvar();
+    }
   }
 
   return (
-    <div className="quick-client-card">
+    <div className="quick-client-card" onKeyDown={tratarTecla}>
       <div className="quick-client-heading">
         <div>
           <strong>{ficha ? 'Editar cadastro do cliente' : 'Cadastrar novo cliente'}</strong>
@@ -112,10 +148,6 @@ function CadastroRapidoCliente({
           <X size={17} />
         </button>
       </div>
-
-      {(erroLocal || erro) && (
-        <div className="vault-error">{erroLocal || erro}</div>
-      )}
 
       {duplicado && (
         <div className="quick-client-duplicate">
@@ -129,18 +161,23 @@ function CadastroRapidoCliente({
         </div>
       )}
 
-      <div className="quick-client-grid">
+      <div className="quick-client-grid" ref={camposRef}>
         <label className="wide">
-          Nome ou razão social
-          <input autoFocus name="nome" value={dados.nome} onChange={alterar} />
+          Nome ou razão social *
+          <input autoFocus name="nome" value={dados.nome} onChange={alterar}
+            aria-label="Nome ou razão social" aria-required="true" aria-invalid={campoInvalido === 'nome'}
+            aria-describedby={campoInvalido === 'nome' ? 'ficha-cliente-aviso' : undefined} />
         </label>
         <label>
           Nome fantasia
           <input name="nome_fantasia" value={dados.nome_fantasia} onChange={alterar} />
         </label>
         <label>
-          Telefone
-          <input name="telefone" value={dados.telefone} onChange={alterar} inputMode="tel" />
+          Telefone *
+          <input type="tel" name="telefone" value={dados.telefone} onChange={alterar}
+            autoComplete="tel" placeholder="Com DDD" aria-label="Telefone" aria-required="true"
+            aria-invalid={campoInvalido === 'telefone'}
+            aria-describedby={campoInvalido === 'telefone' ? 'ficha-cliente-aviso' : undefined} />
         </label>
         <label>
           WhatsApp
@@ -156,7 +193,9 @@ function CadastroRapidoCliente({
         </label>
         <label>
           E-mail
-          <input type="email" name="email" value={dados.email} onChange={alterar} />
+          <input type="email" name="email" value={dados.email} onChange={alterar}
+            aria-invalid={campoInvalido === 'email'}
+            aria-describedby={campoInvalido === 'email' ? 'ficha-cliente-aviso' : undefined} />
         </label>
         <label className="wide">
           Endereço
@@ -169,6 +208,10 @@ function CadastroRapidoCliente({
         </label>
       </div>
 
+      {(erroLocal || erro) && (
+        <div id="ficha-cliente-aviso" className="vault-error" role="alert"
+          tabIndex={-1} ref={avisoRef}>{erroLocal || erro}</div>
+      )}
       <div className="quick-client-actions">
         <button type="button" className="vault-secondary" onClick={aoCancelar} disabled={salvando}>
           Cancelar
