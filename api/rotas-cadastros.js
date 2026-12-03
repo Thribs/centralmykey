@@ -145,6 +145,19 @@ module.exports = function(app, pool) {
                       AND f.categoria_fornecedor = 'SERVICOS') AS fornecedores_ativos
              FROM servicos ORDER BY ativo DESC, nome, codigo`
         );
+        const [regras] = await pool.query(`
+          SELECT fs.id, fs.codigo_servico, fs.custo, fs.moeda, fs.ativo,
+                 fs.marca, fs.modelo, fs.ano_inicio, fs.ano_fim,
+                 f.id AS fornecedor_id, f.nome AS fornecedor_nome, f.ativo AS fornecedor_ativo
+          FROM fornecedor_servicos fs JOIN fornecedores f ON f.id = fs.fornecedor_id
+          WHERE f.categoria_fornecedor = 'SERVICOS'
+          ORDER BY f.nome, fs.ativo DESC, fs.id
+        `);
+        const porServico = new Map();
+        for (const regra of regras) {
+          if (!porServico.has(regra.codigo_servico)) porServico.set(regra.codigo_servico, []);
+          porServico.get(regra.codigo_servico).push(regra);
+        }
         let apiJoelPiresConfigurada = false;
         try {
           obterConfiguracaoApiJoelPires();
@@ -157,6 +170,7 @@ module.exports = function(app, pool) {
         };
         const catalogo = dados.map(item => ({
           ...item,
+          senheiros: porServico.get(item.codigo) || [],
           prontidao: avaliarProntidaoServico(item, {
             integracoesConfiguradas,
             fornecedoresAtivos: item.fornecedores_ativos

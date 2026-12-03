@@ -5675,3 +5675,8 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 .registry-catalog > form { padding: 10px 13px; border-bottom: 1px solid var(--registro-linha); }
 .registry-catalog form footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .registry-catalog form footer button { min-height: 32px; padding: 0 12px; border-radius: 4px; font-weight: 700; cursor: pointer; }
+
+.registry-senheiro-linha { min-height: 26px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.registry-senheiro-linha button {
+  border: 0; background: transparent; color: inherit; cursor: pointer; text-decoration: underline;
+}

@@ -107,7 +107,7 @@ module.exports = function (app, pool) {
       }
 
       await connection.beginTransaction();
-      const campos = await resolverCamposPedido(connection, req.body.campos_operacionais);
+      const campos = await resolverCamposPedido(connection, req.body.campos_operacionais, servico_id);
       if (!campos) {
         await connection.rollback();
         return res.status(409).json({

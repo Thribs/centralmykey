@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { acessarCamposPedido } from './api';
-import { CadastroServicos } from './Cadastros';
+import { acessarCamposPedido, listarFornecedores } from './api';
+import { CadastroServicos, ModalServicosFornecedor } from './Cadastros';
 
 const CAMPOS_PEDIDO = {
   forma_pagamento: 'Formas de pagamento',
@@ -19,7 +19,45 @@ export function CadastrosAuxiliares({ token, permissoes }) {
       </nav>
       {aba === 'servicos'
         ? <CadastroServicos token={token} permissoes={permissoes} />
+        : aba === 'senheiro' ? <CadastroSenheiros token={token} permissoes={permissoes} />
         : <CadastroOpcoes key={aba} tipo={aba} token={token} permissoes={permissoes} />}
+    </section>
+  );
+}
+
+function CadastroSenheiros({ token, permissoes }) {
+  const [fornecedores, setFornecedores] = useState([]);
+  const [selecionado, setSelecionado] = useState(null);
+  const [erro, setErro] = useState('');
+  const podeEditar = permissoes.some(item => item.codigo === 'FORNECEDORES' && Number(item.editar) === 1);
+
+  useEffect(() => {
+    let vigente = true;
+    listarFornecedores(token).then(resposta => {
+      if (vigente) setFornecedores((resposta.dados || []).filter(item => item.categoria_fornecedor === 'SERVICOS'));
+    }).catch(falha => { if (vigente) setErro(falha.message); });
+    return () => { vigente = false; };
+  }, [token]);
+
+  return (
+    <section className="registry-page">
+      <header className="registry-heading"><div>
+        <h1>Senheiros</h1>
+        <p>Os senheiros são cadastrados como fornecedores de serviços.</p>
+      </div></header>
+      {erro && <p className="registry-page-error" role="alert">{erro}</p>}
+      <div className="registry-panel registry-table-wrap">
+        <table className="registry-table">
+          <thead><tr><th>Senheiro</th><th>Status</th><th>Ações</th></tr></thead>
+          <tbody>{fornecedores.map(item => <tr key={item.id}>
+            <td>{item.nome}</td>
+            <td>{Number(item.ativo) === 1 ? 'Ativo' : 'Desativado'}</td>
+            <td><button type="button" onClick={() => setSelecionado(item)}>Serviços e custos</button></td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      {selecionado && <ModalServicosFornecedor token={token} fornecedor={selecionado}
+        podeEditar={podeEditar} aoFechar={() => setSelecionado(null)} />}
     </section>
   );
 }
@@ -27,6 +65,9 @@ export function CadastrosAuxiliares({ token, permissoes }) {
 function CadastroOpcoes({ tipo, token, permissoes }) {
   const permissao = permissoes.find(item => item.codigo === 'FORNECEDORES');
   const [itens, setItens] = useState([]);
+  const vendedor = tipo === 'vendedor';
+  const [usuarios, setUsuarios] = useState([]);
+  const [usuarioId, setUsuarioId] = useState('');
   const [edicao, setEdicao] = useState(null);
   const [nome, setNome] = useState('');
   const [erro, setErro] = useState('');
@@ -34,22 +75,28 @@ function CadastroOpcoes({ tipo, token, permissoes }) {
 
   useEffect(() => {
     let vigente = true;
-    acessarCamposPedido(token, 'cadastro')
-      .then(resposta => { if (vigente) setItens(resposta.dados); })
+    Promise.all([
+      acessarCamposPedido(token, 'cadastro'),
+      vendedor ? acessarCamposPedido(token, 'usuarios-vendedores') : { dados: [] }
+    ])
+      .then(([resposta, listaUsuarios]) => {
+        if (vigente) { setItens(resposta.dados); setUsuarios(listaUsuarios.dados); }
+      })
       .catch(falha => { if (vigente) setErro(falha.message); })
       .finally(() => { if (vigente) setOcupado(false); });
     return () => { vigente = false; };
-  }, [token]);
+  }, [token, vendedor]);
 
   async function salvar(item, ativo = 1) {
     setOcupado(true);
     setErro('');
     try {
       await acessarCamposPedido(token, item ? `cadastro/${item.id}` : 'cadastro', item ? 'PUT' : 'POST', {
-        tipo, nome: item?.nome ?? nome, ativo
+        tipo, nome: item?.nome ?? nome, ativo, usuario_id: item ? item.usuario_id : usuarioId
       });
       setEdicao(null);
       setNome('');
+      setUsuarioId('');
       setItens((await acessarCamposPedido(token, 'cadastro')).dados);
     } catch (falha) {
       setErro(falha.message);
@@ -66,15 +113,20 @@ function CadastroOpcoes({ tipo, token, permissoes }) {
         {(edicao ? Number(permissao?.editar) : Number(permissao?.criar)) === 1 && (
           <form onSubmit={evento => {
             evento.preventDefault();
-            salvar(edicao ? { ...edicao, nome } : null, edicao ? Number(edicao.ativo) : 1);
+            salvar(edicao ? { ...edicao, nome, usuario_id: usuarioId } : null, edicao ? Number(edicao.ativo) : 1);
           }}>
             <div className="registry-form">
-              <label className="wide">Nome
+              {vendedor ? <label className="wide">Usuário
+                <select required value={usuarioId} onChange={evento => setUsuarioId(evento.target.value)}>
+                  <option value="">Selecione um usuário ativo</option>
+                  {usuarios.map(usuario => <option key={usuario.id} value={usuario.id}>{usuario.nome}</option>)}
+                </select>
+              </label> : <label className="wide">Nome
                 <input required maxLength={120} value={nome} onChange={evento => setNome(evento.target.value)} />
-              </label>
+              </label>}
             </div>
             <footer>
-              {edicao && <button type="button" onClick={() => { setEdicao(null); setNome(''); }}>Cancelar</button>}
+              {edicao && <button type="button" onClick={() => { setEdicao(null); setNome(''); setUsuarioId(''); }}>Cancelar</button>}
               <button className="registry-save" disabled={ocupado}>{edicao ? 'Salvar alteração' : 'Cadastrar'}</button>
             </footer>
           </form>
@@ -86,10 +138,11 @@ function CadastroOpcoes({ tipo, token, permissoes }) {
               {itens.filter(item => item.tipo === tipo).map(item => (
                 <tr key={item.id}>
                   <td>{item.nome}</td>
-                  <td>{Number(item.ativo) === 1 ? 'Ativo' : 'Desativado'}</td>
+                  <td>{vendedor && !item.usuario_id ? 'Vincule um usuário' : vendedor && item.usuario_status !== 'ATIVO'
+                    ? 'Usuário inativo' : Number(item.ativo) === 1 ? 'Ativo' : 'Desativado'}</td>
                   <td>{Number(permissao?.editar) === 1 && <>
-                    <button type="button" disabled={ocupado} onClick={() => { setEdicao(item); setNome(item.nome); }}>Editar</button>{' '}
-                    <button type="button" disabled={ocupado} onClick={() => salvar(item, Number(item.ativo) === 1 ? 0 : 1)}>
+                    <button type="button" disabled={ocupado} onClick={() => { setEdicao(item); setNome(item.nome); setUsuarioId(item.usuario_status === 'ATIVO' ? String(item.usuario_id) : ''); }}>Editar</button>{' '}
+                    <button type="button" disabled={ocupado || (vendedor && !item.usuario_id && Number(item.ativo) !== 1)} onClick={() => salvar(item, Number(item.ativo) === 1 ? 0 : 1)}>
                       {Number(item.ativo) === 1 ? 'Desativar' : 'Reativar'}
                     </button>
                   </>}</td>

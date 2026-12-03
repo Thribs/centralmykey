@@ -501,10 +501,16 @@ function ModalCadastro({
   );
 }
 
-function ModalServicosFornecedor({ token, fornecedor, podeEditar, aoFechar }) {
+export function ModalServicosFornecedor({ token, fornecedor, podeEditar, aoFechar, servicoInicial }) {
+  const formularioInicial = useMemo(() => servicoInicial ? {
+    ...SERVICO_FORNECEDOR_INICIAL,
+    codigo_servico: servicoInicial.codigo,
+    descricao: servicoInicial.nome,
+    moeda: servicoInicial.moeda
+  } : SERVICO_FORNECEDOR_INICIAL, [servicoInicial]);
   const [catalogo, setCatalogo] = useState([]);
   const [regras, setRegras] = useState([]);
-  const [formulario, setFormulario] = useState(SERVICO_FORNECEDOR_INICIAL);
+  const [formulario, setFormulario] = useState(formularioInicial);
   const [editandoId, setEditandoId] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -516,13 +522,14 @@ function ModalServicosFornecedor({ token, fornecedor, podeEditar, aoFechar }) {
     try {
       const vinculados = await listarServicosFornecedor(token, fornecedor.id);
       setCatalogo(vinculados.catalogo || []);
-      setRegras(vinculados.dados || []);
+      setRegras((vinculados.dados || []).filter(regra =>
+        !servicoInicial || regra.codigo_servico === servicoInicial.codigo));
     } catch (falha) {
       setErro(falha.message);
     } finally {
       setCarregando(false);
     }
-  }, [fornecedor.id, token]);
+  }, [fornecedor.id, token, servicoInicial]);
 
   useEffect(() => {
     carregar();
@@ -560,7 +567,7 @@ function ModalServicosFornecedor({ token, fornecedor, podeEditar, aoFechar }) {
 
   function limpar() {
     setEditandoId(null);
-    setFormulario(SERVICO_FORNECEDOR_INICIAL);
+    setFormulario(formularioInicial);
   }
 
   async function salvar(evento) {
@@ -634,9 +641,10 @@ function ModalServicosFornecedor({ token, fornecedor, podeEditar, aoFechar }) {
                 value={formulario.codigo_servico}
                 onChange={alterar}
                 required
+                disabled={Boolean(servicoInicial)}
               >
                 <option value="">Selecione</option>
-                {catalogo.map(item => (
+                {(servicoInicial ? [servicoInicial] : catalogo).map(item => (
                   <option key={item.codigo} value={item.codigo}>
                     {item.nome} ({item.codigo})
                   </option>
@@ -801,6 +809,22 @@ export function CadastroServicos({ token, permissoes }) {
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
+  const [servicoVincular, setServicoVincular] = useState(null);
+  const [fornecedores, setFornecedores] = useState([]);
+  const [vinculo, setVinculo] = useState(null);
+
+  async function abrirVinculo(servico) {
+    setErro('');
+    try {
+      const resposta = await listarFornecedores(token);
+      setFornecedores((resposta.dados || []).filter(item =>
+        item.categoria_fornecedor === 'SERVICOS' && Number(item.ativo) === 1));
+      setServicoVincular(servico);
+    } catch (falha) {
+      setErro(falha.message);
+    }
+  }
+
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -947,18 +971,32 @@ export function CadastroServicos({ token, permissoes }) {
             </button>
           </footer>
         </form>}
-        {!podeCriar && !editandoId && erro && <div className="registry-error">{erro}</div>}
+        {!(podeCriar || (podeEditar && editandoId)) && erro && <div className="registry-error">{erro}</div>}
 
         <div className="registry-service-list">
           {carregando ? <p>Carregando catálogo...</p> : dados.length === 0
             ? <p>Nenhum serviço cadastrado.</p>
             : <div className="registry-table-wrap"><table className="registry-table">
-              <thead><tr><th>Serviço</th><th>Preço</th><th>Entradas</th><th>Operação</th><th>Status</th><th /></tr></thead>
+              <thead><tr><th>Serviço</th><th>Preço</th><th>Custo do senheiro</th><th>Senheiros</th><th>Entradas</th><th>Operação</th><th>Status</th><th /></tr></thead>
               <tbody>{dados.map(item => <tr key={item.id}>
                 <td><strong>{item.nome}</strong><span>{item.codigo} · {item.marca || 'Geral'}</span></td>
                 <td><strong>{item.moeda} {Number(item.preco_base).toFixed(2)}</strong>
                   <span>{item.preco_vip === null ? 'Sem preço VIP' :
                     `VIP ${item.moeda} ${Number(item.preco_vip).toFixed(2)}`}</span></td>
+                <td>{item.senheiros?.map(regra => (
+                  <div className="registry-senheiro-linha" key={regra.id}>{regra.moeda} {Number(regra.custo).toFixed(2)}</div>
+                ))}</td>
+                <td>{item.senheiros?.map(regra => (
+                  <div className="registry-senheiro-linha" key={regra.id}>
+                    <button type="button" title="Ver serviços e custos" onClick={() => setVinculo({
+                      servico: item, fornecedor: { id: regra.fornecedor_id, nome: regra.fornecedor_nome }
+                    })}>{regra.fornecedor_nome}</button>
+                    {(!Number(regra.ativo) || !Number(regra.fornecedor_ativo)) && ' (inativo)'}
+                    {[regra.marca, regra.modelo, [regra.ano_inicio, regra.ano_fim].filter(Boolean).join('–')]
+                      .filter(Boolean).join(' · ') && <small>{[regra.marca, regra.modelo, [regra.ano_inicio, regra.ano_fim]
+                        .filter(Boolean).join('–')].filter(Boolean).join(' · ')}</small>}
+                  </div>
+                ))}</td>
                 <td>{[
                   item.exige_placa && 'Placa', item.exige_chassi && 'Chassi',
                   item.exige_documento && 'Documento'
@@ -971,6 +1009,8 @@ export function CadastroServicos({ token, permissoes }) {
                 <td><span className={item.ativo ? 'registry-active' : 'registry-blocked'}>
                   {item.ativo ? 'Ativo' : 'Inativo'}</span></td>
                 <td>{podeEditar && <div className="registry-row-actions">
+                  <button type="button" title="Vincular senheiro" aria-label="Vincular senheiro" onClick={() => abrirVinculo(item)}>
+                    <Wrench size={16} /></button>
                   <button type="button" title="Editar serviço" onClick={() => editar(item)}>
                     <Pencil size={16} /></button>
                   <button type="button" title={item.ativo ? 'Desativar serviço' : 'Ativar serviço'}
@@ -981,6 +1021,34 @@ export function CadastroServicos({ token, permissoes }) {
             </table></div>}
         </div>
       </div>
+      {servicoVincular && <div className="registry-overlay">
+        <section className="registry-modal" role="dialog" aria-modal="true" aria-labelledby="titulo-vincular-senheiro">
+          <header>
+            <h2 id="titulo-vincular-senheiro">Vincular senheiro a {servicoVincular.nome}</h2>
+            <button type="button" aria-label="Fechar" onClick={() => setServicoVincular(null)}><X size={20} /></button>
+          </header>
+          <form onSubmit={evento => {
+            evento.preventDefault();
+            const id = new FormData(evento.currentTarget).get('fornecedor');
+            const fornecedor = fornecedores.find(item => String(item.id) === id);
+            if (fornecedor) {
+              setVinculo({ servico: servicoVincular, fornecedor });
+              setServicoVincular(null);
+            }
+          }}>
+            <div className="registry-form"><label className="wide">Senheiro
+              <select name="fornecedor" required>
+                <option value="">Selecione</option>
+                {fornecedores.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
+              </select>
+            </label></div>
+            <footer><button className="registry-save" disabled={!fornecedores.length}>Continuar</button></footer>
+          </form>
+        </section>
+      </div>}
+      {vinculo && <ModalServicosFornecedor token={token} fornecedor={vinculo.fornecedor}
+        servicoInicial={vinculo.servico} podeEditar={podeEditar}
+        aoFechar={() => { setVinculo(null); carregar(); }} />}
     </section>
   );
 }

@@ -234,12 +234,13 @@ function CadastroRapidoCliente({
 
 export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado }) {
   const [opcoesPedido, setOpcoesPedido] = useState([]);
+  const [vinculosSenheiros, setVinculosSenheiros] = useState([]);
   const [erroOpcoes, setErroOpcoes] = useState('');
 
   useEffect(() => {
     let vigente = true;
     acessarCamposPedido(token, 'opcoes')
-      .then(resposta => { if (vigente) setOpcoesPedido(resposta.dados); })
+      .then(resposta => { if (vigente) { setOpcoesPedido(resposta.dados); setVinculosSenheiros(resposta.vinculos || []); } })
       .catch(falha => { if (vigente) setErroOpcoes(falha.message); });
     return () => { vigente = false; };
   }, [token]);
@@ -327,6 +328,7 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
     setFormulario(atual => {
       const proximo = { ...atual, [name]: value };
       if (name === 'servico_id') {
+        proximo.senheiro = '';
         const servico = servicos.find(item => String(item.id) === String(value));
         if (!Number(servico?.exige_placa)) proximo.placa = '';
         if (!Number(servico?.exige_chassi)) proximo.chassi = '';
@@ -476,7 +478,9 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
     return <label>{rotulo}
       <select name={tipo} value={formulario[tipo]} onChange={alterar}>
         <option value="">Selecione</option>
-        {opcoesPedido.filter(item => item.tipo === tipo).map(item =>
+        {opcoesPedido.filter(item => item.tipo === tipo && (tipo !== 'senheiro' ||
+          vinculosSenheiros.some(vinculo => String(vinculo.servico_id) === formulario.servico_id &&
+            Number(vinculo.fornecedor_id) === Number(item.id)))).map(item =>
           <option key={item.id} value={item.id}>{item.nome}</option>)}
       </select>
     </label>;

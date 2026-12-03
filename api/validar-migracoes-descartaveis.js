@@ -26,7 +26,8 @@ const MIGRACOES = [
   '20261203_cadastro_cliente_fornecedor.sql',
   '20261203_categoria_fornecedor.sql',
   '20261203_cadastro_simulacao.sql',
-  '20261203_campos_operacionais_pedido.sql'
+  '20261203_campos_operacionais_pedido.sql',
+  '20261203_vendedores_usuarios.sql'
 ];
 
 const TABELAS_ESPERADAS = [
