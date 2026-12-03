@@ -117,7 +117,7 @@ function obterToken() {
   return encontrada ? localStorage.getItem(encontrada) : '';
 }
 
-function ModalCadastro({
+export function ModalCadastro({
   tipo,
   registro,
   somenteLeitura,

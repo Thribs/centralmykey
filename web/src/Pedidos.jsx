@@ -216,8 +216,8 @@ function DetalhePedido({
         <header>
           <div>
             <span>DETALHES DO PEDIDO</span>
-            <h2 id="order-detail-title">{pedido.protocolo}</h2>
-            {pedido.sku && <small>SKU {pedido.sku}</small>}
+            <h2 id="order-detail-title">{pedido.sku ? `SKU ${pedido.sku}` : pedido.protocolo}</h2>
+            {pedido.sku && <small>Protocolo {pedido.protocolo}</small>}
           </div>
           <button type="button" onClick={aoFechar} aria-label="Fechar">
             <X size={20} />
@@ -500,6 +500,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   const [abrindo, setAbrindo] = useState(false);
   const [atualizacao, setAtualizacao] = useState(0);
   const [novoPedido, setNovoPedido] = useState(false);
+  const [pedidoCriado, setPedidoCriado] = useState(null);
 
   useEffect(() => {
     let ativo = true;
@@ -757,7 +758,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             <table className="orders-table">
               <thead>
                 <tr>
-                  <th>Pedido</th>
+                  <th>Pedido (SKU)</th>
                   <th>Cliente</th>
                   <th>Veículo</th>
                   <th>Serviço</th>
@@ -770,8 +771,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                 {pedidos.map(pedido => (
                   <tr key={pedido.id} onClick={() => abrirPedido(pedido.id)}>
                     <td>
-                      <strong>{pedido.protocolo}</strong>
-                      {pedido.sku && <small>SKU {pedido.sku}</small>}
+                      <strong>{pedido.sku ? `SKU ${pedido.sku}` : pedido.protocolo}</strong>
                       <small>{dataHora(pedido.criado_em)}</small>
                     </td>
                     <td>{pedido.cliente}</td>
@@ -915,12 +915,18 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
         </div>
       )}
 
+      {pedidoCriado?.sku && <div className="order-sku-confirmacao" role="status">
+        Pedido criado com SKU <strong>{pedidoCriado.sku}</strong>.
+        <button type="button" className="vault-secondary" onClick={() => abrirPedido(pedidoCriado.id)}>Ver pedido</button>
+        <button type="button" className="vault-secondary" onClick={() => setPedidoCriado(null)}>Fechar</button>
+      </div>}
       {novoPedido && (
         <NovoPedido
           permissoes={permissoes}
           token={token}
           aoFechar={() => setNovoPedido(false)}
-          aoCriado={() => {
+          aoCriado={resposta => {
+            setPedidoCriado(resposta.pedido);
             setNovoPedido(false);
             setAtualizacao(valor => valor + 1);
           }}

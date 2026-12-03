@@ -5680,3 +5680,11 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 .registry-senheiro-linha button {
   border: 0; background: transparent; color: inherit; cursor: pointer; text-decoration: underline;
 }
+
+.order-sku-preview { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.order-sku-preview small { color: light-dark(#555f78, #c5cee6); }
+.order-sku-confirmacao {
+  position: fixed; right: 20px; bottom: 20px; z-index: 5; display: flex; align-items: center;
+  flex-wrap: wrap; gap: 8px; padding: 10px; max-width: calc(100vw - 40px); border-radius: 6px;
+  border: 1px solid light-dark(#b8cfbf, #678778); background: light-dark(#edf8f1, #253b32);
+}

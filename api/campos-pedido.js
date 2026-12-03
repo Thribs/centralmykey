@@ -81,7 +81,8 @@ function registrarRotasCamposPedido(app, pool) {
       JOIN fornecedores f ON f.id = fs.fornecedor_id AND f.ativo = 1 AND f.categoria_fornecedor = 'SERVICOS'
       WHERE fs.ativo = 1
     `);
-    res.json({ dados, vinculos });
+    const [[sequencia]] = await pool.query('SELECT proximo FROM sequencia_sku_pedido WHERE id = 1');
+    res.json({ dados, vinculos, proximo_sku: sequencia?.proximo });
   });
 
   app.get(cadastro, autenticarToken, exigirPermissao('FORNECEDORES', 'visualizar'), async (req, res) => {

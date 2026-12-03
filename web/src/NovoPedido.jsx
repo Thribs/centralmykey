@@ -233,6 +233,7 @@ function CadastroRapidoCliente({
 }
 
 export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado }) {
+  const [proximoSku, setProximoSku] = useState(null);
   const [opcoesPedido, setOpcoesPedido] = useState([]);
   const [vinculosSenheiros, setVinculosSenheiros] = useState([]);
   const [erroOpcoes, setErroOpcoes] = useState('');
@@ -240,7 +241,11 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
   useEffect(() => {
     let vigente = true;
     acessarCamposPedido(token, 'opcoes')
-      .then(resposta => { if (vigente) { setOpcoesPedido(resposta.dados); setVinculosSenheiros(resposta.vinculos || []); } })
+      .then(resposta => { if (vigente) {
+        setOpcoesPedido(resposta.dados);
+        setVinculosSenheiros(resposta.vinculos || []);
+        setProximoSku(resposta.proximo_sku ?? null);
+      } })
       .catch(falha => { if (vigente) setErroOpcoes(falha.message); });
     return () => { vigente = false; };
   }, [token]);
@@ -493,6 +498,10 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
           <div>
             <span>CENTRAL OPERACIONAL</span>
             <h2 id="new-order-title">Novo pedido</h2>
+            <div className="order-sku-preview">
+              <strong>SKU {proximoSku ?? 'automático'}</strong>
+              <small>{proximoSku ? 'Estimativa. Confirmado ao criar.' : 'Definido ao criar o pedido.'}</small>
+            </div>
           </div>
           <button type="button" onClick={aoFechar} aria-label="Fechar"><X size={20} /></button>
         </header>
