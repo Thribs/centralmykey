@@ -1,0 +1,3 @@
+ALTER TABLE clientes
+  MODIFY COLUMN telefone VARCHAR(25) NULL,
+  MODIFY COLUMN telefone_normalizado VARCHAR(20) NULL;

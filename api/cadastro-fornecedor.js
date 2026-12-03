@@ -1,3 +1,8 @@
+function cadastroEmSimulacao() {
+  return process.env.CADASTRO_SIMULACAO === 'true' &&
+    process.env.DB_NAME === 'central_mykey_test';
+}
+
 function texto(valor) {
   return String(valor ?? '').trim() || null;
 }
@@ -12,13 +17,15 @@ function identidadeFornecedor(dados, atual = {}) {
 
 function validarIdentidade({ cpf, cnpj, endereco }, obrigatoria, tipo) {
   if (cpf && cnpj) return 'Informe apenas CPF ou CNPJ';
-  if ((cpf && cpf.length !== 11) || (cnpj && cnpj.length !== 14)) {
+  const simulacao = cadastroEmSimulacao();
+  if ((cpf && (simulacao ? cpf.length > 11 : cpf.length !== 11)) ||
+      (cnpj && (simulacao ? cnpj.length > 14 : cnpj.length !== 14))) {
     return 'CPF ou CNPJ inválido';
   }
-  if ((cpf && tipo === 'EMPRESA') || (cnpj && tipo === 'PESSOA')) {
+  if (!simulacao && ((cpf && tipo === 'EMPRESA') || (cnpj && tipo === 'PESSOA'))) {
     return 'O documento deve corresponder ao tipo selecionado';
   }
-  if (obrigatoria && (!endereco || (!cpf && !cnpj))) return 'Informe documento e endereço';
+  if (obrigatoria && !simulacao && (!endereco || (!cpf && !cnpj))) return 'Informe documento e endereço';
   if (endereco?.length > 255) return 'O endereço deve ter até 255 caracteres';
   return null;
 }
@@ -56,4 +63,4 @@ async function inserirFornecedor(conexao, req, dados, clienteId = null) {
   return resultado.insertId;
 }
 
-module.exports = { categoriaFornecedor, identidadeFornecedor, validarIdentidade, inserirFornecedor };
+module.exports = { cadastroEmSimulacao, categoriaFornecedor, identidadeFornecedor, validarIdentidade, inserirFornecedor };

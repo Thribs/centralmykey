@@ -9,6 +9,8 @@ import {
   listarServicos
 } from './api';
 
+const CADASTRO_SIMULACAO = import.meta.env.VITE_CADASTRO_SIMULACAO === 'true';
+
 const INICIAL = {
   cliente_id: '',
   servico_id: '',
@@ -112,7 +114,7 @@ function CadastroRapidoCliente({
 
     const telefone = somenteNumeros(efetivo.telefone);
     const campo = !efetivo.nome.trim() ? 'nome'
-      : !telefone ? 'telefone'
+      : !CADASTRO_SIMULACAO && !telefone ? 'telefone'
       : !camposRef.current.querySelector('[name="email"]').validity.valid ? 'email' : '';
     if (campo) {
       setCampoInvalido(campo);
@@ -142,7 +144,9 @@ function CadastroRapidoCliente({
       <div className="quick-client-heading">
         <div>
           <strong>{ficha ? 'Editar cadastro do cliente' : 'Cadastrar novo cliente'}</strong>
-          <small>Os dados já preenchidos no pedido serão preservados.</small>
+          <small>{CADASTRO_SIMULACAO
+            ? 'Simulação: documento, endereço e telefone são opcionais.'
+            : 'Os dados já preenchidos no pedido serão preservados.'}</small>
         </div>
         <button type="button" onClick={aoCancelar} disabled={salvando} aria-label="Fechar ficha">
           <X size={17} />
@@ -173,9 +177,9 @@ function CadastroRapidoCliente({
           <input name="nome_fantasia" value={dados.nome_fantasia} onChange={alterar} />
         </label>
         <label>
-          Telefone *
+          Telefone{CADASTRO_SIMULACAO ? '' : ' *'}
           <input type="tel" name="telefone" value={dados.telefone} onChange={alterar}
-            autoComplete="tel" placeholder="Com DDD" aria-label="Telefone" aria-required="true"
+            autoComplete="tel" placeholder="Com DDD" aria-label="Telefone" aria-required={!CADASTRO_SIMULACAO}
             aria-invalid={campoInvalido === 'telefone'}
             aria-describedby={campoInvalido === 'telefone' ? 'ficha-cliente-aviso' : undefined} />
         </label>

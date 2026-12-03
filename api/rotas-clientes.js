@@ -1,5 +1,5 @@
 'use strict';
-const { inserirFornecedor, identidadeFornecedor, validarIdentidade } = require('./cadastro-fornecedor');
+const { cadastroEmSimulacao, inserirFornecedor, identidadeFornecedor, validarIdentidade } = require('./cadastro-fornecedor');
 
 const STATUS_VIP = [
   'ATIVO',
@@ -76,16 +76,18 @@ function erroValidacaoCliente(dados, atualizacao = false) {
   const nome = texto(dados.nome);
   const telefone = normalizarTelefone(dados.telefone);
   const whatsapp = texto(dados.whatsapp);
-  const whatsappNormalizado = whatsapp ? normalizarTelefone(whatsapp) : null;
+  const whatsappNormalizado = normalizarTelefone(whatsapp) || null;
   const cpf = texto(dados.cpf);
   const cnpj = texto(dados.cnpj);
-  const cpfNormalizado = cpf ? somenteNumeros(cpf) : null;
-  const cnpjNormalizado = cnpj ? somenteNumeros(cnpj) : null;
+  const cpfNormalizado = somenteNumeros(cpf) || null;
+  const cnpjNormalizado = somenteNumeros(cnpj) || null;
 
-  if (!nome || !telefone) return 'Nome e telefone são obrigatórios';
-  if (whatsapp && !whatsappNormalizado) return 'WhatsApp inválido';
-  if (cpfNormalizado && !validarCPF(cpfNormalizado)) return 'CPF inválido';
-  if (cnpjNormalizado && !validarCNPJ(cnpjNormalizado)) return 'CNPJ inválido';
+  const simulacao = cadastroEmSimulacao();
+  if (!nome) return 'Nome é obrigatório';
+  if (!simulacao && !telefone) return 'Telefone é obrigatório';
+  if (!simulacao && whatsapp && !whatsappNormalizado) return 'WhatsApp inválido';
+  if (cpfNormalizado && (simulacao ? cpfNormalizado.length > 11 : !validarCPF(cpfNormalizado))) return 'CPF inválido';
+  if (cnpjNormalizado && (simulacao ? cnpjNormalizado.length > 14 : !validarCNPJ(cnpjNormalizado))) return 'CNPJ inválido';
 
   if (atualizacao) {
     if (!STATUS_CADASTRO.includes(dados.cadastro_status)) {
@@ -347,13 +349,13 @@ module.exports = function registrarRotasClientes(app, pool) {
         const nome = texto(req.body.nome);
         const nomeFantasia = texto(req.body.nome_fantasia);
         const telefone = texto(req.body.telefone);
-        const telefoneNormalizado = normalizarTelefone(telefone);
+        const telefoneNormalizado = normalizarTelefone(telefone) || null;
         const whatsapp = texto(req.body.whatsapp);
-        const whatsappNormalizado = whatsapp ? normalizarTelefone(whatsapp) : null;
+        const whatsappNormalizado = normalizarTelefone(whatsapp) || null;
         const cpf = texto(req.body.cpf);
         const cnpj = texto(req.body.cnpj);
-        const cpfNormalizado = cpf ? somenteNumeros(cpf) : null;
-        const cnpjNormalizado = cnpj ? somenteNumeros(cnpj) : null;
+        const cpfNormalizado = somenteNumeros(cpf) || null;
+        const cnpjNormalizado = somenteNumeros(cnpj) || null;
         const [duplicados] = await connection.query(
           `SELECT c.id, c.nome, c.nome_fantasia, c.telefone, c.whatsapp,
                   c.cpf, c.cnpj, c.email, c.cidade, c.cadastro_status,
@@ -382,9 +384,11 @@ module.exports = function registrarRotasClientes(app, pool) {
             cliente: duplicados[0]
           });
         }
+        const documentoValido = (cpfNormalizado && validarCPF(cpfNormalizado)) ||
+          (cnpjNormalizado && validarCNPJ(cnpjNormalizado));
         let cadastroStatus = 'PROVISORIO';
-        if (cpfNormalizado || cnpjNormalizado) cadastroStatus = 'VALIDADO';
-        if ((cpfNormalizado || cnpjNormalizado) && texto(req.body.email) &&
+        if (documentoValido) cadastroStatus = 'VALIDADO';
+        if (documentoValido && texto(req.body.email) &&
             texto(req.body.cidade)) cadastroStatus = 'COMPLETO';
         const semanal = entrada.tipo_cobranca === 'FATURAMENTO_SEMANAL';
         const diaFechamento = semanal ? Number(entrada.dia_fechamento) : null;
@@ -505,13 +509,13 @@ module.exports = function registrarRotasClientes(app, pool) {
         const nome = texto(entrada.nome);
         const nomeFantasia = texto(entrada.nome_fantasia);
         const telefone = texto(entrada.telefone);
-        const telefoneNormalizado = normalizarTelefone(telefone);
+        const telefoneNormalizado = normalizarTelefone(telefone) || null;
         const whatsapp = texto(entrada.whatsapp);
-        const whatsappNormalizado = whatsapp ? normalizarTelefone(whatsapp) : null;
+        const whatsappNormalizado = normalizarTelefone(whatsapp) || null;
         const cpf = texto(entrada.cpf);
         const cnpj = texto(entrada.cnpj);
-        const cpfNormalizado = cpf ? somenteNumeros(cpf) : null;
-        const cnpjNormalizado = cnpj ? somenteNumeros(cnpj) : null;
+        const cpfNormalizado = somenteNumeros(cpf) || null;
+        const cnpjNormalizado = somenteNumeros(cnpj) || null;
         const [duplicados] = await connection.query(
           `SELECT id, nome FROM clientes WHERE id <> ? AND (
              telefone_normalizado IN (?, ?)

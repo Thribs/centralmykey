@@ -54,6 +54,8 @@ const CLIENTE_INICIAL = {
   proximo_vencimento: ''
 };
 
+const CADASTRO_SIMULACAO = import.meta.env.VITE_CADASTRO_SIMULACAO === 'true';
+
 const CATEGORIAS_FORNECEDOR = { SERVICOS: 'Serviços', COMPRAS: 'Compras' };
 
 const FORNECEDOR_INICIAL = {
@@ -178,6 +180,7 @@ function ModalCadastro({
 
         <form onSubmit={enviar}>
           {erro && <div className="registry-error">{erro}</div>}
+          {CADASTRO_SIMULACAO && <small>Simulação: documento, endereço e telefone podem ficar em branco.</small>}
 
           <div className="registry-form">
             {identidadeCompartilhada && <p className="wide">
@@ -235,13 +238,13 @@ function ModalCadastro({
                 <input key={formulario.tipo} inputMode="numeric"
                   name={formulario.tipo === 'EMPRESA' ? 'cnpj' : 'cpf'}
                   value={(formulario.tipo === 'EMPRESA' ? formulario.cnpj : formulario.cpf) || ''}
-                  onChange={alterar} required={!registro} disabled={identidadeCompartilhada} />
+                  onChange={alterar} required={!registro && !CADASTRO_SIMULACAO} disabled={identidadeCompartilhada} />
               </label>
             )}
             <label className="wide">
               Endereço
               <input name="endereco" value={formulario.endereco || ''} onChange={alterar}
-                maxLength={255} autoComplete="street-address" required={!registro}
+                maxLength={255} autoComplete="street-address" required={!registro && !CADASTRO_SIMULACAO}
                 disabled={identidadeCompartilhada} />
             </label>
 
@@ -253,7 +256,7 @@ function ModalCadastro({
                     name="telefone"
                     value={formulario.telefone || ''}
                     onChange={alterar}
-                    required
+                    required={!CADASTRO_SIMULACAO}
                   />
                 </label>
                 <label>
@@ -284,7 +287,7 @@ function ModalCadastro({
                     </select>
                   ) : <strong>Definida ao salvar</strong>}
                   <small id="ajuda-situacao-cliente">
-                    Provisória: sem CPF ou CNPJ. Validada: documento válido.
+                    Provisória: sem documento válido. Validada: documento válido.
                     Completa: documento válido, e-mail e cidade. A situação cadastral é independente do status ativo.
                   </small>
                 </label>
