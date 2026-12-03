@@ -791,7 +791,10 @@ function ModalServicosFornecedor({ token, fornecedor, podeEditar, aoFechar }) {
   );
 }
 
-function ModalCatalogoServicos({ token, podeCriar, podeEditar, aoFechar }) {
+export function CadastroServicos({ token, permissoes }) {
+  const permissao = permissoes.find(item => item.codigo === 'FORNECEDORES') || {};
+  const podeCriar = Number(permissao.criar) === 1;
+  const podeEditar = Number(permissao.editar) === 1;
   const [dados, setDados] = useState([]);
   const [formulario, setFormulario] = useState(SERVICO_CATALOGO_INICIAL);
   const [editandoId, setEditandoId] = useState(null);
@@ -891,15 +894,11 @@ function ModalCatalogoServicos({ token, podeCriar, podeEditar, aoFechar }) {
   }
 
   return (
-    <div className="registry-overlay">
-      <section className="registry-modal registry-services-modal" role="dialog"
-        aria-modal="true" aria-labelledby="titulo-catalogo-servicos">
-        <header>
-          <div><span>CATÁLOGO OPERACIONAL</span>
-            <h2 id="titulo-catalogo-servicos">Catálogo de serviços</h2></div>
-          <button type="button" onClick={aoFechar} aria-label="Fechar"><X size={20} /></button>
-        </header>
-
+    <section className="registry-page">
+      <header className="registry-heading">
+        <div><h1>Cadastro de serviços</h1></div>
+      </header>
+      <div className="registry-panel registry-catalog">
         {(podeCriar || (podeEditar && editandoId)) && <form onSubmit={salvar}>
           {erro && <div className="registry-error">{erro}</div>}
           <div className="registry-form">
@@ -981,12 +980,12 @@ function ModalCatalogoServicos({ token, podeCriar, podeEditar, aoFechar }) {
               </tr>)}</tbody>
             </table></div>}
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
   );
 }
 
-function Cabecalho({ tipo, carregando, podeCriar, aoAtualizar, aoNovo, aoCatalogo }) {
+function Cabecalho({ tipo, carregando, podeCriar, aoAtualizar, aoNovo }) {
   const cliente = tipo === 'cliente';
 
   return (
@@ -1001,9 +1000,6 @@ function Cabecalho({ tipo, carregando, podeCriar, aoAtualizar, aoNovo, aoCatalog
         </p>
       </div>
       <div className="registry-actions">
-        {!cliente && aoCatalogo && <button type="button" onClick={aoCatalogo}>
-          <Wrench size={16} /> Catálogo de serviços
-        </button>}
         <button type="button" onClick={aoAtualizar}>
           <RefreshCw size={16} className={carregando ? 'rotating' : ''} />
           Atualizar
@@ -1131,7 +1127,6 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
   const [somenteLeituraModal, setSomenteLeituraModal] = useState(false);
   const [alterandoStatus, setAlterandoStatus] = useState(false);
   const [servicosFornecedor, setServicosFornecedor] = useState(null);
-  const [catalogoServicos, setCatalogoServicos] = useState(false);
   const [salvando, setSalvando] = useState(false);
 
   const carregar = useCallback(async () => {
@@ -1301,7 +1296,6 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
           setErroModal('');
           setModal({});
         }}
-        aoCatalogo={tipo === 'fornecedor' ? () => setCatalogoServicos(true) : null}
       />
 
       {!todos && <Indicadores tipo={tipo} resumo={resumo} />}
@@ -1575,10 +1569,6 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
         />
       )}
 
-      {catalogoServicos && (
-        <ModalCatalogoServicos token={token} podeCriar={podeCriar}
-          podeEditar={podeEditar} aoFechar={() => setCatalogoServicos(false)} />
-      )}
     </section>
   );
 }

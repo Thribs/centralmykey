@@ -5669,3 +5669,7 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 .orders-page .vault-modal .order-submit-footer { align-items:center; flex-wrap:wrap; }
 .order-submit-footer small { flex:1 1 170px; color:light-dark(#424c68, #d6def7); }
 .order-submit-footer button:disabled { opacity:.48; cursor:not-allowed; }
+
+.registry-catalog > form { padding: 10px 13px; border-bottom: 1px solid var(--registro-linha); }
+.registry-catalog form footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.registry-catalog form footer button { min-height: 32px; padding: 0 12px; border-radius: 4px; font-weight: 700; cursor: pointer; }

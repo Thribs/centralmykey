@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Atendimento from './Atendimento';
 import Pedidos from './Pedidos';
 import BancoSenhas from './BancoSenhas';
-import { CadastroUnificado } from './Cadastros';
+import { CadastroServicos, CadastroUnificado } from './Cadastros';
 import Financeiro from './Financeiro';
 import Relatorios from './Relatorios';
 import { Integracoes, Configuracoes } from './Administracao';
@@ -34,6 +34,7 @@ import {
   Settings,
   ShieldCheck,
   Truck,
+  Wrench,
   X
 } from 'lucide-react';
 
@@ -63,6 +64,12 @@ const MODULOS = [
     codigo: 'FORNECEDORES',
     nome: 'Cadastro de Cliente e Fornecedor',
     icone: Truck
+  },
+  {
+    codigo: 'CADASTRO_SERVICOS',
+    permissaoCodigo: 'FORNECEDORES',
+    nome: 'Cadastro de serviços',
+    icone: Wrench
   },
   {
     codigo: 'FINANCEIRO',
@@ -632,6 +639,8 @@ export default function Painel({
               buscaInicial={['CLIENTES', 'FORNECEDORES'].includes(destinoBusca.modulo) ? destinoBusca.busca : ''}
               permissoes={permissoes}
             />
+          ) : atual?.codigo === 'CADASTRO_SERVICOS' ? (
+            <CadastroServicos token={token} permissoes={permissoes} />
           ) : atual?.codigo === 'FINANCEIRO' ? (
             <Financeiro permissoes={permissoes} />
           ) : atual?.codigo === 'RELATORIOS' ? (
