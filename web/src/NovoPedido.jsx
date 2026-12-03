@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Plus, Search, X } from 'lucide-react';
+import { Check, Pencil, Plus, Search, X } from 'lucide-react';
 import {
+  atualizarDadosCliente,
+  buscarFichaCliente,
   cadastrarCliente,
   criarPedido,
   listarClientes,
@@ -72,6 +74,7 @@ function identificacaoCliente(cliente) {
 
 function CadastroRapidoCliente({
   busca,
+  ficha,
   erro,
   duplicado,
   salvando,
@@ -79,7 +82,9 @@ function CadastroRapidoCliente({
   aoSelecionarDuplicado,
   aoSalvar
 }) {
-  const [dados, setDados] = useState(() => cadastroComBusca(busca));
+  const [dados, setDados] = useState(() => ficha
+    ? Object.fromEntries(Object.keys(CLIENTE_INICIAL).map(campo => [campo, ficha[campo] ?? '']))
+    : cadastroComBusca(busca));
   const [erroLocal, setErroLocal] = useState('');
 
   function alterar(evento) {
@@ -100,10 +105,10 @@ function CadastroRapidoCliente({
     <div className="quick-client-card">
       <div className="quick-client-heading">
         <div>
-          <strong>Cadastrar novo cliente</strong>
+          <strong>{ficha ? 'Editar cadastro do cliente' : 'Cadastrar novo cliente'}</strong>
           <small>Os dados já preenchidos no pedido serão preservados.</small>
         </div>
-        <button type="button" onClick={aoCancelar} aria-label="Voltar à busca">
+        <button type="button" onClick={aoCancelar} disabled={salvando} aria-label="Fechar ficha">
           <X size={17} />
         </button>
       </div>
@@ -165,18 +170,18 @@ function CadastroRapidoCliente({
       </div>
 
       <div className="quick-client-actions">
-        <button type="button" className="vault-secondary" onClick={aoCancelar}>
-          Voltar à busca
+        <button type="button" className="vault-secondary" onClick={aoCancelar} disabled={salvando}>
+          Cancelar
         </button>
         <button type="button" className="vault-primary" onClick={salvar} disabled={salvando}>
-          {salvando ? 'Cadastrando...' : 'Cadastrar e selecionar'}
+          {salvando ? 'Salvando...' : ficha ? 'Salvar cadastro' : 'Cadastrar e selecionar'}
         </button>
       </div>
     </div>
   );
 }
 
-export default function NovoPedido({ token, aoFechar, aoCriado }) {
+export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado }) {
   const [formulario, setFormulario] = useState(INICIAL);
   const [servicos, setServicos] = useState([]);
   const [clienteSelecionado, setClienteSelecionado] = useState(null);
@@ -186,6 +191,11 @@ export default function NovoPedido({ token, aoFechar, aoCriado }) {
   const [buscaConcluida, setBuscaConcluida] = useState(false);
   const [listaAberta, setListaAberta] = useState(false);
   const [cadastroRapido, setCadastroRapido] = useState(false);
+  const [ficha, setFicha] = useState(null);
+  const [carregandoFicha, setCarregandoFicha] = useState(false);
+  const acessoClientes = permissoes.find(item => item.codigo === 'CLIENTES');
+  const podeCadastrar = Number(acessoClientes?.criar) === 1;
+  const podeEditar = Number(acessoClientes?.editar) === 1 && Number(acessoClientes?.visualizar) === 1;
   const [salvandoCliente, setSalvandoCliente] = useState(false);
   const [erroCliente, setErroCliente] = useState('');
   const [clienteDuplicado, setClienteDuplicado] = useState(null);
@@ -272,6 +282,7 @@ export default function NovoPedido({ token, aoFechar, aoCriado }) {
     setResultadosCliente([]);
     setListaAberta(false);
     setCadastroRapido(false);
+    setFicha(null);
     setErroCliente('');
     setClienteDuplicado(null);
   }
@@ -285,9 +296,31 @@ export default function NovoPedido({ token, aoFechar, aoCriado }) {
 
   function abrirCadastroRapido() {
     setListaAberta(false);
+    setFicha(null);
     setErroCliente('');
     setClienteDuplicado(null);
     setCadastroRapido(true);
+  }
+
+  async function abrirEdicaoCliente() {
+    setCarregandoFicha(true);
+    setErroCliente('');
+    setClienteDuplicado(null);
+    try {
+      const resposta = await buscarFichaCliente(token, clienteSelecionado.id);
+      setFicha(resposta.cliente);
+      setCadastroRapido(true);
+    } catch (falha) {
+      setErroCliente(falha.message);
+    } finally {
+      setCarregandoFicha(false);
+    }
+  }
+
+  function fecharFicha() {
+    setCadastroRapido(false);
+    setFicha(null);
+    setErroCliente('');
   }
 
   async function salvarCliente(dados) {
@@ -295,6 +328,11 @@ export default function NovoPedido({ token, aoFechar, aoCriado }) {
     setErroCliente('');
     setClienteDuplicado(null);
     try {
+      if (ficha) {
+        const resposta = await atualizarDadosCliente(token, ficha.id, dados);
+        selecionarCliente({ ...clienteSelecionado, ...resposta.cliente });
+        return;
+      }
       const resposta = await cadastrarCliente(token, dados);
       selecionarCliente(resposta.cliente || {
         ...dados,
@@ -304,7 +342,7 @@ export default function NovoPedido({ token, aoFechar, aoCriado }) {
       });
     } catch (falha) {
       setErroCliente(falha.message);
-      if (falha.status === 409 && falha.dados?.cliente) {
+      if (!ficha && falha.status === 409 && falha.dados?.cliente) {
         setClienteDuplicado(falha.dados.cliente);
       }
     } finally {
@@ -314,6 +352,7 @@ export default function NovoPedido({ token, aoFechar, aoCriado }) {
 
   async function enviar(evento) {
     evento.preventDefault();
+    if (cadastroRapido || carregandoFicha || salvandoCliente) return;
     setErro('');
 
     if (!formulario.cliente_id || !clienteSelecionado) {
@@ -379,8 +418,32 @@ export default function NovoPedido({ token, aoFechar, aoCriado }) {
           {carregando ? <p>Carregando serviços...</p> : (
             <div className="vault-form-grid">
               <div className="wide client-search-field">
-                <span className="vault-field-label">Cliente</span>
-                {clienteSelecionado ? (
+                <div className="order-client-heading">
+                  <span className="vault-field-label">Cliente</span>
+                  {!cadastroRapido && <div className="order-client-actions">
+                    {podeCadastrar && <button type="button" className="vault-primary"
+                      disabled={carregandoFicha || salvando} onClick={abrirCadastroRapido}>
+                      <Plus size={14} /> Cadastrar cliente
+                    </button>}
+                    {clienteSelecionado && podeEditar && <button type="button" className="vault-secondary"
+                      disabled={carregandoFicha || salvando} onClick={abrirEdicaoCliente}>
+                      <Pencil size={14} /> {carregandoFicha ? 'Carregando…' : 'Editar cadastro'}
+                    </button>}
+                  </div>}
+                </div>
+                {!cadastroRapido && erroCliente && <div className="vault-error" role="alert">{erroCliente}</div>}
+                {cadastroRapido ? (
+                  <CadastroRapidoCliente
+                    busca={buscaCliente}
+                    ficha={ficha}
+                    erro={erroCliente}
+                    duplicado={clienteDuplicado}
+                    salvando={salvandoCliente}
+                    aoCancelar={fecharFicha}
+                    aoSelecionarDuplicado={selecionarCliente}
+                    aoSalvar={salvarCliente}
+                  />
+                ) : clienteSelecionado ? (
                   <div className="selected-client">
                     <span><Check size={18} /></span>
                     <div>
@@ -388,18 +451,8 @@ export default function NovoPedido({ token, aoFechar, aoCriado }) {
                       {clienteSelecionado.nome_fantasia && <span>{clienteSelecionado.nome_fantasia}</span>}
                       <small>{identificacaoCliente(clienteSelecionado)}</small>
                     </div>
-                    <button type="button" onClick={trocarCliente}>Trocar</button>
+                    <button type="button" onClick={trocarCliente} disabled={carregandoFicha}>Trocar</button>
                   </div>
-                ) : cadastroRapido ? (
-                  <CadastroRapidoCliente
-                    busca={buscaCliente}
-                    erro={erroCliente}
-                    duplicado={clienteDuplicado}
-                    salvando={salvandoCliente}
-                    aoCancelar={() => setCadastroRapido(false)}
-                    aoSelecionarDuplicado={selecionarCliente}
-                    aoSalvar={salvarCliente}
-                  />
                 ) : (
                   <div
                     className="client-search-control"
@@ -450,7 +503,7 @@ export default function NovoPedido({ token, aoFechar, aoCriado }) {
                           </div>
                         )}
 
-                        {buscaConcluida && !buscandoCliente && (
+                        {podeCadastrar && buscaConcluida && !buscandoCliente && (
                           <button
                             type="button"
                             className="create-client-option"
@@ -528,7 +581,7 @@ export default function NovoPedido({ token, aoFechar, aoCriado }) {
           <footer>
             <button type="button" className="vault-secondary" onClick={aoFechar}>Cancelar</button>
             <button type="submit" className="vault-primary"
-              disabled={carregando || salvando || salvandoCliente || !clienteSelecionado || Boolean(documentoClienteAusente)}>
+              disabled={carregando || salvando || salvandoCliente || cadastroRapido || carregandoFicha || !clienteSelecionado || Boolean(documentoClienteAusente)}>
               {salvando ? 'Criando...' : 'Criar pedido'}
             </button>
           </footer>

@@ -911,6 +911,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
 
       {novoPedido && (
         <NovoPedido
+          permissoes={permissoes}
           token={token}
           aoFechar={() => setNovoPedido(false)}
           aoCriado={() => {

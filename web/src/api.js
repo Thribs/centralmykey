@@ -575,6 +575,20 @@ export async function cadastrarCliente(token, dados) {
   return lerResposta(resposta);
 }
 
+export async function buscarFichaCliente(token, id) {
+  return lerResposta(await requisitar(`${API_URL}/api/clientes/${id}`, {
+    headers: cabecalhoAutenticado(token)
+  }));
+}
+
+export async function atualizarDadosCliente(token, id, dados) {
+  return lerResposta(await requisitar(`${API_URL}/api/clientes/${id}`, {
+    method: 'PATCH',
+    headers: cabecalhoAutenticado(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(dados)
+  }));
+}
+
 export async function atualizarCliente(token, id, dados) {
   const resposta = await requisitar(`${API_URL}/api/clientes/${id}`, {
     method: 'PUT',

@@ -5649,3 +5649,8 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   .whatsapp-readiness-metrics) { font-size: 13px; }
 .main-area :is(.registry-metrics, .orders-metrics, .vault-metrics, .monitor-metrics,
   .finance-metrics, .report-metrics) small { font-size: 12px; }
+
+.order-client-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; margin-bottom:4px; }
+.order-client-heading .vault-field-label { margin:0; }
+.order-client-actions { display:flex; flex-wrap:wrap; gap:4px; }
+.order-client-actions button { display:inline-flex; align-items:center; gap:4px; min-height:27px; padding:3px 7px; border-radius:4px; font-size:12px; }

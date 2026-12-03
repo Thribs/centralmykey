@@ -464,17 +464,10 @@ module.exports = function registrarRotasClientes(app, pool) {
       }
     });
 
-  app.put('/api/clientes/:id', autenticarToken,
-    exigirPermissao('CLIENTES', 'editar'), async (req, res) => {
+  const atualizarCliente = parcial => async (req, res) => {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {
         return res.status(400).json({ ok: false, error: 'Cliente inválido' });
-      }
-      const erro = erroValidacaoCliente(req.body, true);
-      if (erro) return res.status(400).json({ ok: false, error: erro });
-      if (req.body.vip_status) {
-        const erroVip = validarVip(req.body);
-        if (erroVip) return res.status(400).json({ ok: false, error: erroVip });
       }
       const connection = await pool.getConnection();
       try {
@@ -487,14 +480,36 @@ module.exports = function registrarRotasClientes(app, pool) {
           return res.status(404).json({ ok: false, error: 'Cliente não encontrado' });
         }
         const antes = clientes[0];
-        const nome = texto(req.body.nome);
-        const nomeFantasia = texto(req.body.nome_fantasia);
-        const telefone = texto(req.body.telefone);
+        const camposPessoais = [
+          'nome', 'nome_fantasia', 'telefone', 'whatsapp', 'cpf',
+          'cnpj', 'email', 'cidade', 'endereco'
+        ];
+        const entrada = parcial ? {
+          ...antes,
+          ...Object.fromEntries(camposPessoais.filter(campo => Object.hasOwn(req.body || {}, campo))
+            .map(campo => [campo, req.body[campo]]))
+        } : req.body;
+        const erro = erroValidacaoCliente(entrada, true);
+        if (erro) {
+          await connection.rollback();
+          return res.status(400).json({ ok: false, error: erro });
+        }
+        if (!parcial && entrada.vip_status) {
+          const erroVip = validarVip(entrada);
+          if (erroVip) {
+            await connection.rollback();
+            return res.status(400).json({ ok: false, error: erroVip });
+          }
+        }
+
+        const nome = texto(entrada.nome);
+        const nomeFantasia = texto(entrada.nome_fantasia);
+        const telefone = texto(entrada.telefone);
         const telefoneNormalizado = normalizarTelefone(telefone);
-        const whatsapp = texto(req.body.whatsapp);
+        const whatsapp = texto(entrada.whatsapp);
         const whatsappNormalizado = whatsapp ? normalizarTelefone(whatsapp) : null;
-        const cpf = texto(req.body.cpf);
-        const cnpj = texto(req.body.cnpj);
+        const cpf = texto(entrada.cpf);
+        const cnpj = texto(entrada.cnpj);
         const cpfNormalizado = cpf ? somenteNumeros(cpf) : null;
         const cnpjNormalizado = cnpj ? somenteNumeros(cnpj) : null;
         const [duplicados] = await connection.query(
@@ -516,7 +531,7 @@ module.exports = function registrarRotasClientes(app, pool) {
             cliente: duplicados[0]
           });
         }
-        const semanal = req.body.tipo_cobranca === 'FATURAMENTO_SEMANAL';
+        const semanal = entrada.tipo_cobranca === 'FATURAMENTO_SEMANAL';
         const depois = {
           nome,
           nome_fantasia: nomeFantasia,
@@ -528,17 +543,17 @@ module.exports = function registrarRotasClientes(app, pool) {
           cpf_normalizado: cpfNormalizado,
           cnpj,
           cnpj_normalizado: cnpjNormalizado,
-          email: texto(req.body.email),
-          cidade: texto(req.body.cidade),
-          cadastro_status: req.body.cadastro_status,
-          tipo_cobranca: req.body.tipo_cobranca,
-          dia_fechamento: semanal ? Number(req.body.dia_fechamento) : null,
-          prazo_pagamento_dias: semanal ? Number(req.body.prazo_pagamento_dias ?? 0) : 0,
-          limite_credito: req.body.limite_credito === '' ||
-            req.body.limite_credito === null || req.body.limite_credito === undefined
-            ? null : Number(req.body.limite_credito),
-          credito_status: req.body.credito_status,
-          credito_observacao: texto(req.body.credito_observacao)
+          email: texto(entrada.email),
+          cidade: texto(entrada.cidade),
+          cadastro_status: entrada.cadastro_status,
+          tipo_cobranca: entrada.tipo_cobranca,
+          dia_fechamento: semanal ? Number(entrada.dia_fechamento) : null,
+          prazo_pagamento_dias: semanal ? Number(entrada.prazo_pagamento_dias ?? 0) : 0,
+          limite_credito: entrada.limite_credito === '' ||
+            entrada.limite_credito === null || entrada.limite_credito === undefined
+            ? null : Number(entrada.limite_credito),
+          credito_status: entrada.credito_status,
+          credito_observacao: texto(entrada.credito_observacao)
         };
         await connection.query(
           `UPDATE clientes SET nome=?, nome_fantasia=?,
@@ -550,9 +565,9 @@ module.exports = function registrarRotasClientes(app, pool) {
           [...Object.values(depois), id]
         );
         let vip = null;
-        if (req.body.vip_status) vip = await salvarVip(connection, id, req.body);
-        if (Object.hasOwn(req.body, 'endereco')) {
-          const endereco = texto(req.body.endereco);
+        if (!parcial && entrada.vip_status) vip = await salvarVip(connection, id, entrada);
+        if (Object.hasOwn(entrada, 'endereco')) {
+          const endereco = texto(entrada.endereco);
           if (endereco?.length > 255) {
             await connection.rollback();
             return res.status(400).json({ ok: false, error: 'O endereço deve ter até 255 caracteres' });
@@ -570,7 +585,9 @@ module.exports = function registrarRotasClientes(app, pool) {
         await registrarAuditoria(connection, req, 'ATUALIZAR_CLIENTE', id,
           `Cliente ${nome} atualizado`, antes, { ...depois, vip: vip?.depois || null });
         await connection.commit();
-        return res.json({ ok: true, mensagem: 'Cliente atualizado com sucesso' });
+        return res.json({ ok: true, mensagem: 'Cliente atualizado com sucesso',
+          ...(parcial && { cliente: { id, ...Object.fromEntries(camposPessoais.map(campo =>
+            [campo, campo === 'endereco' ? texto(entrada.endereco) : depois[campo]])) } }) });
       } catch (error) {
         await connection.rollback();
         if (error.code === 'ER_DUP_ENTRY') {
@@ -584,7 +601,12 @@ module.exports = function registrarRotasClientes(app, pool) {
       } finally {
         connection.release();
       }
-    });
+  };
+
+  app.put('/api/clientes/:id', autenticarToken,
+    exigirPermissao('CLIENTES', 'editar'), atualizarCliente(false));
+  app.patch('/api/clientes/:id', autenticarToken,
+    exigirPermissao('CLIENTES', 'editar'), atualizarCliente(true));
 
   app.patch('/api/clientes/:id/status', autenticarToken,
     exigirPermissao('CLIENTES', 'editar'), async (req, res) => {
