@@ -1098,6 +1098,20 @@ function mesclarCadastros(clientes, fornecedores) {
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
+function ComunicacaoFornecedor({ fornecedor }) {
+  return <td>{fornecedor ? <><strong>{fornecedor.whatsapp || '—'}</strong><span>WhatsApp</span></> : '—'}</td>;
+}
+
+function TipoFornecedor({ fornecedor, mostrarVinculo = false }) {
+  return <td>{fornecedor ? <>
+    <span className="registry-badge">
+      {({ PESSOA: 'CPF', EMPRESA: 'CNPJ' })[fornecedor.tipo] || fornecedor.tipo || '—'}
+    </span>
+    <small>{CATEGORIAS_FORNECEDOR[fornecedor.categoria_fornecedor ?? 'SERVICOS']}</small>
+    {mostrarVinculo && fornecedor.cliente_id && <small>Também cliente</small>}
+  </> : '—'}</td>;
+}
+
 function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
   const cliente = tipo === 'cliente';
   const todos = tipo === 'todos';
@@ -1350,11 +1364,12 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
           <div className="registry-table-wrap">
             <table className="registry-table">
               <thead><tr><th>Nome</th><th>Cadastro</th><th>CPF ou CNPJ</th>
-                <th>Contato</th><th>Cobrança e VIP</th><th>Crédito</th><th>Status</th><th>Ações</th></tr></thead>
+                <th>Contato</th><th>Comunicação</th><th>Tipo de fornecedor</th>
+                <th>Cobrança e VIP</th><th>Crédito</th><th>Status</th><th>Ações</th></tr></thead>
               <tbody>
-                {carregando && <tr><td colSpan="8">Carregando…</td></tr>}
+                {carregando && <tr><td colSpan="10">Carregando…</td></tr>}
                 {!carregando && !dadosFiltrados.length &&
-                  <tr><td colSpan="8" className="registry-empty">Nenhum registro encontrado.</td></tr>}
+                  <tr><td colSpan="10" className="registry-empty">Nenhum registro encontrado.</td></tr>}
                 {dadosFiltrados.map(registro => {
                   const perfis = [
                     ['cliente', 'Cliente', registro.clienteRegistro],
@@ -1363,14 +1378,19 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
                   return (
                     <tr key={registro.chave}>
                       <td><strong>{registro.nome}</strong>{registro.cidade && <small>{registro.cidade}</small>}</td>
-                      <td>{perfis.map(([, rotulo]) => rotulo).join(' e ')}
-                        {registro.fornecedorRegistro && <small>{CATEGORIAS_FORNECEDOR[registro.fornecedorRegistro.categoria_fornecedor ?? 'SERVICOS']}</small>}
-                      </td>
+                      <td>{perfis.map(([, rotulo]) => rotulo).join(' e ')}</td>
                       <td>{registro.cpf || registro.cnpj || '—'}</td>
                       <td><strong>{registro.telefone || registro.whatsapp || '—'}</strong>{registro.email && <small>{registro.email}</small>}</td>
+                      <ComunicacaoFornecedor fornecedor={registro.fornecedorRegistro} />
+                      <TipoFornecedor fornecedor={registro.fornecedorRegistro} />
                       <DadosComerciaisCliente registro={registro.clienteRegistro} />
                       <td>{perfis.map(([chave, rotulo, item]) =>
-                        <div key={chave}>{rotulo}: {Number(item.ativo) === 1 ? 'ativo' : 'desativado'}</div>
+                        <div key={chave}>
+                          {rotulo}{' '}
+                          <span className={Number(item.ativo) === 1 ? 'registry-active' : 'registry-blocked'}>
+                            {Number(item.ativo) === 1 ? 'Ativo' : 'Desativado'}
+                          </span>
+                        </div>
                       )}</td>
                       <td><div className="registry-row-actions">
                         {perfis.map(([chave, rotulo, item]) => {
@@ -1474,10 +1494,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
                         <strong>{registro.telefone || '—'}</strong>
                         <span>{registro.email || 'E-mail não informado'}</span>
                       </td>
-                      <td>
-                        <strong>{registro.whatsapp || '—'}</strong>
-                        <span>WhatsApp</span>
-                      </td>
+                      <ComunicacaoFornecedor fornecedor={registro} />
                       <td>
                         <Clock3 size={14} />
                         <strong>
@@ -1486,11 +1503,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
                             : 'Não definido'}
                         </strong>
                       </td>
-                      <td>
-                        <span className="registry-badge">{({ PESSOA: 'CPF', EMPRESA: 'CNPJ' })[registro.tipo] || registro.tipo}</span>
-                        <small>{CATEGORIAS_FORNECEDOR[registro.categoria_fornecedor ?? 'SERVICOS']}</small>
-                        {registro.cliente_id && <small>Também cliente</small>}
-                      </td>
+                      <TipoFornecedor fornecedor={registro} mostrarVinculo />
                     </>
                   )}
 
