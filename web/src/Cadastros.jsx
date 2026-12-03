@@ -5,7 +5,6 @@ import {
   Building2,
   CheckCircle2,
   CircleDollarSign,
-  Clock3,
   Pencil,
   Plus,
   RefreshCw,
@@ -1051,7 +1050,7 @@ function Indicadores({ tipo, resumo }) {
 }
 
 function DadosComerciaisCliente({ registro }) {
-  if (!registro) return <><td>—</td><td>—</td></>;
+  if (!registro) return <><td /><td /></>;
   return (
     <>
       <td>
@@ -1098,20 +1097,6 @@ function mesclarCadastros(clientes, fornecedores) {
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
-function ComunicacaoFornecedor({ fornecedor }) {
-  return <td>{fornecedor ? <><strong>{fornecedor.whatsapp || '—'}</strong><span>WhatsApp</span></> : '—'}</td>;
-}
-
-function TipoFornecedor({ fornecedor, mostrarVinculo = false }) {
-  return <td>{fornecedor ? <>
-    <span className="registry-badge">
-      {({ PESSOA: 'CPF', EMPRESA: 'CNPJ' })[fornecedor.tipo] || fornecedor.tipo || '—'}
-    </span>
-    <small>{CATEGORIAS_FORNECEDOR[fornecedor.categoria_fornecedor ?? 'SERVICOS']}</small>
-    {mostrarVinculo && fornecedor.cliente_id && <small>Também cliente</small>}
-  </> : '—'}</td>;
-}
-
 function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
   const cliente = tipo === 'cliente';
   const todos = tipo === 'todos';
@@ -1120,7 +1105,6 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
     item.codigo === (cliente ? 'CLIENTES' : 'FORNECEDORES')
   ) || {};
   const podeCriar = Number(permissao.criar) === 1;
-  const podeEditar = Number(permissao.editar) === 1;
   const podeCriarCliente = permissoes.some(item => item.codigo === 'CLIENTES' && Number(item.criar) === 1);
   const podeEditarCliente = permissoes.some(item => item.codigo === 'CLIENTES' && Number(item.editar) === 1);
   const podeEditarFornecedor = permissoes.some(item => item.codigo === 'FORNECEDORES' && Number(item.editar) === 1);
@@ -1148,42 +1132,40 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
     setErro('');
 
     try {
-      if (todos) {
-        const [clientes, fornecedores] = await Promise.all([
-          podeVerClientes ? listarClientes(token, filtro) : {},
-          podeVerFornecedores ? listarFornecedores(token) : {}
-        ]);
-        const termo = filtro.toLocaleLowerCase('pt-BR');
-        const numeros = termo.replace(/\D/g, '');
-        const fornecedoresFiltrados = (fornecedores.dados || []).filter(item =>
-          !termo || [item.nome, item.contato, item.telefone, item.whatsapp, item.email,
-            item.cpf, item.cnpj, item.endereco].some(valor =>
-            valor && String(valor).toLocaleLowerCase('pt-BR').includes(termo)
-          ) || (numeros.length >= 3 && /^[\d\s()+./-]+$/.test(termo) &&
-            [item.cpf, item.cnpj, item.telefone, item.whatsapp].some(valor =>
-              String(valor || '').replace(/\D/g, '').includes(numeros)
-            ))
-        );
-        const clientesEncontrados = clientes.dados || [];
-        const ids = new Set(clientesEncontrados.map(item => String(item.id)));
-        const vinculados = (fornecedores.dados || []).filter(item =>
-          item.cliente_id && ids.has(String(item.cliente_id)));
-        const fornecedoresPorId = new Map([...fornecedoresFiltrados, ...vinculados]
-          .map(item => [item.id, item]));
-        setDados(mesclarCadastros(clientesEncontrados, [...fornecedoresPorId.values()]));
-        return;
-      }
-      const [lista, indicadores] = cliente
-        ? await Promise.all([
-            listarClientes(token, filtro),
-            buscarResumoClientes(token)
-          ])
-        : await Promise.all([
-            listarFornecedores(token),
-            buscarResumoFornecedores(token)
-          ]);
+      const [clientes, fornecedores, indicadores] = await Promise.all([
+        podeVerClientes ? listarClientes(token, filtro) : {},
+        podeVerFornecedores ? listarFornecedores(token) : {},
+        todos ? {} : cliente ? buscarResumoClientes(token) : buscarResumoFornecedores(token)
+      ]);
+      const termo = filtro.toLocaleLowerCase('pt-BR');
+      const numeros = termo.replace(/\D/g, '');
+      const registrosClientes = clientes.dados || [];
+      const registrosFornecedores = fornecedores.dados || [];
+      const idsClientes = new Set(registrosClientes.map(item => String(item.id)));
+      const idsFornecedores = new Set(registrosFornecedores.filter(item =>
+        !termo || [item.nome, item.contato, item.telefone, item.whatsapp, item.email,
+          item.cpf, item.cnpj, item.endereco, item.tipo].some(valor =>
+          String(valor || '').toLocaleLowerCase('pt-BR').includes(termo)
+        ) || (numeros.length >= 3 && /^[\d\s()+./-]+$/.test(termo) &&
+          [item.cpf, item.cnpj, item.telefone, item.whatsapp].some(valor =>
+            String(valor || '').replace(/\D/g, '').includes(numeros)
+          ))
+      ).map(item => item.id));
 
-      setDados(lista.dados || []);
+      const idsVinculados = new Set(registrosFornecedores
+        .filter(item => idsFornecedores.has(item.id) && item.cliente_id)
+        .map(item => String(item.cliente_id)));
+      const clientesVinculados = podeVerClientes && filtro &&
+        [...idsVinculados].some(id => !idsClientes.has(id))
+        ? (await listarClientes(token)).dados || [] : [];
+      const clientesExibidos = [...registrosClientes, ...clientesVinculados.filter(item =>
+        idsVinculados.has(String(item.id)) && !idsClientes.has(String(item.id)))];
+
+      setDados(mesclarCadastros(clientesExibidos, registrosFornecedores).map(registro => ({
+        ...registro,
+        correspondeCliente: idsClientes.has(String(registro.clienteRegistro?.id)),
+        correspondeFornecedor: idsFornecedores.has(registro.fornecedorRegistro?.id)
+      })));
       setResumo(indicadores.resumo || {});
     } catch (falha) {
       setErro(falha.message);
@@ -1196,37 +1178,17 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
     carregar();
   }, [carregar]);
 
-  const dadosFiltrados = useMemo(() => {
-    const termo = filtro.toLowerCase();
+  const dadosFiltrados = dados.filter(registro => {
+    const { clienteRegistro, fornecedorRegistro, correspondeCliente, correspondeFornecedor } = registro;
+    if (categoria && (!fornecedorRegistro ||
+      (fornecedorRegistro.categoria_fornecedor ?? 'SERVICOS') !== categoria)) return false;
 
-    return dados.filter(registro => {
-      const fornecedor = todos ? registro.fornecedorRegistro : cliente ? null : registro;
-      if (categoria && (!fornecedor || (fornecedor.categoria_fornecedor ?? 'SERVICOS') !== categoria)) return false;
-      if (todos) {
-        return status === '' || [registro.clienteRegistro, registro.fornecedorRegistro]
-          .some(item => item && Number(item.ativo) === Number(status));
-      }
-      if (status !== '' && Number(registro.ativo) !== Number(status)) {
-        return false;
-      }
-
-      if (cliente || !termo) return true;
-
-      return [
-        registro.nome,
-        registro.contato,
-        registro.telefone,
-        registro.whatsapp,
-        registro.email,
-        registro.cpf,
-        registro.cnpj,
-        registro.endereco,
-        registro.tipo
-      ].some(valor => String(valor || '').toLowerCase().includes(termo)) ||
-        (/^[\d./-]+$/.test(termo) &&
-          [registro.cpf, registro.cnpj].some(valor => valor?.includes(termo.replace(/\D/g, ''))));
-    });
-  }, [dados, filtro, status, categoria, cliente, todos]);
+    const incluiStatus = item => item && (status === '' || Number(item.ativo) === Number(status));
+    if (cliente) return correspondeCliente && incluiStatus(clienteRegistro);
+    if (!todos) return correspondeFornecedor && incluiStatus(fornecedorRegistro);
+    return (correspondeCliente || correspondeFornecedor) &&
+      (incluiStatus(clienteRegistro) || incluiStatus(fornecedorRegistro));
+  });
 
   async function salvar(formulario) {
     setSalvando(true);
@@ -1360,17 +1322,27 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
 
         {erro && <div className="registry-page-error">{erro}</div>}
 
-        {todos ? (
           <div className="registry-table-wrap">
             <table className="registry-table">
               <thead><tr><th>Nome</th><th>Cadastro</th><th>CPF ou CNPJ</th>
-                <th>Contato</th><th>Comunicação</th><th>Tipo de fornecedor</th>
+                <th>Contato</th><th>Comunicação</th><th>Horário</th><th>Tipo de fornecedor</th>
+                <th>Situação cadastral</th>
                 <th>Cobrança e VIP</th><th>Crédito</th><th>Status</th><th>Ações</th></tr></thead>
               <tbody>
-                {carregando && <tr><td colSpan="10">Carregando…</td></tr>}
+                {carregando && <tr><td colSpan="12">Carregando…</td></tr>}
                 {!carregando && !dadosFiltrados.length &&
-                  <tr><td colSpan="10" className="registry-empty">Nenhum registro encontrado.</td></tr>}
+                  <tr><td colSpan="12" className="registry-empty">Nenhum registro encontrado.</td></tr>}
                 {dadosFiltrados.map(registro => {
+                  const { clienteRegistro, fornecedorRegistro } = registro;
+                  const cpf = clienteRegistro?.cpf || fornecedorRegistro?.cpf;
+                  const cnpj = clienteRegistro?.cnpj || fornecedorRegistro?.cnpj;
+                  const telefone = clienteRegistro?.telefone || fornecedorRegistro?.telefone;
+                  const email = clienteRegistro?.email || fornecedorRegistro?.email;
+                  const whatsapp = fornecedorRegistro?.whatsapp || clienteRegistro?.whatsapp;
+                  const horario = [fornecedorRegistro?.horario_inicio, fornecedorRegistro?.horario_fim]
+                    .filter(Boolean).map(valor => valor.slice(0, 5)).join('–');
+                  const tipoFornecedor = ({ PESSOA: 'CPF', EMPRESA: 'CNPJ' })[fornecedorRegistro?.tipo] ||
+                    fornecedorRegistro?.tipo;
                   const perfis = [
                     ['cliente', 'Cliente', registro.clienteRegistro],
                     ['fornecedor', 'Fornecedor', registro.fornecedorRegistro]
@@ -1379,10 +1351,23 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
                     <tr key={registro.chave}>
                       <td><strong>{registro.nome}</strong>{registro.cidade && <small>{registro.cidade}</small>}</td>
                       <td>{perfis.map(([, rotulo]) => rotulo).join(' e ')}</td>
-                      <td>{registro.cpf || registro.cnpj || '—'}</td>
-                      <td><strong>{registro.telefone || registro.whatsapp || '—'}</strong>{registro.email && <small>{registro.email}</small>}</td>
-                      <ComunicacaoFornecedor fornecedor={registro.fornecedorRegistro} />
-                      <TipoFornecedor fornecedor={registro.fornecedorRegistro} />
+                      <td>{[cpf, cnpj].filter(Boolean).join(' / ')}</td>
+                      <td>
+                        {fornecedorRegistro?.contato && <span>{fornecedorRegistro.contato}</span>}
+                        {telefone && <strong>{telefone}</strong>}
+                        {email && <small>{email}</small>}
+                      </td>
+                      <td>{whatsapp && <><strong>{whatsapp}</strong><span>WhatsApp</span></>}</td>
+                      <td>{horario}</td>
+                      <td>{fornecedorRegistro && <>
+                        {tipoFornecedor && <span className="registry-badge">{tipoFornecedor}</span>}
+                        <small>{CATEGORIAS_FORNECEDOR[fornecedorRegistro.categoria_fornecedor ?? 'SERVICOS']}</small>
+                      </>}</td>
+                      <td>{clienteRegistro?.cadastro_status &&
+                        <span className={`registry-badge badge-${clienteRegistro.cadastro_status}`}>
+                          {clienteRegistro.cadastro_status}
+                        </span>}
+                      </td>
                       <DadosComerciaisCliente registro={registro.clienteRegistro} />
                       <td>{perfis.map(([chave, rotulo, item]) =>
                         <div key={chave}>
@@ -1393,6 +1378,12 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
                         </div>
                       )}</td>
                       <td><div className="registry-row-actions">
+                        {fornecedorRegistro && fornecedorRegistro.categoria_fornecedor !== 'COMPRAS' &&
+                          <button type="button" title="Serviços e custos"
+                            aria-label={`Serviços e custos de ${fornecedorRegistro.nome}`}
+                            onClick={() => setServicosFornecedor(fornecedorRegistro)}>
+                            <Wrench size={16} />
+                          </button>}
                         {perfis.map(([chave, rotulo, item]) => {
                           const podeAlterar = chave === 'cliente' ? podeEditarCliente : podeEditarFornecedor;
                           const acao = Number(item.ativo) === 1 ? 'Desativar' : 'Reativar';
@@ -1429,127 +1420,6 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
               </tbody>
             </table>
           </div>
-        ) : <div className="registry-table-wrap">
-          <table className="registry-table">
-            <thead>
-              {cliente ? (
-                <tr>
-                  <th>Cliente</th>
-                  <th>Contato</th>
-                  <th>Cadastro</th>
-                  <th>Cobrança</th>
-                  <th>Crédito</th>
-                  <th>Status</th>
-                  <th />
-                </tr>
-              ) : (
-                <tr>
-                  <th>Fornecedor</th>
-                  <th>Contato</th>
-                  <th>Comunicação</th>
-                  <th>Horário</th>
-                  <th>Tipo</th>
-                  <th>Status</th>
-                  <th />
-                </tr>
-              )}
-            </thead>
-            <tbody>
-              {!carregando && dadosFiltrados.length === 0 && (
-                <tr>
-                  <td colSpan="7" className="registry-empty">
-                    Nenhum registro encontrado.
-                  </td>
-                </tr>
-              )}
-
-              {dadosFiltrados.map(registro => (
-                <tr key={registro.id}>
-                  {cliente ? (
-                    <>
-                      <td>
-                        <strong>{registro.nome}</strong>
-                        <span>{registro.cidade || 'Cidade não informada'}</span>
-                        {Number(registro.fornecedor_vinculado) === 1 && <span>Também fornecedor</span>}
-                      </td>
-                      <td>
-                        <strong>{registro.telefone}</strong>
-                        <span>{registro.email || 'E-mail não informado'}</span>
-                      </td>
-                      <td>
-                        <span className={`registry-badge badge-${registro.cadastro_status}`}>
-                          {registro.cadastro_status}
-                        </span>
-                        <small>{registro.cpf || registro.cnpj || 'Sem documento'}</small>
-                      </td>
-                      <DadosComerciaisCliente registro={registro} />
-                    </>
-                  ) : (
-                    <>
-                      <td>
-                        <strong>{registro.nome}</strong>
-                        <span>{registro.contato || 'Contato não informado'}</span>
-                      </td>
-                      <td>
-                        <strong>{registro.telefone || '—'}</strong>
-                        <span>{registro.email || 'E-mail não informado'}</span>
-                      </td>
-                      <ComunicacaoFornecedor fornecedor={registro} />
-                      <td>
-                        <Clock3 size={14} />
-                        <strong>
-                          {registro.horario_inicio
-                            ? `${registro.horario_inicio.slice(0, 5)}–${(registro.horario_fim || '').slice(0, 5)}`
-                            : 'Não definido'}
-                        </strong>
-                      </td>
-                      <TipoFornecedor fornecedor={registro} mostrarVinculo />
-                    </>
-                  )}
-
-                  <td>
-                    <span className={registro.ativo ? 'registry-active' : 'registry-blocked'}>
-                      {registro.ativo ? 'Ativo' : 'Bloqueado'}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="registry-row-actions">
-                      {!cliente && registro.categoria_fornecedor !== 'COMPRAS' && (
-                        <button
-                          type="button"
-                          title="Serviços e custos"
-                          aria-label={`Serviços e custos de ${registro.nome}`}
-                          onClick={() => setServicosFornecedor(registro)}
-                        >
-                          <Wrench size={16} />
-                        </button>
-                      )}
-                      {podeEditar && <button
-                        type="button"
-                        title="Editar"
-                        aria-label={`Editar ${registro.nome}`}
-                        onClick={() => { setTipoModal(tipo); setSomenteLeituraModal(false); setErroModal(''); setModal(registro); }}
-                      >
-                        <Pencil size={16} />
-                      </button>}
-                      {podeEditar && <button
-                        type="button"
-                        title={registro.ativo ? 'Bloquear' : 'Reativar'}
-                        aria-label={`${registro.ativo ? 'Bloquear' : 'Reativar'} ${registro.nome}`}
-                        disabled={alterandoStatus}
-                        onClick={() => alternar(registro)}
-                      >
-                        {registro.ativo
-                          ? <Ban size={16} />
-                          : <CheckCircle2 size={16} />}
-                      </button>}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>}
 
         <footer className="registry-footer">
           {dadosFiltrados.length} registro(s) exibido(s)
@@ -1577,7 +1447,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
         <ModalServicosFornecedor
           token={token}
           fornecedor={servicosFornecedor}
-          podeEditar={podeEditar}
+          podeEditar={podeEditarFornecedor}
           aoFechar={() => setServicosFornecedor(null)}
         />
       )}
