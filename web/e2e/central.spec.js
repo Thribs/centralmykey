@@ -1231,7 +1231,7 @@ test('clientes VIP e fornecedores são cadastrados pelas rotas reais', async ({ 
   linha = page.locator('tr', { hasText: contexto.cliente_nome });
   await expect(linha).toContainText('Bloqueado');
 
-  await abrirModulo(page, 'Fornecedores', 390);
+  await abrirModulo(page, 'Cadastro de Cliente e Fornecedor', 390);
   await page.getByRole('button', { name: 'Catálogo de serviços' }).click();
   const catalogo = page.getByRole('dialog', { name: 'Catálogo de serviços' });
   await catalogo.getByLabel('Código').fill(contexto.catalogo_codigo);
@@ -2064,7 +2064,7 @@ test('visualizador não vê ações de usuário e recebe 403 ao forçar criaçã
   await expect(page.getByRole('button', { name: 'Novo cliente' })).toHaveCount(0);
   await expect(page.getByTitle('Editar')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Fornecedores', exact: true }).click();
+  await page.getByRole('button', { name: 'Cadastro de Cliente e Fornecedor', exact: true }).click();
   await expect(page.getByRole('main').getByRole('heading', { name: 'Cadastro de Cliente e Fornecedor' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Novo fornecedor' })).toHaveCount(0);
   await expect(page.getByTitle('Editar')).toHaveCount(0);

@@ -67,7 +67,7 @@ const MODULOS = [
   },
   {
     codigo: 'FORNECEDORES',
-    nome: 'Fornecedores',
+    nome: 'Cadastro de Cliente e Fornecedor',
     icone: Truck
   },
   {
