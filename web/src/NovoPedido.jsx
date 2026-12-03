@@ -546,20 +546,10 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
                         {buscaConcluida && !buscandoCliente && resultadosCliente.length === 0 && (
                           <div className="client-not-found">
                             <strong>Cliente não encontrado</strong>
-                            <small>Confira a busca ou faça o cadastro rápido.</small>
+                            <small>Confira os dados digitados ou use o botão Cadastrar cliente.</small>
                           </div>
                         )}
 
-                        {podeCadastrar && buscaConcluida && !buscandoCliente && (
-                          <button
-                            type="button"
-                            className="create-client-option"
-                            onMouseDown={evento => evento.preventDefault()}
-                            onClick={abrirCadastroRapido}
-                          >
-                            <Plus size={17} /> Cadastrar novo cliente
-                          </button>
-                        )}
                       </div>
                     )}
                   </div>

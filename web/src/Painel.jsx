@@ -51,6 +51,7 @@ const MODULOS = [
   {
     codigo: 'PEDIDOS_SENHAS',
     nome: 'Pedidos e senhas',
+    nomeMenu: 'Pedido',
     icone: MessageCircleMore
   },
   {
@@ -492,7 +493,7 @@ export default function Painel({
                 onClick={item.aoSelecionar}
               >
                 <Icone size={20} />
-                <span>{item.nome}</span>
+                <span>{item.nomeMenu || item.nome}</span>
               </button>
             );
           })}

@@ -5027,14 +5027,6 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 .client-search-results button > span { flex: 0 0 auto; }
 .client-not-found { padding: 12px 10px 8px; color: light-dark(#3b445e, #d5daf3); }
 .client-not-found small { margin-top: 3px; }
-.client-search-results .create-client-option {
-  justify-content: flex-start;
-  margin-top: 4px;
-  border-top: 1px solid #edf0f6;
-  border-radius: 0 0 7px 7px;
-  color: light-dark(#2f23e8, #d5daf3);
-  font-weight: 800;
-}
 .selected-client {
   display: flex;
   align-items: center;

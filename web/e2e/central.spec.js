@@ -171,7 +171,7 @@ test('erro com referência é exibido e a atualização recupera a fila', async 
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   await expect(page.getByText(/referência: req-e2e-recuperacao-123/)).toBeVisible();
 
   liberarFila = true;
@@ -358,7 +358,7 @@ test('formulários GM permanecem acessíveis em celular tablet e desktop', async
     if (viewport.width <= 900) {
       await page.getByRole('button', { name: 'Abrir menu' }).click();
     }
-    await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+    await page.getByRole('button', { name: 'Pedido', exact: true }).click();
 
     await page.getByRole('button', { name: 'Novo pedido' }).click();
     let modal = page.getByRole('dialog', { name: 'Novo pedido' });
@@ -426,7 +426,7 @@ test('pedido pós-pago respeita o limite de crédito BRL', async ({ page }) => {
   await autenticarIntegrado(page, contextoCompleto.autenticacao.administrador);
 
   await page.goto('/');
-  await abrirModulo(page, 'Pedidos e senhas', 1280);
+  await abrirModulo(page, 'Pedido', 1280);
   await page.getByRole('button', { name: 'Novo pedido' }).click();
   const modal = page.getByRole('dialog', { name: 'Novo pedido' });
   await modal.getByLabel('Buscar cliente').fill(contexto.cliente_nome);
@@ -540,7 +540,7 @@ test('cancelamento exige motivo e confirmação antes de uma única mutação', 
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   await page.locator('tr', { hasText: protocolo }).click();
   const detalhe = page.getByRole('dialog');
   await expect(detalhe).toBeVisible();
@@ -660,7 +660,7 @@ test('pagamento manual bloqueia repetição enquanto processa e atualiza o pedid
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   await page.locator('tr', { hasText: protocolo }).click();
   const detalhe = page.getByRole('dialog');
   await expect(detalhe).toBeVisible();
@@ -710,7 +710,7 @@ test('navegador confirma pagamento GM contra API e MySQL transacionais', async (
 
   await autenticarIntegrado(page, contextoCompleto.autenticacao.administrador);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   const busca = page.getByPlaceholder('Protocolo, cliente, chassi ou serviço');
   await busca.fill(contexto.protocolo);
   const linha = page.locator('tr', { hasText: contexto.protocolo });
@@ -762,7 +762,7 @@ test('navegador encaminha 404 real ao fornecedor na transação', async ({ page 
 
   await autenticarIntegrado(page, contextoCompleto.autenticacao.administrador);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   const busca = page.getByPlaceholder('Protocolo, cliente, chassi ou serviço');
   await busca.fill(contexto.protocolo);
   const linha = page.locator('tr', { hasText: contexto.protocolo });
@@ -810,7 +810,7 @@ test('navegador corrige 422 real e conclui sem fornecedor na transação', async
 
   await autenticarIntegrado(page, contextoCompleto.autenticacao.administrador);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   const busca = page.getByPlaceholder('Protocolo, cliente, chassi ou serviço');
   await busca.fill(contexto.protocolo);
   const linha = page.locator('tr', { hasText: contexto.protocolo });
@@ -889,7 +889,7 @@ test('navegador reprocessa HTTP 503 real sem acionar fornecedor', async ({ page 
     contextoCompleto.autenticacao.administrador
   );
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   const busca = page.getByPlaceholder('Protocolo, cliente, chassi ou serviço');
   await busca.fill(contexto.protocolo);
   const linha = page.locator('tr', { hasText: contexto.protocolo });
@@ -984,7 +984,7 @@ test('navegador registra resultado real e prepara entrega na transação', async
 
   await autenticarIntegrado(page, contextoCompleto.autenticacao.administrador);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   const busca = page.getByPlaceholder('Protocolo, cliente, chassi ou serviço');
   await busca.fill(contexto.protocolo);
   const linha = page.locator('tr', { hasText: contexto.protocolo });
@@ -2111,7 +2111,7 @@ test('visualizador não vê ações de usuário e recebe 403 ao forçar criaçã
   await expect(page.getByRole('button', { name: 'Aprovar', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Registrar pagamento' })).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Novo pedido' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Banco de senhas', exact: true }).click();
@@ -2179,7 +2179,7 @@ test('navegador estorna pagamento real e cancela na transação', async ({ page 
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   const busca = page.getByPlaceholder('Protocolo, cliente, chassi ou serviço');
   await busca.fill(contexto.protocolo);
   const linha = page.locator('tr', { hasText: contexto.protocolo });
@@ -2320,7 +2320,7 @@ test('estorno e cancelamento só são registrados após confirmar a devolução'
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   await page.locator('tr', { hasText: protocolo }).click();
   const detalhe = page.getByRole('dialog');
   const botaoCancelar = detalhe.getByRole('button', { name: 'Cancelar pedido' });
@@ -2480,7 +2480,7 @@ test('resultado do fornecedor é validado antes de preparar a entrega ao cliente
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   await page.locator('tr', { hasText: protocolo }).click();
   const detalhe = page.getByRole('dialog');
   await detalhe.getByRole('button', { name: 'Informar resultado' }).click();
@@ -2644,7 +2644,7 @@ test('resultado incorreto segue uma única vez ao próximo fornecedor', async ({
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   await page.locator('tr', { hasText: protocolo }).click();
   const detalhe = page.getByRole('dialog');
   await detalhe.getByRole('button', { name: 'Senha incorreta' }).click();
@@ -2785,7 +2785,7 @@ test('dados GM rejeitados são corrigidos e reprocessados sem fornecedor', async
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   await page.locator('tr', { hasText: protocolo }).click();
   const detalhe = page.getByRole('dialog');
   await expect(detalhe.getByText('Aguardando dados', { exact: true })).toBeVisible();
@@ -2935,7 +2935,7 @@ test('indisponibilidade da API é explicada e reprocessada sem fornecedor', asyn
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
   await page.locator('tr', { hasText: protocolo }).click();
   const detalhe = page.getByRole('dialog');
 
@@ -3092,7 +3092,7 @@ test('retentativa de comunicação distingue falha confirmada de envio incerto',
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pedidos e senhas', exact: true }).click();
+  await page.getByRole('button', { name: 'Pedido', exact: true }).click();
 
   await page.locator('tr', { hasText: pedidos[0].protocolo }).click();
   let detalhe = page.getByRole('dialog');
