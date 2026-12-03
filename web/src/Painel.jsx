@@ -5,7 +5,7 @@ import BancoSenhas from './BancoSenhas';
 import { Clientes, Fornecedores } from './Cadastros';
 import Financeiro from './Financeiro';
 import Relatorios from './Relatorios';
-import { Usuarios, Integracoes, Configuracoes } from './Administracao';
+import { Integracoes, Configuracoes } from './Administracao';
 import OpenAILab from './OpenAILab';
 import Auditoria from './Auditoria';
 import Monitoramento from './Monitoramento';
@@ -34,7 +34,6 @@ import {
   Settings,
   ShieldCheck,
   Truck,
-  UserRound,
   UsersRound,
   X
 } from 'lucide-react';
@@ -79,11 +78,6 @@ const MODULOS = [
     codigo: 'RELATORIOS',
     nome: 'Relatórios',
     icone: FileChartColumn
-  },
-  {
-    codigo: 'USUARIOS',
-    nome: 'Usuários',
-    icone: UserRound
   },
   {
     codigo: 'INTEGRACOES',
@@ -376,7 +370,8 @@ export default function Painel({
 
     return MODULOS
       .filter(item =>
-        permitidos.has(item.permissaoCodigo || item.codigo) &&
+        (permitidos.has(item.permissaoCodigo || item.codigo) ||
+          (item.codigo === 'CONFIGURACOES' && permitidos.has('USUARIOS'))) &&
         (!item.somenteAdministrador || Number(usuario.perfil_id) === 1)
       )
       .map(item => ({
@@ -636,8 +631,6 @@ export default function Painel({
             <Financeiro permissoes={permissoes} />
           ) : atual?.codigo === 'RELATORIOS' ? (
             <Relatorios />
-          ) : atual?.codigo === 'USUARIOS' ? (
-            <Usuarios permissoes={permissoes} />
           ) : atual?.codigo === 'INTEGRACOES' ? (
             <>
               <Integracoes permissoes={permissoes} />

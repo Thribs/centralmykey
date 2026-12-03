@@ -1184,7 +1184,11 @@ test('financeiro e administração permanecem acessíveis em três larguras', as
     await esperarSemRolagemHorizontal(page);
 
     for (const modulo of ['Usuários', 'Configurações', 'Auditoria', 'Monitoramento']) {
-      await abrirModulo(page, modulo, tamanho.width);
+      await abrirModulo(page, modulo === 'Usuários' ? 'Configurações' : modulo, tamanho.width);
+      if (modulo === 'Usuários') {
+        await page.getByRole('navigation', { name: 'Seções de configurações' })
+          .getByRole('button', { name: 'Usuários', exact: true }).click();
+      }
       await expect(page.getByRole('main').getByRole('heading', { name: modulo }))
         .toBeVisible();
       await esperarSemRolagemHorizontal(page);
@@ -1687,7 +1691,9 @@ test('administrador cria usuário e define permissões pelas rotas reais', async
 
   await page.goto('/');
   await page.getByRole('button', { name: 'Abrir menu' }).click();
-  await page.getByRole('button', { name: 'Usuários', exact: true }).click();
+  await page.locator('nav').getByRole('button', { name: 'Configurações', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Seções de configurações' })
+    .getByRole('button', { name: 'Usuários', exact: true }).click();
   await expect(page.getByRole('main').getByRole('heading', { name: 'Usuários' }))
     .toBeVisible();
   await page.getByRole('button', { name: 'Novo usuário' }).click();
@@ -1929,7 +1935,9 @@ test('visualizador não vê ações de usuário e recebe 403 ao forçar criaçã
   );
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Usuários', exact: true }).click();
+  await page.locator('nav').getByRole('button', { name: 'Configurações', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Seções de configurações' })
+    .getByRole('button', { name: 'Usuários', exact: true }).click();
   await expect(page.getByRole('main').getByRole('heading', { name: 'Usuários' }))
     .toBeVisible();
   await expect(page.getByRole('button', { name: 'Novo usuário' })).toBeHidden();

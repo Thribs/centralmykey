@@ -190,7 +190,7 @@ function ModalUsuario({ registro, perfis, erro, salvando, fechar, salvar }) {
   );
 }
 
-function ModalPermissoes({ dados, erro, salvando, fechar, salvar }) {
+function EditorPermissoes({ dados, erro, salvando, fechar, salvar, dentroDaAba = false }) {
   const [permissoes, setPermissoes] = useState(dados.permissoes || []);
   const campos = ['visualizar', 'criar', 'editar', 'excluir', 'aprovar'];
 
@@ -203,11 +203,11 @@ function ModalPermissoes({ dados, erro, salvando, fechar, salvar }) {
   }
 
   return (
-    <div className="admin-overlay">
+    <div className={dentroDaAba ? undefined : 'admin-overlay'}>
       <section
-        className="admin-modal admin-permissions"
-        role="dialog"
-        aria-modal="true"
+        className={dentroDaAba ? 'admin-panel admin-permission-editor' : 'admin-modal admin-permissions'}
+        role={dentroDaAba ? 'region' : 'dialog'}
+        aria-modal={dentroDaAba ? undefined : true}
         aria-labelledby="titulo-modal-permissoes"
       >
         <header>
@@ -217,7 +217,7 @@ function ModalPermissoes({ dados, erro, salvando, fechar, salvar }) {
               Permissões de {dados.usuario.nome}
             </h2>
           </div>
-          <button type="button" onClick={fechar} aria-label="Fechar permissões">
+          <button type="button" onClick={fechar} disabled={salvando} aria-label="Fechar permissões">
             <X size={20} />
           </button>
         </header>
@@ -245,6 +245,7 @@ function ModalPermissoes({ dados, erro, salvando, fechar, salvar }) {
                         <input
                           type="checkbox"
                           checked={Boolean(item[campo])}
+                          disabled={!salvar || salvando}
                           onChange={() => alterar(indice, campo)}
                           aria-label={`${campo} ${item.nome}`}
                         />
@@ -257,10 +258,10 @@ function ModalPermissoes({ dados, erro, salvando, fechar, salvar }) {
           </div>
 
           <footer>
-            <button type="button" className="admin-cancel" onClick={fechar}>
+            <button type="button" className="admin-cancel" onClick={fechar} disabled={salvando}>
               Cancelar
             </button>
-            <button
+            {salvar && <button
               type="button"
               className="admin-save"
               disabled={salvando}
@@ -268,7 +269,7 @@ function ModalPermissoes({ dados, erro, salvando, fechar, salvar }) {
             >
               <Save size={16} />
               {salvando ? 'Salvando...' : 'Salvar permissões'}
-            </button>
+            </button>}
           </footer>
         </div>
       </section>
@@ -487,7 +488,7 @@ export function Usuarios({ permissoes: permissoesSessao = [] }) {
       )}
 
       {permissoes && (
-        <ModalPermissoes
+        <EditorPermissoes
           dados={permissoes}
           erro={erroModal}
           salvando={salvando}
@@ -1437,7 +1438,7 @@ export function Integracoes({ permissoes: permissoesSessao = [] }) {
   );
 }
 
-export function Configuracoes({ permissoes: permissoesSessao = [] }) {
+function Parametros({ permissoes: permissoesSessao = [] }) {
   const token = useMemo(() => tokenLocal(), []);
   const [dados, setDados] = useState([]);
   const [busca, setBusca] = useState('');
@@ -1498,7 +1499,7 @@ export function Configuracoes({ permissoes: permissoesSessao = [] }) {
       <div className="admin-heading">
         <div>
           <span>ADMINISTRAÇÃO DO SISTEMA</span>
-          <h1>Configurações</h1>
+          <h2>Parâmetros</h2>
           <p>Parâmetros operacionais e credenciais protegidas.</p>
         </div>
         <div><button type="button" onClick={carregar}><RefreshCw size={16} /> Atualizar</button></div>
@@ -1512,32 +1513,26 @@ export function Configuracoes({ permissoes: permissoesSessao = [] }) {
           <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar configuração" />
         </div>
 
-        <div className="config-grid">
-          {filtrados.map(item => (
-            <article key={item.chave}>
-              <div className="config-icon">
-                {item.sensivel ? <KeyRound size={18} /> : <Settings size={18} />}
-              </div>
-              <div>
-                <strong>{item.chave}</strong>
-                <p>{item.descricao || 'Sem descrição'}</p>
-                <span className={item.configurado ? 'configured' : 'not-configured'}>
-                  {item.configurado ? item.valor : 'Não configurado'}
-                </span>
-              </div>
-              {podeEditar && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEdicao(item);
-                    setValor(item.sensivel ? '' : item.valor || '');
-                  }}
-                >
-                  <Pencil size={15} /> Editar
-                </button>
-              )}
-            </article>
-          ))}
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead><tr><th>Configuração</th><th>Descrição</th><th>Valor</th><th>Ação</th></tr></thead>
+            <tbody>
+              {filtrados.map(item => (
+                <tr key={item.chave}>
+                  <td><strong>{item.chave}</strong></td>
+                  <td>{item.descricao || '—'}</td>
+                  <td>{!item.configurado ? 'Não configurado' : item.sensivel ? 'Protegido' : item.valor}</td>
+                  <td>{podeEditar && (
+                    <button type="button" onClick={() => {
+                      setEdicao(item);
+                      setValor(item.sensivel ? '' : item.valor || '');
+                    }}><Pencil size={14} /> Editar</button>
+                  )}</td>
+                </tr>
+              ))}
+              {!filtrados.length && <tr><td colSpan="4">Nenhuma configuração encontrada.</td></tr>}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -1580,6 +1575,112 @@ export function Configuracoes({ permissoes: permissoesSessao = [] }) {
           </section>
         </div>
       )}
+    </section>
+  );
+}
+
+
+function PermissoesPorUsuario({ podeEditar }) {
+  const token = useMemo(() => tokenLocal(), []);
+  const [usuarios, setUsuarios] = useState([]);
+  const [selecionado, setSelecionado] = useState('');
+  const [dados, setDados] = useState(null);
+  const [erroLista, setErroLista] = useState('');
+  const [erro, setErro] = useState('');
+  const [mensagem, setMensagem] = useState('');
+  const [carregando, setCarregando] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    let ativo = true;
+    listarUsuarios(token)
+      .then(resposta => { if (ativo) setUsuarios(resposta.dados || []); })
+      .catch(falha => { if (ativo) setErroLista(falha.message); });
+    return () => { ativo = false; };
+  }, [token]);
+
+  useEffect(() => {
+    if (!selecionado) return undefined;
+    let ativo = true;
+    setCarregando(true);
+    buscarPermissoesUsuario(token, selecionado)
+      .then(resposta => { if (ativo) setDados(resposta); })
+      .catch(falha => { if (ativo) setErro(falha.message); })
+      .finally(() => { if (ativo) setCarregando(false); });
+    return () => { ativo = false; };
+  }, [token, selecionado]);
+
+  function selecionar(id) {
+    setSelecionado(id);
+    setDados(null);
+    setErro('');
+    setMensagem('');
+    setCarregando(Boolean(id));
+  }
+
+  async function salvar(lista) {
+    if (!window.confirm('Confirma substituir as permissões de ' + dados.usuario.nome + '?')) return;
+    setSalvando(true);
+    setErro('');
+    setMensagem('');
+    try {
+      await salvarPermissoesUsuario(token, dados.usuario.id, lista);
+      setMensagem('Permissões salvas.');
+    } catch (falha) {
+      setErro(falha.message);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <section className="admin-page">
+      <div className="admin-heading">
+        <div><h2>Permissões</h2><p>Selecione um usuário para consultar os acessos por módulo.</p></div>
+      </div>
+      <div className="admin-panel admin-permission-picker">
+        <label>Usuário
+          <select aria-label="Usuário" value={selecionado} disabled={salvando}
+            onChange={evento => selecionar(evento.target.value)}>
+            <option value="">Selecione um usuário</option>
+            {usuarios.map(usuario => (
+              <option key={usuario.id} value={usuario.id}>{usuario.nome} · {usuario.login}</option>
+            ))}
+          </select>
+        </label>
+        {carregando && <span role="status">Carregando permissões…</span>}
+        {mensagem && <span role="status">{mensagem}</span>}
+      </div>
+      {(erroLista || (!dados && erro)) && <div className="admin-error" role="alert">{erroLista || erro}</div>}
+      {dados && <EditorPermissoes key={dados.usuario.id} dados={dados} erro={erro}
+        salvando={salvando} fechar={() => selecionar('')} salvar={podeEditar ? salvar : null} dentroDaAba />}
+    </section>
+  );
+}
+
+export function Configuracoes({ permissoes = [] }) {
+  const parametros = permissoes.some(item => item.codigo === 'CONFIGURACOES' && Number(item.visualizar) === 1);
+  const usuarios = permissoes.find(item => item.codigo === 'USUARIOS' && Number(item.visualizar) === 1);
+  const [aba, setAba] = useState(parametros ? 'parametros' : 'usuarios');
+  const abas = [
+    parametros && ['parametros', 'Parâmetros'],
+    usuarios && ['usuarios', 'Usuários'],
+    usuarios && ['permissoes', 'Permissões']
+  ].filter(Boolean);
+
+  return (
+    <section className="central-configuracoes" aria-label="Configurações">
+      <h1 className="settings-title">Configurações</h1>
+      <nav className="settings-tabs" aria-label="Seções de configurações">
+        {abas.map(([id, rotulo]) => (
+          <button key={id} type="button" aria-pressed={id === aba} onClick={() => setAba(id)}>
+            {rotulo}
+          </button>
+        ))}
+      </nav>
+      {aba === 'parametros' && parametros && <Parametros permissoes={permissoes} />}
+      {aba === 'usuarios' && usuarios && <Usuarios permissoes={permissoes} />}
+      {aba === 'permissoes' && usuarios && <PermissoesPorUsuario podeEditar={Number(usuarios.editar) === 1} />}
     </section>
   );
 }
