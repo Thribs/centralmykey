@@ -5,6 +5,7 @@ import {
   Building2,
   CheckCircle2,
   CircleDollarSign,
+  Eye,
   Pencil,
   Plus,
   RefreshCw,
@@ -1323,7 +1324,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
         {erro && <div className="registry-page-error">{erro}</div>}
 
           <div className="registry-table-wrap">
-            <table className="registry-table">
+            <table className="registry-table registry-contacts-table">
               <thead><tr><th>Nome</th><th>Cadastro</th><th>CPF ou CNPJ</th>
                 <th>Contato</th><th>Comunicação</th><th>Horário</th><th>Tipo de fornecedor</th>
                 <th>Situação cadastral</th>
@@ -1337,7 +1338,6 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
                   const cpf = clienteRegistro?.cpf || fornecedorRegistro?.cpf;
                   const cnpj = clienteRegistro?.cnpj || fornecedorRegistro?.cnpj;
                   const telefone = clienteRegistro?.telefone || fornecedorRegistro?.telefone;
-                  const email = clienteRegistro?.email || fornecedorRegistro?.email;
                   const whatsapp = fornecedorRegistro?.whatsapp || clienteRegistro?.whatsapp;
                   const horario = [fornecedorRegistro?.horario_inicio, fornecedorRegistro?.horario_fim]
                     .filter(Boolean).map(valor => valor.slice(0, 5)).join('–');
@@ -1349,13 +1349,12 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
                   ].filter(([, , item]) => item);
                   return (
                     <tr key={registro.chave}>
-                      <td><strong>{registro.nome}</strong>{registro.cidade && <small>{registro.cidade}</small>}</td>
+                      <td><strong>{registro.nome}</strong></td>
                       <td>{perfis.map(([, rotulo]) => rotulo).join(' e ')}</td>
                       <td>{[cpf, cnpj].filter(Boolean).join(' / ')}</td>
                       <td>
                         {fornecedorRegistro?.contato && <span>{fornecedorRegistro.contato}</span>}
                         {telefone && <strong>{telefone}</strong>}
-                        {email && <small>{email}</small>}
                       </td>
                       <td>{whatsapp && <><strong>{whatsapp}</strong><span>WhatsApp</span></>}</td>
                       <td>{horario}</td>
@@ -1387,29 +1386,29 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
                         {perfis.map(([chave, rotulo, item]) => {
                           const podeAlterar = chave === 'cliente' ? podeEditarCliente : podeEditarFornecedor;
                           const acao = Number(item.ativo) === 1 ? 'Desativar' : 'Reativar';
-                          const complemento = perfis.length > 1 ? ` ${rotulo.toLowerCase()}` : '';
+                          const alvo = `${rotulo.toLowerCase()} ${item.nome}`;
                           return podeAlterar ? (
-                            <div key={chave} className="registry-inline-actions">
-                              <button type="button" aria-label={`Editar ${rotulo.toLowerCase()} ${item.nome}`}
+                            <div key={chave} className="registry-row-actions">
+                              <button type="button" title={`Editar ${alvo}`} aria-label={`Editar ${alvo}`}
                                 onClick={() => {
                                   setTipoModal(chave);
                                   setSomenteLeituraModal(false);
                                   setErroModal('');
                                   setModal(item);
-                                }}>Editar{complemento}</button>
+                                }}><Pencil size={14} /></button>
                               <button type="button" disabled={alterandoStatus}
-                                aria-label={`${acao} ${rotulo.toLowerCase()} ${item.nome}`}
-                                onClick={() => alternar(item, chave)}>{acao}{complemento}</button>
+                                title={`${acao} ${alvo}`} aria-label={`${acao} ${alvo}`}
+                                onClick={() => alternar(item, chave)}>{Number(item.ativo) === 1 ? <Ban size={14} /> : <CheckCircle2 size={14} />}</button>
                             </div>
                           ) : (
-                            <button key={chave} type="button" className="registry-link-action"
+                            <button key={chave} type="button" title={`Ver ${alvo}`} aria-label={`Ver ${alvo}`}
                               onClick={() => {
                                 setTipoModal(chave);
                                 setSomenteLeituraModal(true);
                                 setErroModal('');
                                 setModal(item);
                               }}>
-                              Ver {rotulo.toLowerCase()}
+                              <Eye size={14} />
                             </button>
                           );
                         })}
