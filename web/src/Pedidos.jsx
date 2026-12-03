@@ -758,6 +758,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             <table className="orders-table">
               <thead>
                 <tr>
+                  <th>Data e hora</th>
                   <th>Pedido</th>
                   <th>Cliente</th>
                   <th>Veículo</th>
@@ -770,10 +771,8 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
               <tbody>
                 {pedidos.map(pedido => (
                   <tr key={pedido.id} onClick={() => abrirPedido(pedido.id)}>
-                    <td>
-                      <strong>{pedido.sku ?? pedido.protocolo}</strong>
-                      <small>{dataHora(pedido.criado_em)}</small>
-                    </td>
+                    <td className="order-created-at">{dataHora(pedido.criado_em)}</td>
+                    <td><strong>{pedido.sku ?? pedido.protocolo}</strong></td>
                     <td>{pedido.cliente}</td>
                     <td>
                       <strong>{[pedido.marca, pedido.modelo].filter(Boolean).join(' ') || 'Não informado'}</strong>

@@ -2499,6 +2499,8 @@
   font-size: 11px;
 }
 
+.orders-table .order-created-at { white-space: nowrap; }
+
 .orders-table tbody tr {
   cursor: pointer;
   transition: background .15s ease;
