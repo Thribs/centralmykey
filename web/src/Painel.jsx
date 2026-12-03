@@ -628,7 +628,6 @@ export default function Painel({
           ) : atual?.codigo === 'FORNECEDORES' ? (
             <CadastroUnificado
               key={`cadastros-${destinoBusca.chave}`}
-              inicial={({ CLIENTES: 'cliente', FORNECEDORES: 'fornecedor' })[destinoBusca.modulo] || 'todos'}
               buscaInicial={['CLIENTES', 'FORNECEDORES'].includes(destinoBusca.modulo) ? destinoBusca.busca : ''}
               permissoes={permissoes}
             />

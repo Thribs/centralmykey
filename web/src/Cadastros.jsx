@@ -120,6 +120,7 @@ function obterToken() {
 function ModalCadastro({
   tipo,
   registro,
+  somenteLeitura,
   salvando,
   erro,
   podeCriarCliente,
@@ -137,12 +138,13 @@ function ModalCadastro({
   );
 
   function alterar(evento) {
-    const { name, value, type, checked } = evento.target;
+    const { name, dataset, value, type, checked } = evento.target;
+    const campo = dataset.campo || name;
     setFormulario(atual => ({
       ...atual,
-      ...(name === 'tipo' && value !== atual.tipo
+      ...(campo === 'tipo' && value !== atual.tipo
         ? (value === 'EMPRESA' ? { cpf: '' } : { cnpj: '' }) : {}),
-      [name]: type === 'checkbox' ? checked : value
+      [campo]: type === 'checkbox' ? checked : value
     }));
   }
 
@@ -169,7 +171,7 @@ function ModalCadastro({
           <div>
             <span>CADASTROS MYKEY</span>
             <h2 id={`titulo-cadastro-${tipo}`}>
-              {registro ? 'Editar' : 'Cadastrar'}{' '}
+              {somenteLeitura ? 'Consultar' : registro ? 'Editar' : 'Cadastrar'}{' '}
               {cliente ? 'cliente' : 'fornecedor'}
             </h2>
           </div>
@@ -178,10 +180,11 @@ function ModalCadastro({
           </button>
         </header>
 
-        <form onSubmit={enviar}>
+        <form autoComplete="off" onSubmit={enviar}>
           {erro && <div className="registry-error">{erro}</div>}
           {CADASTRO_SIMULACAO && <small>Simulação: documento, endereço e telefone podem ficar em branco.</small>}
 
+          <fieldset className="registry-form-fields" disabled={somenteLeitura}>
           <div className="registry-form">
             {identidadeCompartilhada && <p className="wide">
               Este fornecedor também é cliente. Edite os dados de identificação na lista de clientes.
@@ -214,7 +217,7 @@ function ModalCadastro({
             <label className="wide">
               Nome
               <input
-                name="nome"
+                data-campo="nome" autoComplete="off"
                 disabled={identidadeCompartilhada}
                 value={formulario.nome || ''}
                 onChange={alterar}
@@ -236,15 +239,15 @@ function ModalCadastro({
               <label>
                 {formulario.tipo === 'EMPRESA' ? 'CNPJ' : 'CPF'}
                 <input key={formulario.tipo} inputMode="numeric"
-                  name={formulario.tipo === 'EMPRESA' ? 'cnpj' : 'cpf'}
+                  data-campo={formulario.tipo === 'EMPRESA' ? 'cnpj' : 'cpf'} autoComplete="off"
                   value={(formulario.tipo === 'EMPRESA' ? formulario.cnpj : formulario.cpf) || ''}
                   onChange={alterar} required={!registro && !CADASTRO_SIMULACAO} disabled={identidadeCompartilhada} />
               </label>
             )}
             <label className="wide">
               Endereço
-              <input name="endereco" value={formulario.endereco || ''} onChange={alterar}
-                maxLength={255} autoComplete="street-address" required={!registro && !CADASTRO_SIMULACAO}
+              <input data-campo="endereco" autoComplete="off" value={formulario.endereco || ''} onChange={alterar}
+                maxLength={255} required={!registro && !CADASTRO_SIMULACAO}
                 disabled={identidadeCompartilhada} />
             </label>
 
@@ -253,7 +256,7 @@ function ModalCadastro({
                 <label>
                   Telefone
                   <input
-                    name="telefone"
+                    data-campo="telefone" autoComplete="off"
                     value={formulario.telefone || ''}
                     onChange={alterar}
                     required={!CADASTRO_SIMULACAO}
@@ -263,7 +266,7 @@ function ModalCadastro({
                   E-mail
                   <input
                     type="email"
-                    name="email"
+                    data-campo="email" autoComplete="off"
                     value={formulario.email || ''}
                     onChange={alterar}
                   />
@@ -271,7 +274,7 @@ function ModalCadastro({
                 <label className="wide">
                   Cidade
                   <input
-                    name="cidade"
+                    data-campo="cidade" autoComplete="off"
                     value={formulario.cidade || ''}
                     onChange={alterar}
                   />
@@ -419,7 +422,7 @@ function ModalCadastro({
                 <label>
                   Pessoa de contato
                   <input
-                    name="contato"
+                    data-campo="contato" autoComplete="off"
                     value={formulario.contato || ''}
                     onChange={alterar}
                   />
@@ -427,7 +430,7 @@ function ModalCadastro({
                 <label>
                   Telefone
                   <input
-                    name="telefone"
+                    data-campo="telefone" autoComplete="off"
                     value={formulario.telefone || ''}
                     onChange={alterar}
                     disabled={identidadeCompartilhada}
@@ -436,7 +439,7 @@ function ModalCadastro({
                 <label>
                   WhatsApp
                   <input
-                    name="whatsapp"
+                    data-campo="whatsapp" autoComplete="off"
                     value={formulario.whatsapp || ''}
                     onChange={alterar}
                     disabled={identidadeCompartilhada}
@@ -446,7 +449,7 @@ function ModalCadastro({
                   E-mail
                   <input
                     type="email"
-                    name="email"
+                    data-campo="email" autoComplete="off"
                     value={formulario.email || ''}
                     onChange={alterar}
                     disabled={identidadeCompartilhada}
@@ -481,15 +484,16 @@ function ModalCadastro({
               </>
             )}
           </div>
+          </fieldset>
 
           <footer>
             <button type="button" className="registry-cancel" onClick={aoFechar}>
-              Cancelar
+              {somenteLeitura ? 'Fechar' : 'Cancelar'}
             </button>
-            <button type="submit" className="registry-save"
+            {!somenteLeitura && <button type="submit" className="registry-save"
               disabled={salvando || (!comoCliente && !comoFornecedor)}>
               {salvando ? 'Salvando...' : 'Salvar'}
-            </button>
+            </button>}
           </footer>
         </form>
       </section>
@@ -1098,7 +1102,7 @@ function mesclarCadastros(clientes, fornecedores) {
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
-function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, iniciarNovo, registroInicial }) {
+function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
   const cliente = tipo === 'cliente';
   const todos = tipo === 'todos';
   const token = useMemo(() => obterToken(), []);
@@ -1122,8 +1126,9 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [erroModal, setErroModal] = useState('');
-  const [modal, setModal] = useState(() => registroInicial || (iniciarNovo ? {} : null));
+  const [modal, setModal] = useState(null);
   const [tipoModal, setTipoModal] = useState(tipo);
+  const [somenteLeituraModal, setSomenteLeituraModal] = useState(false);
   const [alterandoStatus, setAlterandoStatus] = useState(false);
   const [servicosFornecedor, setServicosFornecedor] = useState(null);
   const [catalogoServicos, setCatalogoServicos] = useState(false);
@@ -1290,16 +1295,19 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
         carregando={carregando}
         podeCriar={todos ? podeCriarCliente || podeCriarFornecedor : podeCriar}
         aoAtualizar={carregar}
-        aoNovo={() => todos
-          ? mudarTipo(podeCriarCliente ? 'cliente' : 'fornecedor', busca, true)
-          : setModal({})}
+        aoNovo={() => {
+          setTipoModal(todos ? (podeCriarCliente ? 'cliente' : 'fornecedor') : tipo);
+          setSomenteLeituraModal(false);
+          setErroModal('');
+          setModal({});
+        }}
         aoCatalogo={tipo === 'fornecedor' ? () => setCatalogoServicos(true) : null}
       />
 
       {!todos && <Indicadores tipo={tipo} resumo={resumo} />}
 
       <div className="registry-panel">
-        <form className="registry-filters" onSubmit={pesquisar}>
+        <form className="registry-filters" autoComplete="off" onSubmit={pesquisar}>
           <select aria-label="Tipo de cadastro" value={tipo}
             onChange={evento => mudarTipo(evento.target.value, busca)}>
             <option value="todos">Todos</option>
@@ -1321,6 +1329,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
             <Search size={17} />
             <input
               value={busca}
+              autoComplete="off"
               onChange={evento => setBusca(evento.target.value)}
               placeholder={
                 cliente || todos
@@ -1379,6 +1388,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
                               <button type="button" aria-label={`Editar ${rotulo.toLowerCase()} ${item.nome}`}
                                 onClick={() => {
                                   setTipoModal(chave);
+                                  setSomenteLeituraModal(false);
                                   setErroModal('');
                                   setModal(item);
                                 }}>Editar{complemento}</button>
@@ -1388,7 +1398,12 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
                             </div>
                           ) : (
                             <button key={chave} type="button" className="registry-link-action"
-                              onClick={() => mudarTipo(chave, item.cpf || item.cnpj || item.nome)}>
+                              onClick={() => {
+                                setTipoModal(chave);
+                                setSomenteLeituraModal(true);
+                                setErroModal('');
+                                setModal(item);
+                              }}>
                               Ver {rotulo.toLowerCase()}
                             </button>
                           );
@@ -1506,7 +1521,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
                         type="button"
                         title="Editar"
                         aria-label={`Editar ${registro.nome}`}
-                        onClick={() => setModal(registro)}
+                        onClick={() => { setTipoModal(tipo); setSomenteLeituraModal(false); setErroModal(''); setModal(registro); }}
                       >
                         <Pencil size={16} />
                       </button>}
@@ -1538,6 +1553,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
         <ModalCadastro
           tipo={tipoModal}
           registro={modal.id ? modal : null}
+          somenteLeitura={somenteLeituraModal}
           salvando={salvando}
           erro={erroModal}
           podeCriarCliente={podeCriarCliente}
@@ -1567,10 +1583,9 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
   );
 }
 
-export function CadastroUnificado({ inicial = 'todos', buscaInicial = '', permissoes = [] }) {
-  const [filtro, setFiltro] = useState({ tipo: inicial, busca: buscaInicial });
+export function CadastroUnificado({ buscaInicial = '', permissoes = [] }) {
+  const [filtro, setFiltro] = useState({ tipo: 'todos', busca: buscaInicial });
   return <TelaCadastro key={filtro.tipo} tipo={filtro.tipo}
-    buscaInicial={filtro.busca} permissoes={permissoes} iniciarNovo={filtro.iniciarNovo}
-    registroInicial={filtro.registroInicial}
-    mudarTipo={(tipo, busca, iniciarNovo, registroInicial) => setFiltro({ tipo, busca, iniciarNovo, registroInicial })} />;
+    buscaInicial={filtro.busca} permissoes={permissoes}
+    mudarTipo={(tipo, busca) => setFiltro({ tipo, busca })} />;
 }

@@ -97,9 +97,9 @@ function CadastroRapidoCliente({
   }, [erro]);
 
   function alterar(evento) {
-    const { name, value } = evento.target;
-    setDados(atual => ({ ...atual, [name]: value }));
-    if (campoInvalido === name) {
+    const { dataset: { campo }, value } = evento.target;
+    setDados(atual => ({ ...atual, [campo]: value }));
+    if (campoInvalido === campo) {
       setCampoInvalido('');
       setErroLocal('');
     }
@@ -107,15 +107,15 @@ function CadastroRapidoCliente({
 
   function salvar() {
     if (salvando) return;
-    const inputs = camposRef.current.querySelectorAll('input[name]');
-    const preenchido = Object.fromEntries(Array.from(inputs, input => [input.name, input.value]));
+    const inputs = camposRef.current.querySelectorAll('input[data-campo]');
+    const preenchido = Object.fromEntries(Array.from(inputs, input => [input.dataset.campo, input.value]));
     const efetivo = { ...dados, ...preenchido };
     setDados(efetivo);
 
     const telefone = somenteNumeros(efetivo.telefone);
     const campo = !efetivo.nome.trim() ? 'nome'
       : !CADASTRO_SIMULACAO && !telefone ? 'telefone'
-      : !camposRef.current.querySelector('[name="email"]').validity.valid ? 'email' : '';
+      : !camposRef.current.querySelector('[data-campo="email"]').validity.valid ? 'email' : '';
     if (campo) {
       setCampoInvalido(campo);
       setErroLocal({
@@ -123,7 +123,7 @@ function CadastroRapidoCliente({
         telefone: 'Informe o telefone do cliente, com DDD.',
         email: 'Informe um e-mail válido ou deixe o campo em branco.'
       }[campo]);
-      camposRef.current.querySelector(`[name="${campo}"]`).focus();
+      camposRef.current.querySelector(`[data-campo="${campo}"]`).focus();
       return;
     }
 
@@ -168,47 +168,47 @@ function CadastroRapidoCliente({
       <div className="quick-client-grid" ref={camposRef}>
         <label className="wide">
           Nome ou razão social *
-          <input autoFocus name="nome" value={dados.nome} onChange={alterar}
+          <input autoFocus data-campo="nome" autoComplete="off" value={dados.nome} onChange={alterar}
             aria-label="Nome ou razão social" aria-required="true" aria-invalid={campoInvalido === 'nome'}
             aria-describedby={campoInvalido === 'nome' ? 'ficha-cliente-aviso' : undefined} />
         </label>
         <label>
           Nome fantasia
-          <input name="nome_fantasia" value={dados.nome_fantasia} onChange={alterar} />
+          <input data-campo="nome_fantasia" autoComplete="off" value={dados.nome_fantasia} onChange={alterar} />
         </label>
         <label>
           Telefone{CADASTRO_SIMULACAO ? '' : ' *'}
-          <input type="tel" name="telefone" value={dados.telefone} onChange={alterar}
-            autoComplete="tel" placeholder="Com DDD" aria-label="Telefone" aria-required={!CADASTRO_SIMULACAO}
+          <input type="tel" data-campo="telefone" autoComplete="off" value={dados.telefone} onChange={alterar}
+            placeholder="Com DDD" aria-label="Telefone" aria-required={!CADASTRO_SIMULACAO}
             aria-invalid={campoInvalido === 'telefone'}
             aria-describedby={campoInvalido === 'telefone' ? 'ficha-cliente-aviso' : undefined} />
         </label>
         <label>
           WhatsApp
-          <input name="whatsapp" value={dados.whatsapp} onChange={alterar} inputMode="tel" />
+          <input data-campo="whatsapp" autoComplete="off" value={dados.whatsapp} onChange={alterar} inputMode="tel" />
         </label>
         <label>
           CPF
-          <input name="cpf" value={dados.cpf} onChange={alterar} inputMode="numeric" maxLength="14" />
+          <input data-campo="cpf" autoComplete="off" value={dados.cpf} onChange={alterar} inputMode="numeric" maxLength="14" />
         </label>
         <label>
           CNPJ
-          <input name="cnpj" value={dados.cnpj} onChange={alterar} inputMode="numeric" maxLength="18" />
+          <input data-campo="cnpj" autoComplete="off" value={dados.cnpj} onChange={alterar} inputMode="numeric" maxLength="18" />
         </label>
         <label>
           E-mail
-          <input type="email" name="email" value={dados.email} onChange={alterar}
+          <input type="email" data-campo="email" autoComplete="off" value={dados.email} onChange={alterar}
             aria-invalid={campoInvalido === 'email'}
             aria-describedby={campoInvalido === 'email' ? 'ficha-cliente-aviso' : undefined} />
         </label>
         <label className="wide">
           Endereço
-          <input name="endereco" value={dados.endereco} onChange={alterar}
-            autoComplete="street-address" maxLength={255} />
+          <input data-campo="endereco" autoComplete="off" value={dados.endereco} onChange={alterar}
+            maxLength={255} />
         </label>
         <label className="wide">
           Cidade
-          <input name="cidade" value={dados.cidade} onChange={alterar} />
+          <input data-campo="cidade" autoComplete="off" value={dados.cidade} onChange={alterar} />
         </label>
       </div>
 
@@ -460,7 +460,7 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
           <button type="button" onClick={aoFechar} aria-label="Fechar"><X size={20} /></button>
         </header>
 
-        <form onSubmit={enviar}>
+        <form autoComplete="off" onSubmit={enviar}>
           {erro && <div className="vault-error">{erro}</div>}
           {carregando ? <p>Carregando serviços...</p> : (
             <div className="vault-form-grid">
