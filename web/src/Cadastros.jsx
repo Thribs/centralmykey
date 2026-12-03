@@ -1032,6 +1032,40 @@ function Indicadores({ tipo, resumo }) {
   );
 }
 
+function DadosComerciaisCliente({ registro }) {
+  if (!registro) return <><td>—</td><td>—</td></>;
+  return (
+    <>
+      <td>
+        <strong>
+          {registro.tipo_cobranca === 'FATURAMENTO_SEMANAL'
+            ? 'Semanal'
+            : 'Antecipado'}
+        </strong>
+        {registro.vip_status && <span>VIP: {registro.vip_status}</span>}
+      </td>
+      <td>
+        <span className={`registry-badge credit-${registro.credito_status}`}>
+          {registro.credito_status || 'LIBERADO'}
+        </span>
+        {registro.tipo_cobranca === 'FATURAMENTO_SEMANAL' && (
+          registro.limite_credito === null ? (
+            <small>Sem teto automático</small>
+          ) : (
+            <small title={`${dinheiroBRL(registro.credito_comprometido_brl)} comprometidos`}>
+              Saldo: {dinheiroBRL(Math.max(
+                Number(registro.limite_credito) -
+                Number(registro.credito_comprometido_brl || 0),
+                0
+              ))} de {dinheiroBRL(registro.limite_credito)}
+            </small>
+          )
+        )}
+      </td>
+    </>
+  );
+}
+
 function mesclarCadastros(clientes, fornecedores) {
   const registros = new Map(clientes.map(cliente => [
     `cliente-${cliente.id}`, { ...cliente, clienteRegistro: cliente }
@@ -1046,7 +1080,7 @@ function mesclarCadastros(clientes, fornecedores) {
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
-function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, iniciarNovo }) {
+function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, iniciarNovo, registroInicial }) {
   const cliente = tipo === 'cliente';
   const todos = tipo === 'todos';
   const token = useMemo(() => obterToken(), []);
@@ -1067,7 +1101,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [erroModal, setErroModal] = useState('');
-  const [modal, setModal] = useState(() => iniciarNovo ? {} : null);
+  const [modal, setModal] = useState(() => registroInicial || (iniciarNovo ? {} : null));
   const [servicosFornecedor, setServicosFornecedor] = useState(null);
   const [catalogoServicos, setCatalogoServicos] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -1274,11 +1308,11 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
           <div className="registry-table-wrap">
             <table className="registry-table">
               <thead><tr><th>Nome</th><th>Cadastro</th><th>CPF ou CNPJ</th>
-                <th>Contato</th><th>Status</th><th>Abrir lista</th></tr></thead>
+                <th>Contato</th><th>Cobrança e VIP</th><th>Crédito</th><th>Status</th><th>Abrir ficha</th></tr></thead>
               <tbody>
-                {carregando && <tr><td colSpan="6">Carregando…</td></tr>}
+                {carregando && <tr><td colSpan="8">Carregando…</td></tr>}
                 {!carregando && !dadosFiltrados.length &&
-                  <tr><td colSpan="6" className="registry-empty">Nenhum registro encontrado.</td></tr>}
+                  <tr><td colSpan="8" className="registry-empty">Nenhum registro encontrado.</td></tr>}
                 {dadosFiltrados.map(registro => {
                   const perfis = [
                     ['cliente', 'Cliente', registro.clienteRegistro],
@@ -1286,17 +1320,18 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
                   ].filter(([, , item]) => item);
                   return (
                     <tr key={registro.chave}>
-                      <td><strong>{registro.nome}</strong></td>
+                      <td><strong>{registro.nome}</strong>{registro.cidade && <small>{registro.cidade}</small>}</td>
                       <td>{perfis.map(([, rotulo]) => rotulo).join(' e ')}</td>
                       <td>{registro.cpf || registro.cnpj || '—'}</td>
-                      <td>{registro.telefone || registro.whatsapp || registro.email || '—'}</td>
+                      <td><strong>{registro.telefone || registro.whatsapp || '—'}</strong>{registro.email && <small>{registro.email}</small>}</td>
+                      <DadosComerciaisCliente registro={registro.clienteRegistro} />
                       <td>{perfis.map(([chave, rotulo, item]) =>
                         <div key={chave}>{rotulo}: {Number(item.ativo) === 1 ? 'ativo' : 'bloqueado'}</div>
                       )}</td>
                       <td><div className="registry-row-actions">
                         {perfis.map(([chave, rotulo, item]) => (
                           <button key={chave} type="button" style={{ width: 'auto', paddingInline: 6 }}
-                            onClick={() => mudarTipo(chave, item.cpf || item.cnpj || item.nome)}>
+                            onClick={() => mudarTipo(chave, item.cpf || item.cnpj || item.nome, false, permissoes.some(permissao => permissao.codigo === (chave === 'cliente' ? 'CLIENTES' : 'FORNECEDORES') && Number(permissao.editar) === 1) ? item : null)}>
                             {rotulo}
                           </button>
                         ))}
@@ -1360,32 +1395,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
                         </span>
                         <small>{registro.cpf || registro.cnpj || 'Sem documento'}</small>
                       </td>
-                      <td>
-                        <strong>
-                          {registro.tipo_cobranca === 'FATURAMENTO_SEMANAL'
-                            ? 'Semanal'
-                            : 'Antecipado'}
-                        </strong>
-                        {registro.vip_status && <span>VIP: {registro.vip_status}</span>}
-                      </td>
-                      <td>
-                        <span className={`registry-badge credit-${registro.credito_status}`}>
-                          {registro.credito_status || 'LIBERADO'}
-                        </span>
-                        {registro.tipo_cobranca === 'FATURAMENTO_SEMANAL' && (
-                          registro.limite_credito === null ? (
-                            <small>Sem teto automático</small>
-                          ) : (
-                            <small title={`${dinheiroBRL(registro.credito_comprometido_brl)} comprometidos`}>
-                              Saldo: {dinheiroBRL(Math.max(
-                                Number(registro.limite_credito) -
-                                Number(registro.credito_comprometido_brl || 0),
-                                0
-                              ))} de {dinheiroBRL(registro.limite_credito)}
-                            </small>
-                          )
-                        )}
-                      </td>
+                      <DadosComerciaisCliente registro={registro} />
                     </>
                   ) : (
                     <>
@@ -1497,17 +1507,10 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
   );
 }
 
-function CadastroUnificado({ inicial, buscaInicial, permissoes }) {
+export function CadastroUnificado({ inicial = 'todos', buscaInicial = '', permissoes = [] }) {
   const [filtro, setFiltro] = useState({ tipo: inicial, busca: buscaInicial });
   return <TelaCadastro key={filtro.tipo} tipo={filtro.tipo}
     buscaInicial={filtro.busca} permissoes={permissoes} iniciarNovo={filtro.iniciarNovo}
-    mudarTipo={(tipo, busca, iniciarNovo) => setFiltro({ tipo, busca, iniciarNovo })} />;
-}
-
-export function Clientes({ buscaInicial = '', permissoes = [] }) {
-  return <CadastroUnificado inicial="cliente" buscaInicial={buscaInicial} permissoes={permissoes} />;
-}
-
-export function Fornecedores({ buscaInicial = '', permissoes = [] }) {
-  return <CadastroUnificado inicial="fornecedor" buscaInicial={buscaInicial} permissoes={permissoes} />;
+    registroInicial={filtro.registroInicial}
+    mudarTipo={(tipo, busca, iniciarNovo, registroInicial) => setFiltro({ tipo, busca, iniciarNovo, registroInicial })} />;
 }

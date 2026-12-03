@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Atendimento from './Atendimento';
 import Pedidos from './Pedidos';
 import BancoSenhas from './BancoSenhas';
-import { Clientes, Fornecedores } from './Cadastros';
+import { CadastroUnificado } from './Cadastros';
 import Financeiro from './Financeiro';
 import Relatorios from './Relatorios';
 import { Integracoes, Configuracoes } from './Administracao';
@@ -34,7 +34,6 @@ import {
   Settings,
   ShieldCheck,
   Truck,
-  UsersRound,
   X
 } from 'lucide-react';
 
@@ -58,11 +57,6 @@ const MODULOS = [
     codigo: 'BANCO_SENHAS',
     nome: 'Banco de senhas',
     icone: BookKey
-  },
-  {
-    codigo: 'CLIENTES',
-    nome: 'Clientes',
-    icone: UsersRound
   },
   {
     codigo: 'FORNECEDORES',
@@ -125,7 +119,7 @@ function dataHoraCurta(valor) {
   }).format(new Date(valor));
 }
 
-function CaixaNotificacoes({ modulos, aoAbrirModulo }) {
+function CaixaNotificacoes({ resolverModulo, aoAbrirModulo }) {
   const token = useMemo(
     () => localStorage.getItem('central_mykey_token') || '',
     []
@@ -181,7 +175,7 @@ function CaixaNotificacoes({ modulos, aoAbrirModulo }) {
         ));
         await carregarResumo();
       }
-      if (item.modulo && modulos.some(modulo => modulo.codigo === item.modulo)) {
+      if (item.modulo && resolverModulo(item.modulo)) {
         aoAbrirModulo(item.modulo);
         setAberta(false);
       }
@@ -371,12 +365,16 @@ export default function Painel({
     return MODULOS
       .filter(item =>
         (permitidos.has(item.permissaoCodigo || item.codigo) ||
-          (item.codigo === 'CONFIGURACOES' && permitidos.has('USUARIOS'))) &&
+          (item.codigo === 'CONFIGURACOES' && permitidos.has('USUARIOS')) ||
+          (item.codigo === 'FORNECEDORES' && permitidos.has('CLIENTES'))) &&
         (!item.somenteAdministrador || Number(usuario.perfil_id) === 1)
       )
       .map(item => ({
         ...item,
         aoSelecionar: () => {
+          if (item.codigo === 'FORNECEDORES') {
+            setDestinoBusca(estado => ({ modulo: '', busca: '', chave: estado.chave + 1 }));
+          }
           setModuloAtivo(item.codigo);
           setMenuAberto(false);
         }
@@ -389,11 +387,22 @@ export default function Painel({
 
   const IconeAtual = atual?.icone || LayoutDashboard;
 
-  function abrirModulo(codigo) {
-    if (modulosPermitidos.some(item => item.codigo === codigo)) {
-      setModuloAtivo(codigo);
-      setMenuAberto(false);
+  function resolverModulo(codigo) {
+    if (['CLIENTES', 'FORNECEDORES'].includes(codigo)) {
+      return permissoes.some(item => item.codigo === codigo && Number(item.visualizar) === 1)
+        ? 'FORNECEDORES' : null;
     }
+    return modulosPermitidos.some(item => item.codigo === codigo) ? codigo : null;
+  }
+
+  function abrirModulo(codigo) {
+    const destino = resolverModulo(codigo);
+    if (!destino) return;
+    if (destino === 'FORNECEDORES') {
+      setDestinoBusca(estado => ({ modulo: codigo, busca: '', chave: estado.chave + 1 }));
+    }
+    setModuloAtivo(destino);
+    setMenuAberto(false);
   }
 
   useEffect(() => {
@@ -439,13 +448,14 @@ export default function Painel({
   }
 
   function abrirResultadoBusca(item) {
-    if (!modulosPermitidos.some(modulo => modulo.codigo === item.modulo)) return;
+    const destino = resolverModulo(item.modulo);
+    if (!destino) return;
     setDestinoBusca(atual => ({
       modulo: item.modulo,
       busca: item.busca,
       chave: atual.chave + 1
     }));
-    setModuloAtivo(item.modulo);
+    setModuloAtivo(destino);
     setBuscaAberta(false);
     setMenuAberto(false);
   }
@@ -577,7 +587,7 @@ export default function Painel({
             </div>
 
             <CaixaNotificacoes
-              modulos={modulosPermitidos}
+              resolverModulo={resolverModulo}
               aoAbrirModulo={abrirModulo}
             />
 
@@ -615,16 +625,11 @@ export default function Painel({
               usuario={usuario}
               permissoes={permissoes}
             />
-          ) : atual?.codigo === 'CLIENTES' ? (
-            <Clientes
-              key={`clientes-${destinoBusca.modulo === 'CLIENTES' ? destinoBusca.chave : 0}`}
-              buscaInicial={destinoBusca.modulo === 'CLIENTES' ? destinoBusca.busca : ''}
-              permissoes={permissoes}
-            />
           ) : atual?.codigo === 'FORNECEDORES' ? (
-            <Fornecedores
-              key={`fornecedores-${destinoBusca.modulo === 'FORNECEDORES' ? destinoBusca.chave : 0}`}
-              buscaInicial={destinoBusca.modulo === 'FORNECEDORES' ? destinoBusca.busca : ''}
+            <CadastroUnificado
+              key={`cadastros-${destinoBusca.chave}`}
+              inicial={({ CLIENTES: 'cliente', FORNECEDORES: 'fornecedor' })[destinoBusca.modulo] || 'todos'}
+              buscaInicial={['CLIENTES', 'FORNECEDORES'].includes(destinoBusca.modulo) ? destinoBusca.busca : ''}
               permissoes={permissoes}
             />
           ) : atual?.codigo === 'FINANCEIRO' ? (

@@ -1206,7 +1206,8 @@ test('clientes VIP e fornecedores são cadastrados pelas rotas reais', async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
 
   await page.goto('/');
-  await abrirModulo(page, 'Clientes', 390);
+  await abrirModulo(page, 'Cadastro de Cliente e Fornecedor', 390);
+  await page.getByLabel('Tipo de cadastro').selectOption('cliente');
   await page.getByRole('button', { name: 'Novo cliente' }).click();
   const cliente = page.getByRole('dialog', { name: 'Cadastrar cliente' });
   await cliente.getByLabel('Nome').fill(contexto.cliente_nome);
@@ -1235,7 +1236,7 @@ test('clientes VIP e fornecedores são cadastrados pelas rotas reais', async ({ 
   linha = page.locator('tr', { hasText: contexto.cliente_nome });
   await expect(linha).toContainText('Bloqueado');
 
-  await abrirModulo(page, 'Cadastro de Cliente e Fornecedor', 390);
+  await page.getByLabel('Tipo de cadastro').selectOption('fornecedor');
   await page.getByRole('button', { name: 'Catálogo de serviços' }).click();
   const catalogo = page.getByRole('dialog', { name: 'Catálogo de serviços' });
   await catalogo.getByLabel('Código').fill(contexto.catalogo_codigo);
@@ -2067,12 +2068,13 @@ test('visualizador não vê ações de usuário e recebe 403 ao forçar criaçã
   expect(estadoIntegracoes.mapeamento).toEqual(estadoIntegracoesAntes.mapeamento);
   expect(estadoIntegracoes.modelo).toEqual(estadoIntegracoesAntes.modelo);
 
-  await page.getByRole('button', { name: 'Clientes', exact: true }).click();
+  await page.locator('.sidebar').getByRole('button', { name: 'Cadastro de Cliente e Fornecedor', exact: true }).click();
+  await page.getByLabel('Tipo de cadastro').selectOption('cliente');
   await expect(page.getByRole('main').getByRole('heading', { name: 'Cadastro de Cliente e Fornecedor' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Novo cliente' })).toHaveCount(0);
   await expect(page.getByTitle('Editar')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Cadastro de Cliente e Fornecedor', exact: true }).click();
+  await page.getByLabel('Tipo de cadastro').selectOption('fornecedor');
   await expect(page.getByRole('main').getByRole('heading', { name: 'Cadastro de Cliente e Fornecedor' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Novo fornecedor' })).toHaveCount(0);
   await expect(page.getByTitle('Editar')).toHaveCount(0);
@@ -3172,7 +3174,8 @@ test('bloqueio de cliente só ocorre depois da confirmação', async ({ page }) 
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Clientes', exact: true }).click();
+  await page.locator('.sidebar').getByRole('button', { name: 'Cadastro de Cliente e Fornecedor', exact: true }).click();
+  await page.getByLabel('Tipo de cadastro').selectOption('cliente');
   const bloquear = page.getByRole('button', { name: 'Bloquear CLIENTE BLOQUEIO E2E' });
   await bloquear.click();
   expect(alteracoes).toBe(0);
