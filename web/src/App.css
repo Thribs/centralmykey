@@ -5660,3 +5660,13 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   outline: 2px solid light-dark(#ffd0ca, #8b4646);
 }
 .quick-client-card #ficha-cliente-aviso { margin:8px 0 0; }
+
+.registry-inline-actions { display:flex; flex-wrap:wrap; gap:3px; }
+.registry-inline-actions button, .registry-row-actions .registry-link-action {
+  width:auto;
+  min-height:28px;
+  height:auto;
+  padding:2px 6px;
+}
+.registry-row-actions:has(.registry-inline-actions) { align-items:flex-start; flex-direction:column; }
+#ajuda-situacao-cliente { font-weight:500; line-height:1.3; }

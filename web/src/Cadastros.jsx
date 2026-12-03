@@ -262,16 +262,18 @@ function ModalCadastro({
                 </label>
                 <label>
                   Situação cadastral
-                  <select
-                    name="cadastro_status"
-                    value={formulario.cadastro_status}
-                    onChange={alterar}
-                    disabled={!registro}
-                  >
-                    <option value="PROVISORIO">Provisório</option>
-                    <option value="VALIDADO">Validado</option>
-                    <option value="COMPLETO">Completo</option>
-                  </select>
+                  {registro ? (
+                    <select name="cadastro_status" value={formulario.cadastro_status}
+                      onChange={alterar} aria-describedby="ajuda-situacao-cliente">
+                      <option value="PROVISORIO">Provisória</option>
+                      <option value="VALIDADO">Validada</option>
+                      <option value="COMPLETO">Completa</option>
+                    </select>
+                  ) : <strong>Definida ao salvar</strong>}
+                  <small id="ajuda-situacao-cliente">
+                    Provisória: sem CPF ou CNPJ. Validada: documento válido.
+                    Completa: documento válido, e-mail e cidade. A situação cadastral é independente do status ativo.
+                  </small>
                 </label>
                 <label>
                   Tipo de cobrança
@@ -1090,6 +1092,8 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
   const podeCriar = Number(permissao.criar) === 1;
   const podeEditar = Number(permissao.editar) === 1;
   const podeCriarCliente = permissoes.some(item => item.codigo === 'CLIENTES' && Number(item.criar) === 1);
+  const podeEditarCliente = permissoes.some(item => item.codigo === 'CLIENTES' && Number(item.editar) === 1);
+  const podeEditarFornecedor = permissoes.some(item => item.codigo === 'FORNECEDORES' && Number(item.editar) === 1);
   const podeCriarFornecedor = permissoes.some(item => item.codigo === 'FORNECEDORES' && Number(item.criar) === 1);
   const podeVerClientes = permissoes.some(item => item.codigo === 'CLIENTES' && Number(item.visualizar) === 1);
   const podeVerFornecedores = permissoes.some(item => item.codigo === 'FORNECEDORES' && Number(item.visualizar) === 1);
@@ -1102,6 +1106,8 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
   const [erro, setErro] = useState('');
   const [erroModal, setErroModal] = useState('');
   const [modal, setModal] = useState(() => registroInicial || (iniciarNovo ? {} : null));
+  const [tipoModal, setTipoModal] = useState(tipo);
+  const [alterandoStatus, setAlterandoStatus] = useState(false);
   const [servicosFornecedor, setServicosFornecedor] = useState(null);
   const [catalogoServicos, setCatalogoServicos] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -1195,7 +1201,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
 
     try {
       const { comoCliente, ...dadosCadastro } = formulario;
-      if (modal?.id ? cliente : comoCliente) {
+      if (modal?.id ? tipoModal === 'cliente' : comoCliente) {
         if (modal?.id) {
           await atualizarCliente(token, modal.id, dadosCadastro);
         } else {
@@ -1216,10 +1222,12 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
     }
   }
 
-  async function alternar(registro) {
-    const acao = registro.ativo ? 'bloquear' : 'reativar';
-    const entidade = cliente ? 'o cliente' : 'o fornecedor';
-    const complemento = registro.ativo
+  async function alternar(registro, papel = tipo) {
+    if (alterandoStatus) return;
+    const ativo = Number(registro.ativo) === 1;
+    const acao = ativo ? 'desativar' : 'reativar';
+    const entidade = papel === 'cliente' ? 'o cliente' : 'o fornecedor';
+    const complemento = ativo
       ? ' O cadastro será preservado e poderá ser reativado depois.'
       : '';
 
@@ -1230,21 +1238,24 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
     if (!confirmado) return;
 
     setErro('');
+    setAlterandoStatus(true);
 
     try {
-      if (cliente) {
-        await alterarStatusCliente(token, registro.id, registro.ativo ? 0 : 1);
+      if (papel === 'cliente') {
+        await alterarStatusCliente(token, registro.id, ativo ? 0 : 1);
       } else {
         await alterarStatusFornecedor(
           token,
           registro.id,
-          registro.ativo ? 0 : 1
+          ativo ? 0 : 1
         );
       }
 
       await carregar();
     } catch (falha) {
       setErro(falha.message);
+    } finally {
+      setAlterandoStatus(false);
     }
   }
 
@@ -1297,7 +1308,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
           >
             <option value="">Todos os status</option>
             <option value="1">Ativos</option>
-            <option value="0">Bloqueados</option>
+            <option value="0">Desativados</option>
           </select>
           <button type="submit">Pesquisar</button>
         </form>
@@ -1308,7 +1319,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
           <div className="registry-table-wrap">
             <table className="registry-table">
               <thead><tr><th>Nome</th><th>Cadastro</th><th>CPF ou CNPJ</th>
-                <th>Contato</th><th>Cobrança e VIP</th><th>Crédito</th><th>Status</th><th>Abrir ficha</th></tr></thead>
+                <th>Contato</th><th>Cobrança e VIP</th><th>Crédito</th><th>Status</th><th>Ações</th></tr></thead>
               <tbody>
                 {carregando && <tr><td colSpan="8">Carregando…</td></tr>}
                 {!carregando && !dadosFiltrados.length &&
@@ -1326,15 +1337,32 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
                       <td><strong>{registro.telefone || registro.whatsapp || '—'}</strong>{registro.email && <small>{registro.email}</small>}</td>
                       <DadosComerciaisCliente registro={registro.clienteRegistro} />
                       <td>{perfis.map(([chave, rotulo, item]) =>
-                        <div key={chave}>{rotulo}: {Number(item.ativo) === 1 ? 'ativo' : 'bloqueado'}</div>
+                        <div key={chave}>{rotulo}: {Number(item.ativo) === 1 ? 'ativo' : 'desativado'}</div>
                       )}</td>
                       <td><div className="registry-row-actions">
-                        {perfis.map(([chave, rotulo, item]) => (
-                          <button key={chave} type="button" style={{ width: 'auto', paddingInline: 6 }}
-                            onClick={() => mudarTipo(chave, item.cpf || item.cnpj || item.nome, false, permissoes.some(permissao => permissao.codigo === (chave === 'cliente' ? 'CLIENTES' : 'FORNECEDORES') && Number(permissao.editar) === 1) ? item : null)}>
-                            {rotulo}
-                          </button>
-                        ))}
+                        {perfis.map(([chave, rotulo, item]) => {
+                          const podeAlterar = chave === 'cliente' ? podeEditarCliente : podeEditarFornecedor;
+                          const acao = Number(item.ativo) === 1 ? 'Desativar' : 'Reativar';
+                          const complemento = perfis.length > 1 ? ` ${rotulo.toLowerCase()}` : '';
+                          return podeAlterar ? (
+                            <div key={chave} className="registry-inline-actions">
+                              <button type="button" aria-label={`Editar ${rotulo.toLowerCase()} ${item.nome}`}
+                                onClick={() => {
+                                  setTipoModal(chave);
+                                  setErroModal('');
+                                  setModal(item);
+                                }}>Editar{complemento}</button>
+                              <button type="button" disabled={alterandoStatus}
+                                aria-label={`${acao} ${rotulo.toLowerCase()} ${item.nome}`}
+                                onClick={() => alternar(item, chave)}>{acao}{complemento}</button>
+                            </div>
+                          ) : (
+                            <button key={chave} type="button" className="registry-link-action"
+                              onClick={() => mudarTipo(chave, item.cpf || item.cnpj || item.nome)}>
+                              Ver {rotulo.toLowerCase()}
+                            </button>
+                          );
+                        })}
                       </div></td>
                     </tr>
                   );
@@ -1455,6 +1483,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
                         type="button"
                         title={registro.ativo ? 'Bloquear' : 'Reativar'}
                         aria-label={`${registro.ativo ? 'Bloquear' : 'Reativar'} ${registro.nome}`}
+                        disabled={alterandoStatus}
                         onClick={() => alternar(registro)}
                       >
                         {registro.ativo
@@ -1476,7 +1505,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
 
       {modal && (
         <ModalCadastro
-          tipo={tipo}
+          tipo={tipoModal}
           registro={modal.id ? modal : null}
           salvando={salvando}
           erro={erroModal}
