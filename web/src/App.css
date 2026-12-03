@@ -395,7 +395,7 @@
 .app-shell {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 272px minmax(0, 1fr);
+  grid-template-columns: 218px minmax(0, 1fr);
   background: light-dark(#f5f6fb, #292c53);
 }
 
@@ -5511,6 +5511,8 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 .nav-item { min-height: 34px; margin-bottom: 2px; padding: 3px 10px; gap: 8px; border-radius: 5px; }
 .nav-item > svg { flex: none; width: 17px; height: 17px; }
 .nav-item > span { min-width: 0; overflow-wrap: anywhere; }
+.sidebar .nav-item { font-size: 15px; line-height: 1.25; }
+.sidebar .nav-label { font-size: 12px; }
 .sidebar-user { min-height: 56px; padding: 7px 10px; }
 
 .page-content > :is(.vault-page, .finance-page, .monitor-page, .report-page),
@@ -5634,3 +5636,16 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   .orders-page .vault-form-grid:not(:has(.order-party-toggle input:not(:checked))) .order-party-toggle { grid-column: 1 / -1; }
   .finance-secondary-metrics { flex-direction: row; flex-wrap: wrap; }
 }
+
+/* Texto maior sem recuperar o espaçamento dos cartões antigos. */
+.main-area :is(.topbar-title h1, .registry-heading h1, .orders-heading h2,
+  .vault-heading h1, .monitor-heading h1, .finance-heading h1,
+  .report-heading h1, .admin-heading h1) { font-size: 21px; }
+.main-area :is(.registry-table, .orders-table, .vault-table, .finance-table,
+  .admin-table, .report-card table) td { font-size: 13px; }
+.main-area :is(.registry-table, .orders-table, .vault-table, .finance-table,
+  .admin-table, .report-card table) th { font-size: 11px; }
+.main-area :is(.monitor-card dt, .monitor-card dd, .finance-secondary-metrics,
+  .whatsapp-readiness-metrics) { font-size: 13px; }
+.main-area :is(.registry-metrics, .orders-metrics, .vault-metrics, .monitor-metrics,
+  .finance-metrics, .report-metrics) small { font-size: 12px; }
