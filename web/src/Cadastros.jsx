@@ -1327,12 +1327,11 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
             <table className="registry-table registry-contacts-table">
               <thead><tr><th>Nome</th><th>Cadastro</th><th>CPF ou CNPJ</th>
                 <th>Contato</th><th>Comunicação</th><th>Horário</th><th>Tipo de fornecedor</th>
-                <th>Situação cadastral</th>
                 <th>Cobrança e VIP</th><th>Crédito</th><th>Status</th><th>Ações</th></tr></thead>
               <tbody>
-                {carregando && <tr><td colSpan="12">Carregando…</td></tr>}
+                {carregando && <tr><td colSpan="11">Carregando…</td></tr>}
                 {!carregando && !dadosFiltrados.length &&
-                  <tr><td colSpan="12" className="registry-empty">Nenhum registro encontrado.</td></tr>}
+                  <tr><td colSpan="11" className="registry-empty">Nenhum registro encontrado.</td></tr>}
                 {dadosFiltrados.map(registro => {
                   const { clienteRegistro, fornecedorRegistro } = registro;
                   const cpf = clienteRegistro?.cpf || fornecedorRegistro?.cpf;
@@ -1362,11 +1361,6 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
                         {tipoFornecedor && <span className="registry-badge">{tipoFornecedor}</span>}
                         <small>{CATEGORIAS_FORNECEDOR[fornecedorRegistro.categoria_fornecedor ?? 'SERVICOS']}</small>
                       </>}</td>
-                      <td>{clienteRegistro?.cadastro_status &&
-                        <span className={`registry-badge badge-${clienteRegistro.cadastro_status}`}>
-                          {clienteRegistro.cadastro_status}
-                        </span>}
-                      </td>
                       <DadosComerciaisCliente registro={registro.clienteRegistro} />
                       <td>{perfis.map(([chave, rotulo, item]) =>
                         <div key={chave}>
