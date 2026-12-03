@@ -342,6 +342,7 @@ module.exports = function(app, pool) {
 
       const nome = texto(req.body.nome);
       const tipo = String(req.body.tipo || 'PESSOA').toUpperCase();
+      const { identidadeFornecedor, validarIdentidade } = require('./cadastro-fornecedor');
 
       if (!nome || !['PESSOA', 'EMPRESA', 'SISTEMA', 'API'].includes(tipo)) {
         return res.status(400).json({
@@ -355,7 +356,7 @@ module.exports = function(app, pool) {
         await connection.beginTransaction();
         const [atuais] = await connection.query(`
           SELECT id, nome, contato, telefone, whatsapp, email, tipo,
-                 horario_inicio, horario_fim, ativo, observacoes
+                 horario_inicio, horario_fim, ativo, observacoes, cpf, cnpj, endereco, cliente_id
             FROM fornecedores
            WHERE id = ? LIMIT 1 FOR UPDATE
         `, [id]);
@@ -364,14 +365,24 @@ module.exports = function(app, pool) {
           return res.status(404).json({ ok: false, error: 'Fornecedor não encontrado' });
         }
 
+        const vinculado = Boolean(atuais[0].cliente_id);
+        const dadosComuns = vinculado ? atuais[0] : req.body;
+        const tipoEfetivo = vinculado ? atuais[0].tipo : tipo;
+        const identidade = identidadeFornecedor(dadosComuns, atuais[0]);
+        const erroIdentidade = validarIdentidade(identidade, false, tipoEfetivo);
+        if (erroIdentidade) {
+          await connection.rollback();
+          return res.status(400).json({ ok: false, error: erroIdentidade });
+        }
         const depois = {
           ...atuais[0],
-          nome,
+          ...identidade,
+          nome: vinculado ? atuais[0].nome : nome,
           contato: texto(req.body.contato),
-          telefone: texto(req.body.telefone),
-          whatsapp: texto(req.body.whatsapp),
-          email: texto(req.body.email),
-          tipo,
+          telefone: texto(dadosComuns.telefone),
+          whatsapp: texto(dadosComuns.whatsapp),
+          email: texto(dadosComuns.email),
+          tipo: tipoEfetivo,
           horario_inicio: texto(req.body.horario_inicio),
           horario_fim: texto(req.body.horario_fim),
           observacoes: texto(req.body.observacoes)
@@ -387,11 +398,11 @@ module.exports = function(app, pool) {
             tipo = ?,
             horario_inicio = ?,
             horario_fim = ?,
-            observacoes = ?
+            observacoes = ?, cpf = ?, cnpj = ?, endereco = ?
           WHERE id = ?
         `, [depois.nome, depois.contato, depois.telefone, depois.whatsapp,
           depois.email, depois.tipo, depois.horario_inicio, depois.horario_fim,
-          depois.observacoes, id]);
+          depois.observacoes, depois.cpf, depois.cnpj, depois.endereco, id]);
         await registrarAuditoriaFornecedor(connection, req, {
           acao: 'EDITAR',
           entidadeId: id,

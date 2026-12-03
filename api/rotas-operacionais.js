@@ -1,4 +1,5 @@
 const { CODIGOS_SERVICOS_IMPLEMENTADOS } = require('./servicos-implementados');
+const { inserirFornecedor, identidadeFornecedor, validarIdentidade } = require('./cadastro-fornecedor');
 
 module.exports = function(app, pool) {
   const autenticarToken = app.locals.autenticarToken;
@@ -11,7 +12,7 @@ module.exports = function(app, pool) {
         SELECT
           id, nome, contato, telefone, whatsapp,
           email, tipo, horario_inicio, horario_fim,
-          ativo, observacoes, criado_em
+          ativo, observacoes, criado_em, cpf, cnpj, endereco, cliente_id
         FROM fornecedores
         ORDER BY nome
       `);
@@ -1351,54 +1352,27 @@ module.exports = function(app, pool) {
         });
       }
 
-      const dados = {
-        nome: String(nome).trim(),
-        contato: contato || null,
-        telefone: telefone || null,
-        whatsapp: whatsapp || null,
-        email: email || null,
-        tipo: tipoNormalizado,
-        horario_inicio: horario_inicio || null,
-        horario_fim: horario_fim || null,
-        observacoes: observacoes || null
-      };
+      const dados = { ...req.body, nome, contato, telefone, whatsapp, email,
+        tipo: tipoNormalizado, horario_inicio, horario_fim, observacoes };
+      const erroIdentidade = validarIdentidade(identidadeFornecedor(dados),
+        dados.cadastro_unificado === true, tipoNormalizado);
+      if (erroIdentidade) return res.status(400).json({ ok: false, error: erroIdentidade });
       conexao = await pool.getConnection();
       await conexao.beginTransaction();
-      const [result] = await conexao.query(`
-        INSERT INTO fornecedores (
-          nome,
-          contato,
-          telefone,
-          whatsapp,
-          email,
-          tipo,
-          horario_inicio,
-          horario_fim,
-          observacoes
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `, [dados.nome, dados.contato, dados.telefone, dados.whatsapp,
-        dados.email, dados.tipo, dados.horario_inicio, dados.horario_fim,
-        dados.observacoes]);
-      const depois = { id: result.insertId, ativo: 1, ...dados };
-      await conexao.query(`
-        INSERT INTO auditoria
-          (usuario_id, modulo, acao, entidade, entidade_id, descricao,
-           dados_antes, dados_depois, ip)
-        VALUES (?, 'FORNECEDORES', 'CRIAR', 'fornecedores', ?,
-                'Fornecedor cadastrado', NULL, ?, ?)
-      `, [req.usuario?.id || null, String(result.insertId),
-        JSON.stringify(depois), req.ip || null]);
+      const fornecedorId = await inserirFornecedor(conexao, req, dados);
       await conexao.commit();
 
       res.status(201).json({
         ok: true,
         mensagem: 'Fornecedor cadastrado com sucesso',
-        fornecedor_id: result.insertId
+        fornecedor_id: fornecedorId
       });
 
     } catch (error) {
       if (conexao) await conexao.rollback();
+      if (error.code === 'ER_DUP_ENTRY') {
+        return res.status(409).json({ ok: false, error: 'CPF ou CNPJ já cadastrado como fornecedor' });
+      }
       console.error(error);
 
       res.status(500).json({

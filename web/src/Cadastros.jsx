@@ -117,26 +117,39 @@ function ModalCadastro({
   registro,
   salvando,
   erro,
+  podeCriarCliente,
+  podeCriarFornecedor,
   aoFechar,
   aoSalvar
 }) {
-  const cliente = tipo === 'cliente';
-  const inicial = cliente ? CLIENTE_INICIAL : FORNECEDOR_INICIAL;
+  const inicial = { ...FORNECEDOR_INICIAL, ...CLIENTE_INICIAL, endereco: '' };
+  const [comoCliente, setComoCliente] = useState(tipo === 'cliente');
+  const [comoFornecedor, setComoFornecedor] = useState(tipo === 'fornecedor');
+  const cliente = comoCliente || !comoFornecedor;
+  const identidadeCompartilhada = !cliente && Boolean(registro?.cliente_id);
   const [formulario, setFormulario] = useState(
-    registro ? { ...inicial, ...registro } : inicial
+    registro ? { ...inicial, ...registro, tipo: registro.tipo || (registro.cnpj ? 'EMPRESA' : 'PESSOA') } : inicial
   );
 
   function alterar(evento) {
     const { name, value, type, checked } = evento.target;
     setFormulario(atual => ({
       ...atual,
+      ...(name === 'tipo' && value !== atual.tipo
+        ? (value === 'EMPRESA' ? { cpf: '' } : { cnpj: '' }) : {}),
       [name]: type === 'checkbox' ? checked : value
     }));
   }
 
   function enviar(evento) {
     evento.preventDefault();
-    aoSalvar(formulario);
+    if (!comoCliente && !comoFornecedor) return;
+    aoSalvar({
+      ...formulario,
+      cadastro_unificado: !registro,
+      comoCliente,
+      tambem_fornecedor: !registro && comoCliente && comoFornecedor
+    });
   }
 
   return (
@@ -164,14 +177,59 @@ function ModalCadastro({
           {erro && <div className="registry-error">{erro}</div>}
 
           <div className="registry-form">
+            {identidadeCompartilhada && <p className="wide">
+              Este fornecedor também é cliente. Edite os dados de identificação na lista de clientes.
+            </p>}
+            {!registro && (
+              <fieldset className="wide">
+                <legend>Usar cadastro como</legend>
+                {podeCriarCliente && <label>
+                  <input type="checkbox" checked={comoCliente}
+                    onChange={evento => setComoCliente(evento.target.checked)} />
+                  Cliente
+                </label>}
+                {podeCriarFornecedor && <label>
+                  <input type="checkbox" checked={comoFornecedor}
+                    onChange={evento => setComoFornecedor(evento.target.checked)} />
+                  Fornecedor
+                </label>}
+              </fieldset>
+            )}
             <label className="wide">
               Nome
               <input
                 name="nome"
+                disabled={identidadeCompartilhada}
                 value={formulario.nome || ''}
                 onChange={alterar}
                 required
               />
+            </label>
+
+            <label>
+              Tipo
+              <select name="tipo" value={formulario.tipo} onChange={alterar}
+                disabled={identidadeCompartilhada}>
+                <option value="PESSOA">CPF</option>
+                <option value="EMPRESA">CNPJ</option>
+                {['SISTEMA', 'API'].includes(registro?.tipo) &&
+                  <option value={registro.tipo}>{registro.tipo}</option>}
+              </select>
+            </label>
+            {!['SISTEMA', 'API'].includes(formulario.tipo) && (
+              <label>
+                {formulario.tipo === 'EMPRESA' ? 'CNPJ' : 'CPF'}
+                <input key={formulario.tipo} inputMode="numeric"
+                  name={formulario.tipo === 'EMPRESA' ? 'cnpj' : 'cpf'}
+                  value={(formulario.tipo === 'EMPRESA' ? formulario.cnpj : formulario.cpf) || ''}
+                  onChange={alterar} required={!registro} disabled={identidadeCompartilhada} />
+              </label>
+            )}
+            <label className="wide">
+              Endereço
+              <input name="endereco" value={formulario.endereco || ''} onChange={alterar}
+                maxLength={255} autoComplete="street-address" required={!registro}
+                disabled={identidadeCompartilhada} />
             </label>
 
             {cliente ? (
@@ -191,22 +249,6 @@ function ModalCadastro({
                     type="email"
                     name="email"
                     value={formulario.email || ''}
-                    onChange={alterar}
-                  />
-                </label>
-                <label>
-                  CPF
-                  <input
-                    name="cpf"
-                    value={formulario.cpf || ''}
-                    onChange={alterar}
-                  />
-                </label>
-                <label>
-                  CNPJ
-                  <input
-                    name="cnpj"
-                    value={formulario.cnpj || ''}
                     onChange={alterar}
                   />
                 </label>
@@ -365,24 +407,12 @@ function ModalCadastro({
                   />
                 </label>
                 <label>
-                  Tipo
-                  <select
-                    name="tipo"
-                    value={formulario.tipo}
-                    onChange={alterar}
-                  >
-                    <option value="PESSOA">Pessoa</option>
-                    <option value="EMPRESA">Empresa</option>
-                    <option value="SISTEMA">Sistema</option>
-                    <option value="API">API</option>
-                  </select>
-                </label>
-                <label>
                   Telefone
                   <input
                     name="telefone"
                     value={formulario.telefone || ''}
                     onChange={alterar}
+                    disabled={identidadeCompartilhada}
                   />
                 </label>
                 <label>
@@ -391,6 +421,7 @@ function ModalCadastro({
                     name="whatsapp"
                     value={formulario.whatsapp || ''}
                     onChange={alterar}
+                    disabled={identidadeCompartilhada}
                   />
                 </label>
                 <label className="wide">
@@ -400,6 +431,7 @@ function ModalCadastro({
                     name="email"
                     value={formulario.email || ''}
                     onChange={alterar}
+                    disabled={identidadeCompartilhada}
                   />
                 </label>
                 <label>
@@ -436,7 +468,8 @@ function ModalCadastro({
             <button type="button" className="registry-cancel" onClick={aoFechar}>
               Cancelar
             </button>
-            <button type="submit" className="registry-save" disabled={salvando}>
+            <button type="submit" className="registry-save"
+              disabled={salvando || (!comoCliente && !comoFornecedor)}>
               {salvando ? 'Salvando...' : 'Salvar'}
             </button>
           </footer>
@@ -938,7 +971,7 @@ function Cabecalho({ tipo, carregando, podeCriar, aoAtualizar, aoNovo, aoCatalog
     <div className="registry-heading">
       <div>
         <span>CENTRAL OPERACIONAL</span>
-        <h1>{cliente ? 'Clientes' : 'Fornecedores'}</h1>
+        <h1>Cadastro de Cliente e Fornecedor</h1>
         <p>
           {cliente
             ? 'Cadastros, cobranças, crédito e relacionamento.'
@@ -999,7 +1032,7 @@ function Indicadores({ tipo, resumo }) {
   );
 }
 
-function TelaCadastro({ tipo, buscaInicial = '', permissoes = [] }) {
+function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
   const cliente = tipo === 'cliente';
   const token = useMemo(() => obterToken(), []);
   const permissao = permissoes.find(item =>
@@ -1007,6 +1040,8 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [] }) {
   ) || {};
   const podeCriar = Number(permissao.criar) === 1;
   const podeEditar = Number(permissao.editar) === 1;
+  const podeCriarCliente = permissoes.some(item => item.codigo === 'CLIENTES' && Number(item.criar) === 1);
+  const podeCriarFornecedor = permissoes.some(item => item.codigo === 'FORNECEDORES' && Number(item.criar) === 1);
   const [dados, setDados] = useState([]);
   const [resumo, setResumo] = useState({});
   const [busca, setBusca] = useState(buscaInicial);
@@ -1064,8 +1099,13 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [] }) {
         registro.telefone,
         registro.whatsapp,
         registro.email,
+        registro.cpf,
+        registro.cnpj,
+        registro.endereco,
         registro.tipo
-      ].some(valor => String(valor || '').toLowerCase().includes(termo));
+      ].some(valor => String(valor || '').toLowerCase().includes(termo)) ||
+        (/^[\d./-]+$/.test(termo) &&
+          [registro.cpf, registro.cnpj].some(valor => valor?.includes(termo.replace(/\D/g, ''))));
     });
   }, [dados, filtro, status, cliente]);
 
@@ -1074,16 +1114,17 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [] }) {
     setErroModal('');
 
     try {
-      if (cliente) {
+      const { comoCliente, ...dadosCadastro } = formulario;
+      if (modal?.id ? cliente : comoCliente) {
         if (modal?.id) {
-          await atualizarCliente(token, modal.id, formulario);
+          await atualizarCliente(token, modal.id, dadosCadastro);
         } else {
-          await cadastrarCliente(token, formulario);
+          await cadastrarCliente(token, dadosCadastro);
         }
       } else if (modal?.id) {
-        await atualizarFornecedor(token, modal.id, formulario);
+        await atualizarFornecedor(token, modal.id, dadosCadastro);
       } else {
-        await cadastrarFornecedor(token, formulario);
+        await cadastrarFornecedor(token, dadosCadastro);
       }
 
       setModal(null);
@@ -1147,6 +1188,13 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [] }) {
 
       <div className="registry-panel">
         <form className="registry-filters" onSubmit={pesquisar}>
+          <select aria-label="Tipo de cadastro" value={tipo}
+            onChange={evento => mudarTipo(evento.target.value, busca)}>
+            {permissoes.some(item => item.codigo === 'CLIENTES' && Number(item.visualizar) === 1) &&
+              <option value="cliente">Clientes</option>}
+            {permissoes.some(item => item.codigo === 'FORNECEDORES' && Number(item.visualizar) === 1) &&
+              <option value="fornecedor">Fornecedores</option>}
+          </select>
           <div>
             <Search size={17} />
             <input
@@ -1214,6 +1262,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [] }) {
                       <td>
                         <strong>{registro.nome}</strong>
                         <span>{registro.cidade || 'Cidade não informada'}</span>
+                        {Number(registro.fornecedor_vinculado) === 1 && <span>Também fornecedor</span>}
                       </td>
                       <td>
                         <strong>{registro.telefone}</strong>
@@ -1275,7 +1324,8 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [] }) {
                         </strong>
                       </td>
                       <td>
-                        <span className="registry-badge">{registro.tipo}</span>
+                        <span className="registry-badge">{({ PESSOA: 'CPF', EMPRESA: 'CNPJ' })[registro.tipo] || registro.tipo}</span>
+                        {registro.cliente_id && <small>Também cliente</small>}
                       </td>
                     </>
                   )}
@@ -1334,6 +1384,8 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [] }) {
           registro={modal.id ? modal : null}
           salvando={salvando}
           erro={erroModal}
+          podeCriarCliente={podeCriarCliente}
+          podeCriarFornecedor={podeCriarFornecedor}
           aoFechar={() => {
             setModal(null);
             setErroModal('');
@@ -1359,10 +1411,17 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [] }) {
   );
 }
 
+function CadastroUnificado({ inicial, buscaInicial, permissoes }) {
+  const [filtro, setFiltro] = useState({ tipo: inicial, busca: buscaInicial });
+  return <TelaCadastro key={filtro.tipo} tipo={filtro.tipo}
+    buscaInicial={filtro.busca} permissoes={permissoes}
+    mudarTipo={(tipo, busca) => setFiltro({ tipo, busca })} />;
+}
+
 export function Clientes({ buscaInicial = '', permissoes = [] }) {
-  return <TelaCadastro tipo="cliente" buscaInicial={buscaInicial} permissoes={permissoes} />;
+  return <CadastroUnificado inicial="cliente" buscaInicial={buscaInicial} permissoes={permissoes} />;
 }
 
 export function Fornecedores({ buscaInicial = '', permissoes = [] }) {
-  return <TelaCadastro tipo="fornecedor" buscaInicial={buscaInicial} permissoes={permissoes} />;
+  return <CadastroUnificado inicial="fornecedor" buscaInicial={buscaInicial} permissoes={permissoes} />;
 }

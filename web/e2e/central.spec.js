@@ -1208,6 +1208,8 @@ test('clientes VIP e fornecedores são cadastrados pelas rotas reais', async ({ 
   await cliente.getByLabel('Nome').fill(contexto.cliente_nome);
   await cliente.getByLabel('Telefone').fill(contexto.cliente_telefone);
   await cliente.getByLabel('E-mail').fill(contexto.cliente_email);
+  await cliente.getByLabel('CPF', { exact: true }).fill('52998224725');
+  await cliente.getByLabel('Endereço').fill('Rua fictícia, 100');
   await cliente.getByLabel('Cidade').fill('Cidade fictícia');
   await cliente.getByLabel('Tipo de cobrança').selectOption('FATURAMENTO_SEMANAL');
   await cliente.getByLabel('Dia da semana do fechamento').selectOption('5');
@@ -1259,6 +1261,8 @@ test('clientes VIP e fornecedores são cadastrados pelas rotas reais', async ({ 
   await fornecedor.getByLabel('Nome').fill(contexto.fornecedor_nome);
   await fornecedor.getByLabel('Pessoa de contato').fill('Contato fictício');
   await fornecedor.getByLabel('Tipo').selectOption('PESSOA');
+  await fornecedor.getByLabel('CPF', { exact: true }).fill('11144477735');
+  await fornecedor.getByLabel('Endereço').fill('Rua fictícia, 200');
   await fornecedor.getByLabel('Telefone').fill('5500000000000');
   await fornecedor.getByLabel('WhatsApp').fill('5500000000000');
   await fornecedor.getByLabel('E-mail').fill(contexto.fornecedor_email);
@@ -2056,12 +2060,12 @@ test('visualizador não vê ações de usuário e recebe 403 ao forçar criaçã
   expect(estadoIntegracoes.modelo).toEqual(estadoIntegracoesAntes.modelo);
 
   await page.getByRole('button', { name: 'Clientes', exact: true }).click();
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Clientes' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Cadastro de Cliente e Fornecedor' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Novo cliente' })).toHaveCount(0);
   await expect(page.getByTitle('Editar')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Fornecedores', exact: true }).click();
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Fornecedores' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Cadastro de Cliente e Fornecedor' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Novo fornecedor' })).toHaveCount(0);
   await expect(page.getByTitle('Editar')).toHaveCount(0);
   await page.getByRole('button', { name: 'Catálogo de serviços' }).click();

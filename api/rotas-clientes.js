@@ -1,4 +1,5 @@
 'use strict';
+const { inserirFornecedor, identidadeFornecedor, validarIdentidade } = require('./cadastro-fornecedor');
 
 const STATUS_VIP = [
   'ATIVO',
@@ -222,7 +223,8 @@ module.exports = function registrarRotasClientes(app, pool) {
           `SELECT c.id, c.nome, c.nome_fantasia,
                   c.telefone, c.telefone_normalizado,
                   c.whatsapp, c.whatsapp_normalizado,
-                  c.cpf, c.cnpj, c.email, c.cidade, c.cadastro_status,
+                  c.cpf, c.cnpj, c.email, c.cidade, c.endereco, c.cadastro_status,
+                  EXISTS(SELECT 1 FROM fornecedores f WHERE f.cliente_id = c.id) AS fornecedor_vinculado,
                   c.tipo_cobranca, c.dia_fechamento,
                   c.prazo_pagamento_dias, c.limite_credito,
                   c.credito_status, c.credito_observacao,
@@ -313,7 +315,11 @@ module.exports = function registrarRotasClientes(app, pool) {
     });
 
   app.post('/api/clientes', autenticarToken,
-    exigirPermissao('CLIENTES', 'criar'), async (req, res) => {
+    exigirPermissao('CLIENTES', 'criar'),
+    (req, res, next) => req.body?.tambem_fornecedor === true
+      ? exigirPermissao('FORNECEDORES', 'criar')(req, res, next)
+      : next(),
+    async (req, res) => {
       const entrada = {
         cadastro_status: 'PROVISORIO',
         tipo_cobranca: 'ANTECIPADO',
@@ -325,6 +331,12 @@ module.exports = function registrarRotasClientes(app, pool) {
       };
       const erro = erroValidacaoCliente(entrada, true);
       if (erro) return res.status(400).json({ ok: false, error: erro });
+      const tipoFornecedor = texto(entrada.cnpj) ? 'EMPRESA' : 'PESSOA';
+      const unificado = entrada.cadastro_unificado === true || entrada.tambem_fornecedor === true;
+      const erroIdentidade = unificado
+        ? validarIdentidade(identidadeFornecedor(entrada), true, tipoFornecedor)
+        : null;
+      if (erroIdentidade) return res.status(400).json({ ok: false, error: erroIdentidade });
       if (req.body.vip === true) {
         const erroVip = validarVip(req.body);
         if (erroVip) return res.status(400).json({ ok: false, error: erroVip });
@@ -398,6 +410,13 @@ module.exports = function registrarRotasClientes(app, pool) {
             entrada.credito_status, texto(entrada.credito_observacao)]
         );
         const clienteId = resultado.insertId;
+        if (Object.hasOwn(req.body, 'endereco')) {
+          await connection.query('UPDATE clientes SET endereco = ? WHERE id = ?',
+            [texto(req.body.endereco), clienteId]);
+        }
+        if (req.body.tambem_fornecedor === true) {
+          await inserirFornecedor(connection, req, { ...req.body, tipo: tipoFornecedor }, clienteId);
+        }
         let vip = null;
         if (req.body.vip === true) vip = await salvarVip(connection, clienteId, req.body);
         const [[clienteCriado]] = await connection.query(
@@ -532,6 +551,22 @@ module.exports = function registrarRotasClientes(app, pool) {
         );
         let vip = null;
         if (req.body.vip_status) vip = await salvarVip(connection, id, req.body);
+        if (Object.hasOwn(req.body, 'endereco')) {
+          const endereco = texto(req.body.endereco);
+          if (endereco?.length > 255) {
+            await connection.rollback();
+            return res.status(400).json({ ok: false, error: 'O endereço deve ter até 255 caracteres' });
+          }
+          await connection.query('UPDATE clientes SET endereco = ? WHERE id = ?', [endereco, id]);
+        }
+        await connection.query(
+          `UPDATE fornecedores f JOIN clientes c ON c.id = f.cliente_id
+              SET f.nome = c.nome, f.telefone = c.telefone, f.whatsapp = c.whatsapp,
+                  f.email = c.email, f.endereco = c.endereco, f.cpf = c.cpf_normalizado,
+                  f.cnpj = c.cnpj_normalizado,
+                  f.tipo = CASE WHEN c.cnpj_normalizado IS NOT NULL THEN 'EMPRESA' ELSE 'PESSOA' END
+            WHERE c.id = ?`, [id]
+        );
         await registrarAuditoria(connection, req, 'ATUALIZAR_CLIENTE', id,
           `Cliente ${nome} atualizado`, antes, { ...depois, vip: vip?.depois || null });
         await connection.commit();

@@ -33,6 +33,7 @@ const CLIENTE_INICIAL = {
   cpf: '',
   cnpj: '',
   email: '',
+  endereco: '',
   cidade: ''
 };
 
@@ -151,6 +152,11 @@ function CadastroRapidoCliente({
         <label>
           E-mail
           <input type="email" name="email" value={dados.email} onChange={alterar} />
+        </label>
+        <label className="wide">
+          Endereço
+          <input name="endereco" value={dados.endereco} onChange={alterar}
+            autoComplete="street-address" maxLength={255} />
         </label>
         <label className="wide">
           Cidade

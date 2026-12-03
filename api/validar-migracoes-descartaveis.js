@@ -22,7 +22,8 @@ const MIGRACOES = [
   '20260922_status_integracoes.sql',
   '20260922_oauth_bling.sql',
   '20260930_grupos_fornecedores_whatsapp.sql',
-  '20261202_busca_clientes_pedido.sql'
+  '20261202_busca_clientes_pedido.sql',
+  '20261203_cadastro_cliente_fornecedor.sql'
 ];
 
 const TABELAS_ESPERADAS = [
