@@ -12,7 +12,7 @@ module.exports = function(app, pool) {
         SELECT
           id, nome, contato, telefone, whatsapp,
           email, tipo, horario_inicio, horario_fim,
-          ativo, observacoes, criado_em, cpf, cnpj, endereco, cliente_id
+          ativo, observacoes, criado_em, cpf, cnpj, endereco, cliente_id, categoria_fornecedor
         FROM fornecedores
         ORDER BY nome
       `);
@@ -1370,6 +1370,7 @@ module.exports = function(app, pool) {
 
     } catch (error) {
       if (conexao) await conexao.rollback();
+      if (error.status === 400) return res.status(400).json({ ok: false, error: error.message });
       if (error.code === 'ER_DUP_ENTRY') {
         return res.status(409).json({ ok: false, error: 'CPF ou CNPJ já cadastrado como fornecedor' });
       }

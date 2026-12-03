@@ -503,6 +503,7 @@ async function diagnosticarProntidaoWhatsapp(pool, config) {
            FROM fornecedores f
            INNER JOIN fornecedor_servicos fs ON fs.fornecedor_id = f.id
           WHERE f.ativo = 1
+            AND f.categoria_fornecedor = 'SERVICOS'
             AND fs.ativo = 1
             AND fs.codigo_servico = 'GM_SENHA'`
       ),

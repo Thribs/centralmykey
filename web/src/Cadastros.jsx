@@ -54,7 +54,10 @@ const CLIENTE_INICIAL = {
   proximo_vencimento: ''
 };
 
+const CATEGORIAS_FORNECEDOR = { SERVICOS: 'Serviços', COMPRAS: 'Compras' };
+
 const FORNECEDOR_INICIAL = {
+  categoria_fornecedor: 'SERVICOS',
   nome: '',
   contato: '',
   telefone: '',
@@ -194,6 +197,16 @@ function ModalCadastro({
                   Fornecedor
                 </label>}
               </fieldset>
+            )}
+            {comoFornecedor && (
+              <label>
+                Categoria do fornecedor
+                <select name="categoria_fornecedor" value={formulario.categoria_fornecedor} onChange={alterar}>
+                  {Object.entries(CATEGORIAS_FORNECEDOR).map(([codigo, rotulo]) => (
+                    <option key={codigo} value={codigo}>{rotulo}</option>
+                  ))}
+                </select>
+              </label>
             )}
             <label className="wide">
               Nome
@@ -1102,6 +1115,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
   const [busca, setBusca] = useState(buscaInicial);
   const [filtro, setFiltro] = useState(buscaInicial);
   const [status, setStatus] = useState(buscaInicial ? '' : '1');
+  const [categoria, setCategoria] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [erroModal, setErroModal] = useState('');
@@ -1169,6 +1183,8 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
     const termo = filtro.toLowerCase();
 
     return dados.filter(registro => {
+      const fornecedor = todos ? registro.fornecedorRegistro : cliente ? null : registro;
+      if (categoria && (!fornecedor || (fornecedor.categoria_fornecedor ?? 'SERVICOS') !== categoria)) return false;
       if (todos) {
         return status === '' || [registro.clienteRegistro, registro.fornecedorRegistro]
           .some(item => item && Number(item.ativo) === Number(status));
@@ -1193,7 +1209,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
         (/^[\d./-]+$/.test(termo) &&
           [registro.cpf, registro.cnpj].some(valor => valor?.includes(termo.replace(/\D/g, ''))));
     });
-  }, [dados, filtro, status, cliente, todos]);
+  }, [dados, filtro, status, categoria, cliente, todos]);
 
   async function salvar(formulario) {
     setSalvando(true);
@@ -1289,6 +1305,15 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
             {permissoes.some(item => item.codigo === 'FORNECEDORES' && Number(item.visualizar) === 1) &&
               <option value="fornecedor">Fornecedores</option>}
           </select>
+          {!cliente && podeVerFornecedores && (
+            <select aria-label="Categoria do fornecedor" value={categoria}
+              onChange={evento => setCategoria(evento.target.value)}>
+              <option value="">Todas as categorias</option>
+              {Object.entries(CATEGORIAS_FORNECEDOR).map(([codigo, rotulo]) => (
+                <option key={codigo} value={codigo}>Fornecedores de {rotulo.toLowerCase()}</option>
+              ))}
+            </select>
+          )}
           <div>
             <Search size={17} />
             <input
@@ -1332,7 +1357,9 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
                   return (
                     <tr key={registro.chave}>
                       <td><strong>{registro.nome}</strong>{registro.cidade && <small>{registro.cidade}</small>}</td>
-                      <td>{perfis.map(([, rotulo]) => rotulo).join(' e ')}</td>
+                      <td>{perfis.map(([, rotulo]) => rotulo).join(' e ')}
+                        {registro.fornecedorRegistro && <small>{CATEGORIAS_FORNECEDOR[registro.fornecedorRegistro.categoria_fornecedor ?? 'SERVICOS']}</small>}
+                      </td>
                       <td>{registro.cpf || registro.cnpj || '—'}</td>
                       <td><strong>{registro.telefone || registro.whatsapp || '—'}</strong>{registro.email && <small>{registro.email}</small>}</td>
                       <DadosComerciaisCliente registro={registro.clienteRegistro} />
@@ -1449,6 +1476,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
                       </td>
                       <td>
                         <span className="registry-badge">{({ PESSOA: 'CPF', EMPRESA: 'CNPJ' })[registro.tipo] || registro.tipo}</span>
+                        <small>{CATEGORIAS_FORNECEDOR[registro.categoria_fornecedor ?? 'SERVICOS']}</small>
                         {registro.cliente_id && <small>Também cliente</small>}
                       </td>
                     </>
@@ -1461,7 +1489,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo, ini
                   </td>
                   <td>
                     <div className="registry-row-actions">
-                      {!cliente && (
+                      {!cliente && registro.categoria_fornecedor !== 'COMPRAS' && (
                         <button
                           type="button"
                           title="Serviços e custos"

@@ -176,6 +176,7 @@ async function consultarViabilidade(pool, clienteId, chassi) {
         `SELECT fs.fornecedor_id
            FROM fornecedor_servicos fs JOIN fornecedores f ON f.id=fs.fornecedor_id
           WHERE fs.codigo_servico='GM_SENHA' AND fs.ativo=1 AND f.ativo=1
+            AND f.categoria_fornecedor='SERVICOS'
             AND (f.horario_inicio IS NULL OR f.horario_fim IS NULL OR
                  CURTIME() BETWEEN f.horario_inicio AND f.horario_fim)
           ORDER BY fs.custo, fs.fornecedor_id LIMIT 1`

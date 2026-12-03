@@ -25,6 +25,7 @@ async function selecionarFornecedor(
       WHERE fs.codigo_servico = ?
         AND fs.ativo = 1
         AND f.ativo = 1
+        AND f.categoria_fornecedor = 'SERVICOS'
         AND (
           f.horario_inicio IS NULL OR f.horario_fim IS NULL OR
           (

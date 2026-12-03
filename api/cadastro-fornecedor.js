@@ -23,6 +23,13 @@ function validarIdentidade({ cpf, cnpj, endereco }, obrigatoria, tipo) {
   return null;
 }
 
+function categoriaFornecedor(valor = 'SERVICOS') {
+  if (valor === 'SERVICOS' || valor === 'COMPRAS') return valor;
+  const erro = new Error('Selecione Serviços ou Compras para o fornecedor');
+  erro.status = 400;
+  throw erro;
+}
+
 async function inserirFornecedor(conexao, req, dados, clienteId = null) {
   const identidade = identidadeFornecedor(dados);
   const campos = {
@@ -30,12 +37,13 @@ async function inserirFornecedor(conexao, req, dados, clienteId = null) {
     telefone: texto(dados.telefone), whatsapp: texto(dados.whatsapp),
     email: texto(dados.email), tipo: dados.tipo,
     horario_inicio: texto(dados.horario_inicio), horario_fim: texto(dados.horario_fim),
-    observacoes: texto(dados.observacoes), ...identidade, cliente_id: clienteId
+    observacoes: texto(dados.observacoes), ...identidade, cliente_id: clienteId,
+    categoria_fornecedor: categoriaFornecedor(dados.categoria_fornecedor)
   };
   const [resultado] = await conexao.query(
     `INSERT INTO fornecedores (nome, contato, telefone, whatsapp, email, tipo,
-      horario_inicio, horario_fim, observacoes, cpf, cnpj, endereco, cliente_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      horario_inicio, horario_fim, observacoes, cpf, cnpj, endereco, cliente_id, categoria_fornecedor)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     Object.values(campos)
   );
   await conexao.query(
@@ -48,4 +56,4 @@ async function inserirFornecedor(conexao, req, dados, clienteId = null) {
   return resultado.insertId;
 }
 
-module.exports = { identidadeFornecedor, validarIdentidade, inserirFornecedor };
+module.exports = { categoriaFornecedor, identidadeFornecedor, validarIdentidade, inserirFornecedor };

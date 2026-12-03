@@ -1,0 +1,2 @@
+ALTER TABLE fornecedores
+  ADD COLUMN categoria_fornecedor ENUM('SERVICOS', 'COMPRAS') NOT NULL DEFAULT 'SERVICOS';

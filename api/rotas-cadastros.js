@@ -141,7 +141,8 @@ module.exports = function(app, pool) {
                      FROM fornecedor_servicos fs
                      INNER JOIN fornecedores f ON f.id = fs.fornecedor_id
                     WHERE fs.codigo_servico = servicos.codigo
-                      AND fs.ativo = 1 AND f.ativo = 1) AS fornecedores_ativos
+                      AND fs.ativo = 1 AND f.ativo = 1
+                      AND f.categoria_fornecedor = 'SERVICOS') AS fornecedores_ativos
              FROM servicos ORDER BY ativo DESC, nome, codigo`
         );
         let apiJoelPiresConfigurada = false;
@@ -342,8 +343,15 @@ module.exports = function(app, pool) {
 
       const nome = texto(req.body.nome);
       const tipo = String(req.body.tipo || 'PESSOA').toUpperCase();
-      const { identidadeFornecedor, validarIdentidade } = require('./cadastro-fornecedor');
+      const { categoriaFornecedor, identidadeFornecedor, validarIdentidade } = require('./cadastro-fornecedor');
 
+      if (Object.hasOwn(req.body, 'categoria_fornecedor')) {
+        try {
+          categoriaFornecedor(req.body.categoria_fornecedor);
+        } catch (erro) {
+          return res.status(400).json({ ok: false, error: erro.message });
+        }
+      }
       if (!nome || !['PESSOA', 'EMPRESA', 'SISTEMA', 'API'].includes(tipo)) {
         return res.status(400).json({
           ok: false,
@@ -356,7 +364,7 @@ module.exports = function(app, pool) {
         await connection.beginTransaction();
         const [atuais] = await connection.query(`
           SELECT id, nome, contato, telefone, whatsapp, email, tipo,
-                 horario_inicio, horario_fim, ativo, observacoes, cpf, cnpj, endereco, cliente_id
+                 horario_inicio, horario_fim, ativo, observacoes, cpf, cnpj, endereco, cliente_id, categoria_fornecedor
             FROM fornecedores
            WHERE id = ? LIMIT 1 FOR UPDATE
         `, [id]);
@@ -383,6 +391,7 @@ module.exports = function(app, pool) {
           whatsapp: texto(dadosComuns.whatsapp),
           email: texto(dadosComuns.email),
           tipo: tipoEfetivo,
+          categoria_fornecedor: req.body.categoria_fornecedor ?? atuais[0].categoria_fornecedor,
           horario_inicio: texto(req.body.horario_inicio),
           horario_fim: texto(req.body.horario_fim),
           observacoes: texto(req.body.observacoes)
@@ -398,11 +407,11 @@ module.exports = function(app, pool) {
             tipo = ?,
             horario_inicio = ?,
             horario_fim = ?,
-            observacoes = ?, cpf = ?, cnpj = ?, endereco = ?
+            observacoes = ?, cpf = ?, cnpj = ?, endereco = ?, categoria_fornecedor = ?
           WHERE id = ?
         `, [depois.nome, depois.contato, depois.telefone, depois.whatsapp,
           depois.email, depois.tipo, depois.horario_inicio, depois.horario_fim,
-          depois.observacoes, depois.cpf, depois.cnpj, depois.endereco, id]);
+          depois.observacoes, depois.cpf, depois.cnpj, depois.endereco, depois.categoria_fornecedor, id]);
         await registrarAuditoriaFornecedor(connection, req, {
           acao: 'EDITAR',
           entidadeId: id,
@@ -561,7 +570,7 @@ module.exports = function(app, pool) {
     try {
       await connection.beginTransaction();
       const [fornecedores] = await connection.query(
-        'SELECT id FROM fornecedores WHERE id = ? LIMIT 1 FOR UPDATE',
+        'SELECT id, categoria_fornecedor FROM fornecedores WHERE id = ? LIMIT 1 FOR UPDATE',
         [fornecedorId]
       );
       if (!fornecedores.length) {
@@ -569,6 +578,10 @@ module.exports = function(app, pool) {
         return res.status(404).json({ ok: false, error: 'Fornecedor não encontrado' });
       }
 
+      if (fornecedores[0].categoria_fornecedor !== 'SERVICOS') {
+        await connection.rollback();
+        return res.status(400).json({ ok: false, error: 'Fornecedor de compras não pode receber regras de serviços' });
+      }
       const dados = validacao.dados;
       const [catalogo] = await connection.query(
         'SELECT codigo, nome FROM servicos WHERE codigo = ? LIMIT 1',
