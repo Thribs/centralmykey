@@ -861,6 +861,7 @@ export function Integracoes({ permissoes: permissoesSessao = [] }) {
         ))}
       </div>
 
+      <div className="integration-diagnostics">
       {prontidaoPrimeiroCenarioGm && <div className="admin-panel whatsapp-readiness">
         <header><div><span>PRIMEIRO TESTE GM · SENHA ENCONTRADA NA API</span>
           <h2>{prontidaoPrimeiroCenarioGm.operacional
@@ -1067,6 +1068,7 @@ export function Integracoes({ permissoes: permissoesSessao = [] }) {
         })[codigo] || codigo}</li>)}</ul>
       </div>}
 
+      </div>
       <div className="admin-panel integration-panel">
         <header>
           <div>

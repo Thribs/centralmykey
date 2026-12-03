@@ -5301,3 +5301,168 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   .registry-services-modal header { position: sticky; z-index: 3; top: 0; background: var(--registro-fundo); }
   .registry-service-list { flex: none; }
 }
+
+/* Densidade compartilhada pelo painel, filas e integrações. */
+.main-area {
+  --grade-borda: light-dark(#dbe2eb, #414966);
+  --grade-cabecalho: light-dark(#eaf0f8, #242c45);
+  --grade-alternada: light-dark(#f6f8fc, #20263a);
+  --grade-hover: light-dark(#eaf0ff, #2a3456);
+}
+
+.page-content { padding: 12px 18px; min-width: 0; }
+.topbar { min-height: 62px; padding-block: 8px; }
+.dashboard-content { gap: 12px; }
+.dashboard-content .welcome-banner {
+  min-height: 0;
+  gap: 12px;
+  padding: 15px 18px;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.dashboard-content .welcome-banner h2 { margin: 3px 0 4px; font-size: clamp(20px, 2.3vw, 28px); }
+.dashboard-content .welcome-banner p { font-size: 13px; line-height: 1.4; }
+.dashboard-content .welcome-status { min-width: 0; padding: 8px 10px; border-radius: 5px; }
+.dashboard-content .section-title { gap: 6px; margin-bottom: 6px; }
+.dashboard-content .section-title h3,
+.dashboard-content .operation-card h3 { margin: 2px 0 0; font-size: 16px; }
+.dashboard-content .module-grid { gap: 6px; }
+.dashboard-content .module-card {
+  min-height: 54px;
+  grid-template-columns: 30px minmax(0, 1fr) 14px;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 5px;
+  box-shadow: none;
+}
+.dashboard-content .module-icon,
+.dashboard-content .operation-icon { width: 30px; height: 30px; border-radius: 4px; }
+.dashboard-content :is(.module-icon, .operation-icon) svg { width: 17px; height: 17px; }
+.dashboard-content .module-copy strong { white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
+.dashboard-content .module-copy small { display: none; }
+.dashboard-content .operation-card {
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 5px;
+}
+.dashboard-content .operation-card p { margin-top: 2px; font-size: 12px; }
+
+.orders-page { gap: 8px; min-width: 0; }
+.orders-heading { gap: 6px; }
+.orders-heading > div > span { display: none; }
+.orders-heading h2 { margin: 0 0 2px; font-size: 19px; }
+.orders-heading > button { height: 34px; padding-inline: 9px; border-radius: 4px; }
+.orders-metrics { grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr)); gap: 5px; }
+.orders-metrics article { gap: 5px; padding: 5px 7px; border-radius: 4px; box-shadow: none; }
+.orders-metrics .metric-icon { width: 23px; height: 23px; border-radius: 4px; }
+.orders-metrics .metric-icon svg { width: 14px; height: 14px; }
+.orders-metrics small { overflow: visible; white-space: normal; line-height: 1.2; }
+.orders-metrics strong { margin-top: 2px; font-size: 16px; }
+.orders-board { min-height: 0; border-radius: 5px; box-shadow: none; }
+.orders-toolbar { grid-template-columns: minmax(0, 1fr) minmax(120px, 170px) auto; gap: 5px; padding: 6px; }
+.orders-toolbar :is(label, select) { height: 33px; min-height: 33px; border-radius: 4px; }
+.orders-toolbar :is(label, input, select) { min-width: 0; }
+.orders-table-wrap { max-height: max(180px, calc(100dvh - 285px)); overflow: auto; }
+.orders-table { min-width: 670px; }
+.main-area :is(.orders-table, .admin-table, .vault-table) { border-collapse: separate; border-spacing: 0; }
+.main-area :is(.orders-table, .admin-table, .vault-table) th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 8px;
+  background: var(--grade-cabecalho);
+  color: light-dark(#394960, #d6def7);
+}
+.main-area :is(.orders-table, .admin-table, .vault-table) td { padding: 5px 8px; }
+.main-area :is(.orders-table, .admin-table, .vault-table) :is(td, th):not(:last-child) {
+  border-inline-end: 1px solid var(--grade-borda);
+}
+.main-area :is(.orders-table, .admin-table, .vault-table) tbody tr:nth-child(even) { background: var(--grade-alternada); }
+.main-area :is(.orders-table, .admin-table, .vault-table) tbody tr:hover { background: var(--grade-hover); }
+
+.admin-page:has(> .integration-grid) { padding: 0; min-width: 0; }
+.admin-page:has(> .integration-grid) .admin-heading { gap: 8px; margin-bottom: 8px; }
+.admin-page:has(> .integration-grid) .admin-heading h1 { font-size: 19px; }
+.admin-page:has(> .integration-grid) .admin-heading button { min-height: 33px; border-radius: 4px; }
+.integration-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(146px, 100%), 1fr));
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.integration-grid article {
+  display: grid;
+  grid-template-columns: 23px minmax(0, 1fr);
+  gap: 3px 6px;
+  align-content: start;
+  min-width: 0;
+  padding: 7px;
+  border-radius: 5px;
+}
+.integration-grid article > span { width: 23px; height: 23px; border-radius: 4px; }
+.integration-grid article svg { width: 14px; height: 14px; }
+.integration-grid strong { font-size: 12px; overflow-wrap: anywhere; }
+.integration-grid i { grid-column: 2; justify-self: start; margin: 0; overflow-wrap: anywhere; white-space: normal; }
+.admin-page:has(> .integration-grid) .admin-panel { margin-bottom: 7px; border-radius: 5px; }
+.whatsapp-readiness { padding: 8px 10px; }
+.whatsapp-readiness h2 { margin-top: 2px; font-size: 14px; }
+.whatsapp-readiness-metrics { gap: 4px 12px; margin-top: 5px; }
+.whatsapp-readiness ul { margin-top: 6px; padding-block: 5px; }
+.integration-panel > header { gap: 6px; padding: 7px 9px; flex-wrap: wrap; }
+.integration-note { padding: 6px 9px; }
+.integration-form { min-width: 0; flex-wrap: wrap; gap: 5px; padding: 6px 8px; }
+.integration-form :is(input, select, button) { min-width: 0; max-width: 100%; }
+
+.orders-page .vault-modal {
+  width: min(940px, 100%);
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 8px;
+}
+.orders-page .vault-modal > header { flex: none; padding: 8px 13px; }
+.orders-page .vault-modal form { min-height: 0; max-height: none; padding: 9px 13px 0; }
+.orders-page .vault-form-grid { gap: 7px 10px; }
+.orders-page .vault-form-grid label { gap: 3px; }
+.orders-page .vault-form-grid :is(input:not([type='checkbox']), select) { min-height: 33px; }
+.orders-page .order-party-toggle { gap: 5px; min-height: 0; padding: 0; }
+.orders-page .order-party-toggle > label { min-height: 30px; padding-block: 2px; }
+.orders-page .vault-modal footer {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  margin: 8px -13px 0;
+  padding: 7px 13px;
+  border-top: 1px solid var(--grade-borda);
+  background: light-dark(#fff, #1b2033);
+}
+.orders-page .vault-modal footer button { min-height: 34px; }
+.order-detail { width: min(880px, 100%); }
+.order-detail > header { padding: 8px 12px; }
+.order-detail-scroll { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 6px; padding: 8px; }
+.order-detail-scroll > * { grid-column: 1 / -1; }
+.order-detail-scroll > section:nth-of-type(-n+2) { grid-column: auto; }
+.order-detail-section { min-width: 0; margin: 0; padding: 8px; border-radius: 5px; }
+.order-info-grid strong { overflow-wrap: anywhere; }
+
+@media (max-width: 740px) {
+  .page-content { padding: 8px; }
+  .dashboard-content .module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-content .welcome-status { display: none; }
+  .orders-heading { flex-wrap: wrap; align-items: flex-start; }
+  .orders-heading > div { flex-basis: 100%; }
+  .orders-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .orders-toolbar > label { grid-column: 1 / -1; }
+  .orders-table-wrap { max-height: max(180px, calc(100dvh - 385px)); }
+  .order-detail-scroll { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 390px) {
+  .dashboard-content .operation-card { grid-template-columns: 30px minmax(0, 1fr); }
+  .dashboard-content .status-pill { grid-column: 2; justify-self: start; }
+}
+
+.integration-diagnostics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); gap: 6px; margin-bottom: 7px; }
+.admin-page:has(> .integration-grid) .integration-diagnostics > .admin-panel { min-width: 0; margin-bottom: 0; }
+.integration-diagnostics > .admin-panel :is(h2, p, strong) { overflow-wrap: anywhere; }
