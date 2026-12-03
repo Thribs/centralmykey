@@ -259,6 +259,16 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
   const exigeDocumento = Boolean(Number(servicoSelecionado?.exige_documento));
   const documentoClienteAusente = exigeDocumento && compradorEhCliente &&
     clienteSelecionado && !clienteSelecionado.cpf && !clienteSelecionado.cnpj;
+  const pendenciaPedido = carregando ? 'Carregando serviços…'
+    : !clienteSelecionado ? 'Selecione ou cadastre um cliente.'
+    : !servicoSelecionado ? (servicos.length ? 'Selecione o serviço para continuar.' : 'Nenhum serviço disponível.')
+    : documentoClienteAusente ? 'Informe o CPF ou CNPJ do cliente para este serviço.'
+    : !compradorEhCliente && !formulario.comprador_nome.trim() ? 'Informe o nome do comprador.'
+    : !compradorEhCliente && exigeDocumento && !formulario.comprador_documento.trim() ? 'Informe o documento do comprador.'
+    : !pagadorEhComprador && !formulario.pagador_nome.trim() ? 'Informe o nome do pagador.'
+    : Number(servicoSelecionado.exige_chassi) && formulario.chassi.trim().length < 8 ? 'Informe o chassi (pelo menos 8 caracteres).'
+    : Number(servicoSelecionado.exige_placa) && !formulario.placa.trim() ? 'Informe a placa para consulta.'
+    : '';
 
   useEffect(() => {
     listarServicos(token)
@@ -402,12 +412,8 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
     if (cadastroRapido || carregandoFicha || salvandoCliente) return;
     setErro('');
 
-    if (!formulario.cliente_id || !clienteSelecionado) {
-      setErro('Busque e selecione um cliente cadastrado.');
-      return;
-    }
-    if (documentoClienteAusente) {
-      setErro('O cliente selecionado não possui documento para este serviço');
+    if (pendenciaPedido) {
+      setErro(pendenciaPedido);
       return;
     }
 
@@ -615,13 +621,15 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
             </div>
           )}
 
-          <footer>
+          {!cadastroRapido && <footer className="order-submit-footer">
+            {pendenciaPedido && <small role="status" id="pedido-pendencia">{pendenciaPedido}</small>}
             <button type="button" className="vault-secondary" onClick={aoFechar}>Cancelar</button>
             <button type="submit" className="vault-primary"
-              disabled={carregando || salvando || salvandoCliente || cadastroRapido || carregandoFicha || !clienteSelecionado || Boolean(documentoClienteAusente)}>
+              disabled={salvando || salvandoCliente || carregandoFicha || Boolean(pendenciaPedido)}
+              aria-describedby={pendenciaPedido ? 'pedido-pendencia' : undefined}>
               {salvando ? 'Criando...' : 'Criar pedido'}
             </button>
-          </footer>
+          </footer>}
         </form>
       </section>
     </div>

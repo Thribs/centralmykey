@@ -5665,3 +5665,7 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 
 .registry-form-fields { min-width:0; margin:0; padding:0; border:0; }
 .registry-form-fields:disabled :is(input, select, textarea) { opacity:1; }
+
+.orders-page .vault-modal .order-submit-footer { align-items:center; flex-wrap:wrap; }
+.order-submit-footer small { flex:1 1 170px; color:light-dark(#424c68, #d6def7); }
+.order-submit-footer button:disabled { opacity:.48; cursor:not-allowed; }
