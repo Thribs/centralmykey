@@ -5764,8 +5764,8 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   opacity: .55;
 }
 
-.order-select-column { width: 1%; }
-.order-select-column { white-space: nowrap; }
+.order-date-with-selection { display: inline-flex; align-items: center; gap: 6px; }
+.order-row-checkbox { inline-size: 13px; block-size: 13px; margin: 0; }
 .order-mark-page { display: inline-flex; align-items: center; gap: 5px; }
 
 @media (max-width: 720px) {

@@ -268,9 +268,12 @@ export async function transferirAtendimento(
   return lerResposta(resposta);
 }
 
-export async function buscarResumoPedidos(token) {
+export async function buscarResumoPedidos(token, { dataInicio, dataFim } = {}) {
+  const parametros = new URLSearchParams({ periodo: 'todos' });
+  if (dataInicio) parametros.set('data_inicio', dataInicio);
+  if (dataFim) parametros.set('data_fim', dataFim);
   const resposta = await requisitar(
-    `${API_URL}/api/fila-pedidos/resumo`,
+    `${API_URL}/api/fila-pedidos/resumo?${parametros}`,
     {
       headers: cabecalhoAutenticado(token)
     }

@@ -512,6 +512,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   const periodoInvalido = Boolean(dataInicio && dataFim && dataInicio > dataFim);
   const [pagina, setPagina] = useState(1);
   const [selecionados, setSelecionados] = useState({});
+  const [exibirMarcadores, setExibirMarcadores] = useState(false);
   const [lote, setLote] = useState(null);
   const quantidadeSelecionada = Object.keys(selecionados).length;
   const elegiveisPagina = pedidos.filter(pedido => pedido.status === 'AGUARDANDO_PAGAMENTO');
@@ -547,7 +548,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
     const atraso = setTimeout(async () => {
       try {
         const [dadosResumo, dadosFila] = await Promise.all([
-          buscarResumoPedidos(token),
+          buscarResumoPedidos(token, { dataInicio, dataFim }),
           listarFilaPedidos(token, {
             status,
             busca: busca.trim(),
@@ -713,7 +714,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   const indicadores = resumo?.indicadores || {};
 
   const cards = [
-    ['Total hoje', indicadores.total || 0, KeyRound, 'blue'],
+    [dataInicio || dataFim ? 'Total no período' : 'Total geral', carregando ? '…' : indicadores.total || 0, KeyRound, 'blue'],
     ['Em consulta', indicadores.em_consulta || 0, Search, 'purple'],
     ['Reprocessamento GM', indicadores.aguardando_reprocessamento_gm || 0, ShieldX, 'red'],
     ['Aguardando envio', indicadores.aguardando_envio_fornecedor || 0, Truck, 'orange'],
@@ -756,7 +757,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
         {cards.map(([nome, valor, Icone, cor]) => (
           <article key={nome}>
             <span className={`metric-icon metric-${cor}`}><Icone size={20} /></span>
-            <div><small>{nome}</small><strong>{valor}</strong></div>
+            <div><small>{nome}</small><strong>{carregando || periodoInvalido ? '—' : valor}</strong></div>
           </article>
         ))}
       </section>
@@ -826,15 +827,18 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                 }}
                 disabled={carregando || !elegiveisPagina.length ||
                   (!paginaMarcada && !marcadosPagina && quantidadeSelecionada >= LIMITE_LOTE)}
-                onChange={() => selecionarPedidos(elegiveisPagina,
-                  !paginaMarcada && quantidadeSelecionada < LIMITE_LOTE)} />
+                onChange={() => {
+                  const marcar = !paginaMarcada && quantidadeSelecionada < LIMITE_LOTE;
+                  setExibirMarcadores(marcar || quantidadeSelecionada > marcadosPagina);
+                  selecionarPedidos(elegiveisPagina, marcar);
+                }} />
               Marcar página
             </label>
             <button className="order-batch-confirm" type="button" disabled={!quantidadeSelecionada}
               onClick={() => setLote(Object.values(selecionados))}>
               Confirmar em lote ({quantidadeSelecionada})
             </button>
-            <button type="button" disabled={!quantidadeSelecionada} onClick={() => setSelecionados({})}>
+            <button type="button" disabled={!quantidadeSelecionada} onClick={() => { setSelecionados({}); setExibirMarcadores(false); }}>
               Limpar seleção
             </button>
             <small>{quantidadeSelecionada}/{LIMITE_LOTE} selecionados</small>
@@ -861,13 +865,24 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                   <th>Origem</th>
                   <th>Valor</th>
                   <th>Status</th>
-                  {podeAprovarPagamento && <th className="order-select-column">Selecionar</th>}
                 </tr>
               </thead>
               <tbody>
                 {pedidos.map(pedido => (
                   <tr key={pedido.id} onClick={() => abrirPedido(pedido.id)}>
-                    <td className="order-created-at">{dataHora(pedido.criado_em)}</td>
+                    <td className="order-created-at">
+                      <span className="order-date-with-selection">
+                        {dataHora(pedido.criado_em)}
+                        {podeAprovarPagamento && exibirMarcadores && pedido.status === 'AGUARDANDO_PAGAMENTO' && (
+                          <input type="checkbox" className="order-row-checkbox"
+                            aria-label={`Selecionar pedido ${pedido.sku ?? pedido.protocolo}`}
+                            checked={Boolean(selecionados[pedido.id])}
+                            disabled={!selecionados[pedido.id] && quantidadeSelecionada >= LIMITE_LOTE}
+                            onClick={evento => evento.stopPropagation()}
+                            onChange={evento => selecionarPedidos([pedido], evento.target.checked)} />
+                        )}
+                      </span>
+                    </td>
                     <td><strong>{pedido.sku ?? pedido.protocolo}</strong></td>
                     <td>{pedido.cliente}</td>
                     <td>
@@ -908,13 +923,6 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                         </small>
                       )}
                     </td>
-                    {podeAprovarPagamento && <td onClick={evento => evento.stopPropagation()}>
-                      {pedido.status === 'AGUARDANDO_PAGAMENTO' && <input type="checkbox"
-                        aria-label={`Selecionar pedido ${pedido.sku ?? pedido.protocolo}`}
-                        checked={Boolean(selecionados[pedido.id])}
-                        disabled={!selecionados[pedido.id] && quantidadeSelecionada >= LIMITE_LOTE}
-                        onChange={evento => selecionarPedidos([pedido], evento.target.checked)} />}
-                    </td>}
                   </tr>
                 ))}
               </tbody>
@@ -935,7 +943,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
       {lote && podeAprovarPagamento && (
         <ConfirmarPagamentosLote token={token} pedidos={lote}
           aoFechar={() => setLote(null)}
-          aoConcluir={() => { setSelecionados({}); setAtualizacao(valor => valor + 1); }} />
+          aoConcluir={() => { setSelecionados({}); setExibirMarcadores(false); setAtualizacao(valor => valor + 1); }} />
       )}
 
       {abrindo && (

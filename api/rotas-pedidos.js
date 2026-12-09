@@ -30,6 +30,22 @@ const {
 const { servicoImplementado } = require('./servicos-implementados');
 const { calcularPrecoPedido } = require('./preco-pedido');
 
+const FILTRO_PERIODO_PEDIDOS = 'p.criado_em >= ? AND p.criado_em < DATE_ADD(?, INTERVAL 1 DAY)';
+
+function obterPeriodoPedidos(query) {
+  const inicio = query.data_inicio || query.data_fim || query.data;
+  const fim = query.data_fim || query.data_inicio || query.data;
+  if (!inicio && !fim) return [];
+
+  const valida = data => {
+    if (typeof data !== 'string' || !/^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/.test(data)) return false;
+    const dia = new Date(data + 'T00:00:00Z');
+    return Number.isFinite(dia.getTime()) && dia.toISOString().slice(0, 10) === data;
+  };
+  if (!valida(inicio) || !valida(fim) || inicio > fim || fim === '9999-12-31') return null;
+  return [inicio, fim];
+}
+
 module.exports = function (app, pool) {
   const autenticarToken = app.locals.autenticarToken;
   const exigirPermissao = app.locals.exigirPermissao;
@@ -2088,11 +2104,21 @@ if (bancoProprio.length) {
   // ============================================================
 
   app.get('/api/fila-pedidos/resumo', autenticarToken, exigirPermissao('PEDIDOS_SENHAS', 'visualizar'), async (req, res) => {
+    const datas = obterPeriodoPedidos(req.query);
+    if (!datas) return res.status(400).json({ ok: false, error: 'Período do pedido inválido' });
+
+    const periodo = datas.length ? 'PERIODO' : req.query.periodo === 'todos' ? 'TODOS' : 'HOJE';
+    const where = {
+      PERIODO: `WHERE ${FILTRO_PERIODO_PEDIDOS}`,
+      TODOS: '',
+      HOJE: 'WHERE p.criado_em >= CURDATE() AND p.criado_em < CURDATE() + INTERVAL 1 DAY'
+    }[periodo];
+
     try {
       const [indicadores] = await pool.query(
         `SELECT
            DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS data_referencia,
-           COUNT(*) AS total_hoje,
+           COUNT(*) AS total,
            SUM(p.status = 'ABERTO') AS abertos,
            SUM(p.status = 'AGUARDANDO_DADOS') AS aguardando_dados,
            SUM(p.status = 'EM_CONSULTA') AS em_consulta,
@@ -2140,8 +2166,7 @@ if (bancoProprio.length) {
            FROM comunicacoes_outbox
            GROUP BY pedido_id
          ) com ON com.pedido_id = p.id
-         WHERE p.criado_em >= CURDATE()
-           AND p.criado_em < CURDATE() + INTERVAL 1 DAY`
+         ${where}`, datas
       );
 
       const [financeiro] = await pool.query(
@@ -2155,20 +2180,19 @@ if (bancoProprio.length) {
              0
            ) AS margem_bruta
          FROM pedidos_senha p
-         WHERE p.criado_em >= CURDATE()
-           AND p.criado_em < CURDATE() + INTERVAL 1 DAY
+         ${where}
          GROUP BY p.moeda
-         ORDER BY p.moeda`
+         ORDER BY p.moeda`, datas
       );
 
       const resumo = indicadores[0];
 
       return res.json({
         ok: true,
-        periodo: 'HOJE',
-        data_referencia: resumo.data_referencia,
+        periodo,
+        data_referencia: periodo === 'HOJE' ? resumo.data_referencia : datas[0] ?? null,
         indicadores: {
-          total: Number(resumo.total_hoje || 0),
+          total: Number(resumo.total || 0),
           abertos: Number(resumo.abertos || 0),
           aguardando_dados: Number(resumo.aguardando_dados || 0),
           em_consulta: Number(resumo.em_consulta || 0),
@@ -2303,20 +2327,11 @@ if (bancoProprio.length) {
         parametros.push(clienteId);
       }
 
-      const dataInicio = req.query.data_inicio || req.query.data_fim || req.query.data;
-      const dataFim = req.query.data_fim || req.query.data_inicio || req.query.data;
-      if (dataInicio || dataFim) {
-        const dataValida = data => {
-          if (typeof data !== 'string' || !/^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/.test(data)) return false;
-          const dia = new Date(data + 'T00:00:00Z');
-          return Number.isFinite(dia.getTime()) && dia.toISOString().slice(0, 10) === data;
-        };
-        if (!dataValida(dataInicio) || !dataValida(dataFim) ||
-          dataInicio > dataFim || dataFim === '9999-12-31') {
-          return res.status(400).json({ ok: false, error: 'Período do pedido inválido' });
-        }
-        filtros.push('p.criado_em >= ? AND p.criado_em < DATE_ADD(?, INTERVAL 1 DAY)');
-        parametros.push(dataInicio, dataFim);
+      const datas = obterPeriodoPedidos(req.query);
+      if (!datas) return res.status(400).json({ ok: false, error: 'Período do pedido inválido' });
+      if (datas.length) {
+        filtros.push(FILTRO_PERIODO_PEDIDOS);
+        parametros.push(...datas);
       }
 
       const filtrosTextuais = {
