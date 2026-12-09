@@ -11,7 +11,6 @@ import OpenAILab from './OpenAILab';
 import Auditoria from './Auditoria';
 import Monitoramento from './Monitoramento';
 import {
-  buscarGlobal,
   buscarResumoNotificacoes,
   listarNotificacoes,
   marcarNotificacaoLida,
@@ -30,7 +29,6 @@ import {
   Menu,
   MessageCircleMore,
   Plug,
-  Search,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -349,16 +347,7 @@ export default function Painel({
 }) {
   const [moduloAtivo, setModuloAtivo] = useState('DASHBOARD');
   const [menuAberto, setMenuAberto] = useState(false);
-  const [buscaGlobal, setBuscaGlobal] = useState('');
-  const [resultadosBusca, setResultadosBusca] = useState([]);
-  const [buscando, setBuscando] = useState(false);
-  const [erroBusca, setErroBusca] = useState('');
-  const [buscaAberta, setBuscaAberta] = useState(false);
-  const [destinoBusca, setDestinoBusca] = useState({
-    modulo: '',
-    busca: '',
-    chave: 0
-  });
+  const [chaveCadastro, setChaveCadastro] = useState(0);
   const token = useMemo(
     () => localStorage.getItem('central_mykey_token') || '',
     []
@@ -382,7 +371,7 @@ export default function Painel({
         ...item,
         aoSelecionar: () => {
           if (item.codigo === 'FORNECEDORES') {
-            setDestinoBusca(estado => ({ modulo: '', busca: '', chave: estado.chave + 1 }));
+            setChaveCadastro(chave => chave + 1);
           }
           setModuloAtivo(item.codigo);
           setMenuAberto(false);
@@ -408,64 +397,9 @@ export default function Painel({
     const destino = resolverModulo(codigo);
     if (!destino) return;
     if (destino === 'FORNECEDORES') {
-      setDestinoBusca(estado => ({ modulo: codigo, busca: '', chave: estado.chave + 1 }));
+      setChaveCadastro(chave => chave + 1);
     }
     setModuloAtivo(destino);
-    setMenuAberto(false);
-  }
-
-  useEffect(() => {
-    const termo = buscaGlobal.trim();
-    if (termo.length < 2) return undefined;
-
-    let ativo = true;
-    const atraso = window.setTimeout(async () => {
-      setBuscando(true);
-      setErroBusca('');
-      try {
-        const resposta = await buscarGlobal(token, termo);
-        if (ativo) {
-          setResultadosBusca(resposta.dados || []);
-          setBuscaAberta(true);
-        }
-      } catch (falha) {
-        if (ativo) {
-          setResultadosBusca([]);
-          setErroBusca(falha.message);
-          setBuscaAberta(true);
-        }
-      } finally {
-        if (ativo) setBuscando(false);
-      }
-    }, 300);
-
-    return () => {
-      ativo = false;
-      window.clearTimeout(atraso);
-    };
-  }, [buscaGlobal, token]);
-
-  function alterarBuscaGlobal(evento) {
-    const valor = evento.target.value;
-    setBuscaGlobal(valor);
-    if (valor.trim().length < 2) {
-      setResultadosBusca([]);
-      setErroBusca('');
-      setBuscaAberta(false);
-      setBuscando(false);
-    }
-  }
-
-  function abrirResultadoBusca(item) {
-    const destino = resolverModulo(item.modulo);
-    if (!destino) return;
-    setDestinoBusca(atual => ({
-      modulo: item.modulo,
-      busca: item.busca,
-      chave: atual.chave + 1
-    }));
-    setModuloAtivo(destino);
-    setBuscaAberta(false);
     setMenuAberto(false);
   }
 
@@ -537,8 +471,7 @@ export default function Painel({
       )}
 
       <div className="main-area">
-        <header className={`topbar${atual?.codigo === 'PEDIDOS_SENHAS'
-          ? ' topbar-pedidos' : atual?.codigo === 'DASHBOARD' ? '' : ' topbar-com-busca'}`}>
+        <header className={atual?.codigo === 'DASHBOARD' ? 'topbar' : 'topbar topbar-menu-movel'}>
           <div className="topbar-title">
             <button
               type="button"
@@ -559,56 +492,6 @@ export default function Painel({
             </>}
           </div>
 
-          <div className="topbar-actions">
-            {atual?.codigo !== 'PEDIDOS_SENHAS' && (
-              <div className="global-search-wrap">
-                <label className="global-search">
-                  <Search size={18} />
-                  <input
-                    type="search"
-                    value={buscaGlobal}
-                    onChange={alterarBuscaGlobal}
-                    onFocus={() => {
-                      if (buscaGlobal.trim().length >= 2) setBuscaAberta(true);
-                    }}
-                    onBlur={() => {
-                      window.setTimeout(() => setBuscaAberta(false), 150);
-                    }}
-                    onKeyDown={evento => {
-                      if (evento.key === 'Escape') setBuscaAberta(false);
-                    }}
-                    placeholder="Busca global na Central"
-                    aria-label="Buscar na Central"
-                    aria-expanded={buscaAberta}
-                  />
-                </label>
-                {buscaAberta && (
-                  <div className="global-search-results" role="listbox">
-                    {buscando && <p>Buscando...</p>}
-                    {!buscando && erroBusca && <p className="search-error">{erroBusca}</p>}
-                    {!buscando && !erroBusca && resultadosBusca.length === 0 && (
-                      <p>Nenhum resultado encontrado.</p>
-                    )}
-                    {!buscando && !erroBusca && resultadosBusca.map(item => (
-                      <button
-                        type="button"
-                        key={`${item.tipo}-${item.id}`}
-                        onClick={() => abrirResultadoBusca(item)}
-                        role="option"
-                        aria-selected="false"
-                      >
-                        <span>{item.tipo}</span>
-                        <strong>{item.titulo}</strong>
-                        <small>{item.descricao || item.estado}</small>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-
-          </div>
         </header>
 
         <main className="page-content">
@@ -624,8 +507,6 @@ export default function Painel({
             />
           ) : atual?.codigo === 'PEDIDOS_SENHAS' ? (
             <Pedidos
-              key={`pedidos-${destinoBusca.modulo === 'PEDIDOS_SENHAS' ? destinoBusca.chave : 0}`}
-              buscaInicial={destinoBusca.modulo === 'PEDIDOS_SENHAS' ? destinoBusca.busca : ''}
               permissoes={permissoes}
             />
           ) : atual?.codigo === 'BANCO_SENHAS' ? (
@@ -635,8 +516,7 @@ export default function Painel({
             />
           ) : atual?.codigo === 'FORNECEDORES' ? (
             <CadastroUnificado
-              key={`cadastros-${destinoBusca.chave}`}
-              buscaInicial={['CLIENTES', 'FORNECEDORES'].includes(destinoBusca.modulo) ? destinoBusca.busca : ''}
+              key={chaveCadastro}
               permissoes={permissoes}
             />
           ) : atual?.codigo === 'CADASTRO_SERVICOS' ? (

@@ -84,67 +84,17 @@ async function esperarSemRolagemHorizontal(page) {
   )).toBe(true);
 }
 
-test('busca global abre o pedido com filtro aplicado', async ({ page }) => {
-  const protocolo = 'CMK-E2E-0001';
-  let filtroRecebido = '';
-  await prepararPagina(page, async (route, url) => {
-    if (url.pathname === '/api/busca-global') {
-      expect(url.searchParams.get('termo')).toBe(protocolo);
-      await json(route, {
-        ok: true,
-        total: 1,
-        dados: [{
-          tipo: 'PEDIDO',
-          id: 700001,
-          modulo: 'PEDIDOS_SENHAS',
-          titulo: protocolo,
-          descricao: 'CLIENTE E2E · Senha GM',
-          estado: 'ABERTO',
-          busca: protocolo
-        }]
-      });
-      return true;
-    }
-    if (url.pathname === '/api/fila-pedidos/resumo') {
-      await json(route, { ok: true, indicadores: {} });
-      return true;
-    }
-    if (url.pathname === '/api/fila-pedidos') {
-      filtroRecebido = url.searchParams.get('busca') || '';
-      await json(route, {
-        ok: true,
-        total: 1,
-        dados: [{
-          id: 700001,
-          protocolo,
-          cliente: 'CLIENTE E2E',
-          servico: 'Senha GM',
-          marca: 'GM',
-          chassi: 'CHASSI-E2E-00001',
-          status: 'ABERTO',
-          valor_venda: 60,
-          custo: 0,
-          moeda: 'BRL',
-          criado_em: '2026-09-21T12:00:00Z'
-        }]
-      });
-      return true;
-    }
-    return false;
-  });
-
+test('módulos usam o topo sem busca global e preservam o menu móvel', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await prepararPagina(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-  const busca = page.getByRole('searchbox', { name: 'Buscar na Central' });
-  await busca.fill(protocolo);
-  await page.getByRole('option', { name: new RegExp(protocolo) }).click();
-
-  await expect(page.getByRole('heading', { name: 'Pedidos e senhas', level: 2 }))
-    .toBeVisible();
-  await expect(page.getByPlaceholder('Protocolo, cliente, chassi ou serviço'))
-    .toHaveValue(protocolo);
-  await expect(page.getByText(protocolo, { exact: true }).last()).toBeVisible();
-  expect(filtroRecebido).toBe(protocolo);
+  await expect(page.getByRole('searchbox', { name: 'Buscar na Central' })).toHaveCount(0);
+  await abrirModulo(page, 'Financeiro', 1440);
+  await expect(page.getByRole('heading', { name: 'Financeiro', exact: true })).toBeVisible();
+  await expect(page.locator('.main-area > header')).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: 'Abrir menu' })).toBeVisible();
 });
 
 test('erro com referência é exibido e a atualização recupera a fila', async ({ page }) => {
