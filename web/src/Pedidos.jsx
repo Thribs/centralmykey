@@ -507,6 +507,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   const [novoPedido, setNovoPedido] = useState(false);
   const [pedidoCriado, setPedidoCriado] = useState(null);
   const [filtrosPedido, setFiltrosPedido] = useState({});
+  const [dataPedido, setDataPedido] = useState('');
   const [pagina, setPagina] = useState(1);
   const [selecionados, setSelecionados] = useState({});
   const [lote, setLote] = useState(null);
@@ -547,6 +548,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             status,
             busca: busca.trim(),
             ...filtrosPedido,
+            data: dataPedido,
             pagina,
             limite: 50
           })
@@ -571,7 +573,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
       ativo = false;
       clearTimeout(atraso);
     };
-  }, [token, status, busca, filtrosPedido, pagina, atualizacao]);
+  }, [token, status, busca, filtrosPedido, dataPedido, pagina, atualizacao]);
 
   useEffect(() => {
     let ativo = true;
@@ -755,46 +757,49 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
       </section>
 
       <section className="orders-board">
-        <div className="orders-toolbar">
-          <label>
-            <Search size={17} />
-            <input
-              type="search"
-              value={busca}
-              onChange={evento => mudarFiltro(() => setBusca(evento.target.value))}
-              placeholder="Número do pedido, cliente, chassi ou serviço"
-            />
-          </label>
-
-          <select
-            aria-label="Status do pedido"
-            value={status}
-            onChange={evento => mudarFiltro(() => setStatus(evento.target.value))}
-          >
-            <option value="">Todos os status</option>
-            <option value="AGUARDANDO_REPROCESSAMENTO">
-              Aguardando reprocessamento
-            </option>
-            {Object.entries(STATUS).map(([codigo, nome]) => (
-              <option key={codigo} value={codigo}>{nome}</option>
-            ))}
-          </select>
-
-          <span>{total} pedido(s)</span>
-        </div>
-
-        <div className="order-batch-filters">
-          {Object.entries({
-            cliente: 'Nome do cliente', forma_pagamento: 'Forma de pagamento do pedido',
-            tipo_senha: 'Tipo de senha ou serviço', vendedor: 'Vendedor'
-          }).map(([campo, rotulo]) => (
-            <label key={campo}>{rotulo}
-              <input type="search" maxLength={120} value={filtrosPedido[campo] || ''}
-                onChange={evento => mudarFiltro(() => setFiltrosPedido({
-                  ...filtrosPedido, [campo]: evento.target.value
-                }))} />
+        <div className="order-filter-panel">
+          <div className="order-filter-grid">
+            <label>Busca na lista
+              <input type="search" value={busca}
+                onChange={evento => mudarFiltro(() => setBusca(evento.target.value))}
+                placeholder="Pedido, cliente, placa, chassi ou serviço" />
             </label>
-          ))}
+            <label>Status
+              <select value={status} onChange={evento => mudarFiltro(() => setStatus(evento.target.value))}>
+                <option value="">Todos os status</option>
+                <option value="AGUARDANDO_REPROCESSAMENTO">Aguardando reprocessamento</option>
+                {Object.entries(STATUS).map(([codigo, nome]) => (
+                  <option key={codigo} value={codigo}>{nome}</option>
+                ))}
+              </select>
+            </label>
+            <label>Data do pedido
+              <input type="date" min="1000-01-01" max="9999-12-30" value={dataPedido}
+                onChange={evento => mudarFiltro(() => setDataPedido(evento.target.value))} />
+            </label>
+            <button className="order-filter-reset" type="button" disabled={!dataPedido}
+              onClick={() => mudarFiltro(() => setDataPedido(''))}>Todos os dias</button>
+          </div>
+          <div className="order-filter-meta">
+            <details>
+              <summary>Mais filtros{Object.values(filtrosPedido).filter(Boolean).length
+                ? ` (${Object.values(filtrosPedido).filter(Boolean).length})` : ''}</summary>
+              <div className="order-filter-grid order-filter-extra">
+                {Object.entries({
+                  cliente: 'Nome do cliente', forma_pagamento: 'Forma de pagamento',
+                  tipo_senha: 'Tipo de senha ou serviço', vendedor: 'Vendedor'
+                }).map(([campo, rotulo]) => (
+                  <label key={campo}>{rotulo}
+                    <input type="search" maxLength={120} value={filtrosPedido[campo] || ''}
+                      onChange={evento => mudarFiltro(() => setFiltrosPedido(atual => ({
+                        ...atual, [campo]: evento.target.value
+                      })))} />
+                  </label>
+                ))}
+              </div>
+            </details>
+            <span aria-live="polite">{total} pedido(s)</span>
+          </div>
         </div>
         {podeAprovarPagamento && (
           <div className="order-batch-actions">
@@ -809,7 +814,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             <button type="button" disabled={!quantidadeSelecionada} onClick={() => setSelecionados({})}>
               Limpar seleção
             </button>
-            <small>Somente pedidos aguardando pagamento. Até {LIMITE_LOTE} por lote.</small>
+            <small>{quantidadeSelecionada}/{LIMITE_LOTE} selecionados</small>
           </div>
         )}
 
@@ -825,7 +830,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             <table className="orders-table">
               <thead>
                 <tr>
-                  {podeAprovarPagamento && <th>
+                  {podeAprovarPagamento && <th className="order-select-column">
                     <button type="button" disabled={!elegiveisPagina.length ||
                       (!temSelecaoNaPagina && quantidadeSelecionada >= LIMITE_LOTE)}
                       onClick={() => selecionarPedidos(elegiveisPagina, !temSelecaoNaPagina)}>

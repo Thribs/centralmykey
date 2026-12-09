@@ -5691,28 +5691,87 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   border: 1px solid light-dark(#b8cfbf, #678778); background: light-dark(#edf8f1, #253b32);
 }
 
-.order-batch-filters,
+.order-filter-panel {
+  padding: 12px;
+  background: light-dark(#fbfbfe, #1b2033);
+  border-bottom: 1px solid light-dark(#e6e8f0, #414966);
+}
+
+.order-filter-grid {
+  display: grid;
+  grid-template-columns: minmax(190px, 2fr) minmax(130px, 1fr) minmax(140px, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.order-filter-grid label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.order-filter-grid :is(input, select),
+.order-filter-reset,
+.order-batch-actions button,
+.order-select-column button {
+  min-height: 34px;
+  border: 1px solid light-dark(#dce0eb, #525d7c);
+  border-radius: 6px;
+  padding: 5px 9px;
+  background: light-dark(#fff, #242b40);
+  color: inherit;
+  font: inherit;
+}
+
+.order-filter-grid :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  font-weight: 400;
+}
+
+.order-filter-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.order-filter-meta summary { cursor: pointer; }
+.order-filter-extra {
+  margin-top: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
 .order-batch-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
+  font-size: 12px;
 }
 
-.order-batch-filters label {
-  display: grid;
-  flex: 1 1 175px;
-  gap: 4px;
+.order-batch-actions button:nth-child(2):enabled {
+  background: #2920a8;
+  border-color: #2920a8;
+  color: #fff;
 }
 
-.order-batch-filters input,
-.order-batch-actions button {
-  min-height: 32px;
-  padding: 4px 8px;
-  border: 1px solid #aeb7c5;
-  border-radius: 4px;
-  font: inherit;
+:is(.order-filter-reset, .order-batch-actions button, .order-select-column button):disabled {
+  opacity: .55;
+}
+
+.order-select-column { width: 1%; }
+.order-select-column button { min-height: 24px; white-space: nowrap; }
+
+@media (max-width: 720px) {
+  .order-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .order-filter-grid:not(.order-filter-extra) > label:first-child { grid-column: 1 / -1; }
+  .order-filter-reset { justify-self: start; }
 }
 
 .batch-payment-modal .vault-modal-body {

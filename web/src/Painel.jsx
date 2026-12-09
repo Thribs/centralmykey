@@ -566,7 +566,7 @@ export default function Painel({
                   onKeyDown={evento => {
                     if (evento.key === 'Escape') setBuscaAberta(false);
                   }}
-                  placeholder="Pedido, cliente ou fornecedor"
+                  placeholder="Busca global na Central"
                   aria-label="Buscar na Central"
                   aria-expanded={buscaAberta}
                 />

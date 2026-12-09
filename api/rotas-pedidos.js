@@ -2303,6 +2303,18 @@ if (bancoProprio.length) {
         parametros.push(clienteId);
       }
 
+      if (req.query.data !== undefined && req.query.data !== '') {
+        const data = req.query.data;
+        const dia = typeof data === 'string' && /^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/.test(data)
+          ? new Date(data + 'T00:00:00Z') : null;
+        if (!dia || !Number.isFinite(dia.getTime()) ||
+          dia.toISOString().slice(0, 10) !== data || data === '9999-12-31') {
+          return res.status(400).json({ ok: false, error: 'Data do pedido inválida' });
+        }
+        filtros.push('p.criado_em >= ? AND p.criado_em < DATE_ADD(?, INTERVAL 1 DAY)');
+        parametros.push(data, data);
+      }
+
       const filtrosTextuais = {
         cliente: ['c.nome'],
         tipo_senha: ['s.nome', 's.codigo'],
