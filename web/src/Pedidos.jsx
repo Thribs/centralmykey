@@ -550,6 +550,8 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   const [lote, setLote] = useState(null);
   const [edicaoPedido, setEdicaoPedido] = useState(null);
   const quantidadeSelecionada = Object.keys(selecionados).length;
+  const temFiltrosAtivos = Boolean(busca || status || periodo !== 'todos' ||
+    Object.values(filtrosPedido).some(Boolean));
   const pedidosAtuais = new Map(pedidos.map(pedido => [pedido.id, pedido]));
   const elegiveisSelecionados = Object.values(selecionados)
     .map(pedido => pedidosAtuais.get(pedido.id) || pedido)
@@ -938,12 +940,19 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             </button>
             <div className="order-selection-controls">
               <small aria-live="polite">{quantidadeSelecionada} selecionados · {elegiveisSelecionados.length} aguardam pagamento</small>
-              <button type="button" disabled={!quantidadeSelecionada && !status}
+              <button type="button" disabled={!quantidadeSelecionada && !temFiltrosAtivos}
                 onClick={() => {
                   setSelecionados({});
-                  if (status) mudarFiltro(() => setStatus(''));
+                  if (temFiltrosAtivos) mudarFiltro(() => {
+                    setBusca('');
+                    setStatus('');
+                    setPeriodo('todos');
+                    setDataInicio('');
+                    setDataFim('');
+                    setFiltrosPedido({});
+                  });
                 }}>
-                Limpar toda a seleção
+                Limpar filtros e seleção
               </button>
             </div>
           </div>
