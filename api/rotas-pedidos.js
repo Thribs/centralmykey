@@ -30,6 +30,13 @@ const {
 const { servicoImplementado } = require('./servicos-implementados');
 const { calcularPrecoPedido } = require('./preco-pedido');
 
+const PEDIDO_CORRIGIVEL_APOS_FALHA = `(p.status = 'ABERTO' AND s.codigo = 'GM_SENHA' AND p.fornecedor_id IS NULL
+             AND p.origem_id IS NULL AND EXISTS(SELECT 1 FROM pedido_historico h
+               WHERE h.pedido_id = p.id AND h.tipo = 'MONTADORA_API_NAO_CONFIGURADA')
+             AND EXISTS(SELECT 1 FROM lancamentos_financeiros lf
+               WHERE lf.pedido_senha_id = p.id AND lf.tipo = 'RECEITA' AND lf.status = 'RECEBIDO'))
+               AS corrigivel_apos_falha`;
+
 const FILTRO_PERIODO_PEDIDOS = 'p.criado_em >= ? AND p.criado_em < DATE_ADD(?, INTERVAL 1 DAY)';
 
 function obterPeriodoPedidos(query) {
@@ -2156,12 +2163,7 @@ if (bancoProprio.length) {
            p.criado_em,
            p.atualizado_em,
            p.concluido_em,
-           (p.status = 'ABERTO' AND s.codigo = 'GM_SENHA' AND p.fornecedor_id IS NULL
-             AND p.origem_id IS NULL AND EXISTS(SELECT 1 FROM pedido_historico h
-               WHERE h.pedido_id = p.id AND h.tipo = 'MONTADORA_API_NAO_CONFIGURADA')
-             AND EXISTS(SELECT 1 FROM lancamentos_financeiros lf
-               WHERE lf.pedido_senha_id = p.id AND lf.tipo = 'RECEITA' AND lf.status = 'RECEBIDO'))
-               AS corrigivel_apos_falha
+           ${PEDIDO_CORRIGIVEL_APOS_FALHA}
          FROM pedidos_senha p
          INNER JOIN clientes c
            ON c.id = p.cliente_id
@@ -2591,6 +2593,7 @@ if (bancoProprio.length) {
            c.nome AS cliente,
            p.servico_id,
            s.codigo AS codigo_servico,
+           s.categoria AS categoria_servico,
            s.nome AS servico,
            p.origem_id,
            os.codigo AS origem_codigo,
@@ -2621,7 +2624,8 @@ if (bancoProprio.length) {
            THEN 1 ELSE 0 END AS aguardando_reprocessamento_gm,
            p.criado_em,
            p.atualizado_em,
-           p.concluido_em
+           p.concluido_em,
+           ${PEDIDO_CORRIGIVEL_APOS_FALHA}
          FROM pedidos_senha p
          INNER JOIN clientes c
            ON c.id = p.cliente_id
@@ -2686,7 +2690,14 @@ if (bancoProprio.length) {
           cliente_id: clienteId,
           busca
         },
-        dados
+        dados: dados.map(pedido => ({
+          ...pedido,
+          pendencia_dados_senha: pedido.status === 'AGUARDANDO_PAGAMENTO'
+            ? validarDadosObrigatoriosSenha(
+              { codigo: pedido.codigo_servico, categoria: pedido.categoria_servico },
+              pedido.chassi, objetoResultado(pedido.campos_operacionais)
+            ) : null
+        }))
       });
 
     } catch (error) {

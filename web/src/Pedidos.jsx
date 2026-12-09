@@ -171,6 +171,10 @@ function ListaComunicacoes({ itens, vazio, pedido, podeEditar, aoReprocessar }) 
   );
 }
 
+function permiteCorrigirDados(pedido) {
+  return pedido.status === 'AGUARDANDO_DADOS' || Number(pedido.corrigivel_apos_falha) === 1;
+}
+
 function DetalhePedido({
   dados,
   podeEditar,
@@ -286,7 +290,7 @@ function DetalhePedido({
                   <Pencil size={17} /> Editar pedido
                 </button>
               )}
-              {podeEditar && (pedido.status === 'AGUARDANDO_DADOS' || Number(pedido.corrigivel_apos_falha) === 1) && (
+              {podeEditar && permiteCorrigirDados(pedido) && (
                 <button
                   type="button"
                   className="order-payment-button"
@@ -622,12 +626,14 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
     setErro('');
     try {
       const resposta = await buscarPedido(token, pedidoId);
-      if (resposta.pedido.status !== 'AGUARDANDO_PAGAMENTO') {
-        setErro('O pedido não está mais aguardando pagamento.');
+      if (resposta.pedido.status === 'AGUARDANDO_PAGAMENTO') {
+        setEdicaoPedido(resposta);
+      } else if (podeEditar && permiteCorrigirDados(resposta.pedido)) {
+        setCorrecao(resposta.pedido);
+      } else {
+        setErro('O pedido não está mais disponível para edição ou correção.');
         setAtualizacao(valor => valor + 1);
-        return;
       }
-      setEdicaoPedido(resposta);
     } catch (falha) {
       setErro(falha.message);
     } finally {
@@ -928,6 +934,11 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                       <span className={`order-status status-order-${pedido.status}`}>
                         {STATUS[pedido.status] || pedido.status}
                       </span>
+                      {pedido.pendencia_dados_senha && (
+                        <small className="communication-state communication-FALHOU">
+                          {pedido.pendencia_dados_senha}
+                        </small>
+                      )}
                       {Number(pedido.aguardando_reprocessamento_gm) === 1 && (
                         <small className="communication-state communication-FALHOU">
                           Aguardando reprocessamento automático
@@ -947,9 +958,9 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                       )}
                     </td>
                     <td className="order-row-actions" onClick={evento => evento.stopPropagation()}>
-                      {pedido.status === 'AGUARDANDO_PAGAMENTO' && (
-                        <button type="button" title="Editar pedido"
-                          aria-label={`Editar pedido ${pedido.sku ?? pedido.protocolo}`}
+                      {(pedido.status === 'AGUARDANDO_PAGAMENTO' || (podeEditar && permiteCorrigirDados(pedido))) && (
+                        <button type="button" title={permiteCorrigirDados(pedido) ? 'Corrigir dados' : 'Editar pedido'}
+                          aria-label={`${permiteCorrigirDados(pedido) ? 'Corrigir dados do pedido' : 'Editar pedido'} ${pedido.sku ?? pedido.protocolo}`}
                           onClick={() => abrirEdicaoPedido(pedido.id)}>
                           <Pencil size={14} />
                         </button>
