@@ -65,7 +65,9 @@ function registrarRotasCamposPedido(app, pool) {
 
   app.get(opcoes, autenticarToken, exigirPermissao('PEDIDOS_SENHAS', 'criar'), async (req, res) => {
     const [dados] = await pool.query(`
-      SELECT o.id, o.tipo, IF(o.tipo = 'vendedor', u.nome, o.nome) AS nome
+      SELECT o.id, o.tipo COLLATE utf8mb4_unicode_ci AS tipo,
+             IF(o.tipo = 'vendedor', u.nome COLLATE utf8mb4_unicode_ci,
+                o.nome COLLATE utf8mb4_unicode_ci) AS nome
       FROM opcoes_pedido o LEFT JOIN usuarios u ON u.id = o.usuario_id
       WHERE o.ativo = 1 AND (o.tipo = 'forma_pagamento' OR (o.tipo = 'vendedor' AND u.status = 'ATIVO'))
       UNION ALL
@@ -87,7 +89,10 @@ function registrarRotasCamposPedido(app, pool) {
 
   app.get(cadastro, autenticarToken, exigirPermissao('FORNECEDORES', 'visualizar'), async (req, res) => {
     const [dados] = await pool.query(`
-      SELECT o.id, o.tipo, COALESCE(u.nome, o.nome) AS nome, o.ativo, o.usuario_id, u.status AS usuario_status
+      SELECT o.id, o.tipo,
+             COALESCE(u.nome COLLATE utf8mb4_unicode_ci,
+                      o.nome COLLATE utf8mb4_unicode_ci) AS nome,
+             o.ativo, o.usuario_id, u.status AS usuario_status
       FROM opcoes_pedido o LEFT JOIN usuarios u ON u.id = o.usuario_id
       WHERE o.tipo IN ('forma_pagamento', 'vendedor') ORDER BY nome
     `);
