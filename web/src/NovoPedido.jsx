@@ -143,6 +143,9 @@ function CadastroRapidoCliente({
     }
   }
 
+  // O Chromium pode oferecer endereços salvos mesmo com autocomplete="off".
+  const autocompleteCadastro = "new-password";
+
   return (
     <div className="quick-client-card" onKeyDown={tratarTecla}>
       <div className="quick-client-heading">
@@ -172,47 +175,47 @@ function CadastroRapidoCliente({
       <div className="quick-client-grid" ref={camposRef}>
         <label className="wide">
           Nome ou razão social *
-          <input autoFocus data-campo="nome" autoComplete="off" value={dados.nome} onChange={alterar}
+          <input autoFocus data-campo="nome" autoComplete={autocompleteCadastro} value={dados.nome} onChange={alterar}
             aria-label="Nome ou razão social" aria-required="true" aria-invalid={campoInvalido === 'nome'}
             aria-describedby={campoInvalido === 'nome' ? 'ficha-cliente-aviso' : undefined} />
         </label>
         <label>
           Nome fantasia
-          <input data-campo="nome_fantasia" autoComplete="off" value={dados.nome_fantasia} onChange={alterar} />
+          <input data-campo="nome_fantasia" autoComplete={autocompleteCadastro} value={dados.nome_fantasia} onChange={alterar} />
         </label>
         <label>
           Telefone{CADASTRO_SIMULACAO ? '' : ' *'}
-          <input type="tel" data-campo="telefone" autoComplete="off" value={dados.telefone} onChange={alterar}
+          <input type="tel" data-campo="telefone" autoComplete={autocompleteCadastro} value={dados.telefone} onChange={alterar}
             placeholder="Com DDD" aria-label="Telefone" aria-required={!CADASTRO_SIMULACAO}
             aria-invalid={campoInvalido === 'telefone'}
             aria-describedby={campoInvalido === 'telefone' ? 'ficha-cliente-aviso' : undefined} />
         </label>
         <label>
           WhatsApp
-          <input data-campo="whatsapp" autoComplete="off" value={dados.whatsapp} onChange={alterar} inputMode="tel" />
+          <input data-campo="whatsapp" autoComplete={autocompleteCadastro} value={dados.whatsapp} onChange={alterar} inputMode="tel" />
         </label>
         <label>
           CPF
-          <input data-campo="cpf" autoComplete="off" value={dados.cpf} onChange={alterar} inputMode="numeric" maxLength="14" />
+          <input data-campo="cpf" autoComplete={autocompleteCadastro} value={dados.cpf} onChange={alterar} inputMode="numeric" maxLength="14" />
         </label>
         <label>
           CNPJ
-          <input data-campo="cnpj" autoComplete="off" value={dados.cnpj} onChange={alterar} inputMode="numeric" maxLength="18" />
+          <input data-campo="cnpj" autoComplete={autocompleteCadastro} value={dados.cnpj} onChange={alterar} inputMode="numeric" maxLength="18" />
         </label>
         <label>
           E-mail
-          <input type="email" data-campo="email" autoComplete="off" value={dados.email} onChange={alterar}
+          <input type="email" data-campo="email" autoComplete={autocompleteCadastro} value={dados.email} onChange={alterar}
             aria-invalid={campoInvalido === 'email'}
             aria-describedby={campoInvalido === 'email' ? 'ficha-cliente-aviso' : undefined} />
         </label>
         <label className="wide">
           Endereço
-          <input data-campo="endereco" autoComplete="off" value={dados.endereco} onChange={alterar}
+          <input data-campo="endereco" autoComplete={autocompleteCadastro} value={dados.endereco} onChange={alterar}
             maxLength={255} />
         </label>
         <label className="wide">
           Cidade
-          <input data-campo="cidade" autoComplete="off" value={dados.cidade} onChange={alterar} />
+          <input data-campo="cidade" autoComplete={autocompleteCadastro} value={dados.cidade} onChange={alterar} />
         </label>
       </div>
 
