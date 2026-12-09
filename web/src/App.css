@@ -5699,7 +5699,7 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 
 .order-filter-grid {
   display: grid;
-  grid-template-columns: minmax(190px, 2fr) minmax(130px, 1fr) minmax(140px, 1fr) auto;
+  grid-template-columns: minmax(190px, 2fr) minmax(130px, 1fr) repeat(2, minmax(122px, 1fr)) auto;
   align-items: end;
   gap: 8px;
 }
@@ -5714,8 +5714,7 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 
 .order-filter-grid :is(input, select),
 .order-filter-reset,
-.order-batch-actions button,
-.order-select-column button {
+.order-batch-actions button {
   min-height: 34px;
   border: 1px solid light-dark(#dce0eb, #525d7c);
   border-radius: 6px;
@@ -5755,18 +5754,19 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   font-size: 12px;
 }
 
-.order-batch-actions button:nth-child(2):enabled {
+.order-batch-confirm:enabled {
   background: #2920a8;
   border-color: #2920a8;
   color: #fff;
 }
 
-:is(.order-filter-reset, .order-batch-actions button, .order-select-column button):disabled {
+:is(.order-filter-reset, .order-batch-actions button):disabled {
   opacity: .55;
 }
 
 .order-select-column { width: 1%; }
-.order-select-column button { min-height: 24px; white-space: nowrap; }
+.order-select-column { white-space: nowrap; }
+.order-mark-page { display: inline-flex; align-items: center; gap: 5px; }
 
 @media (max-width: 720px) {
   .order-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

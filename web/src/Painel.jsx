@@ -550,50 +550,52 @@ export default function Painel({
 
           <div className="topbar-actions">
             {seletorTema}
-            <div className="global-search-wrap">
-              <label className="global-search">
-                <Search size={18} />
-                <input
-                  type="search"
-                  value={buscaGlobal}
-                  onChange={alterarBuscaGlobal}
-                  onFocus={() => {
-                    if (buscaGlobal.trim().length >= 2) setBuscaAberta(true);
-                  }}
-                  onBlur={() => {
-                    window.setTimeout(() => setBuscaAberta(false), 150);
-                  }}
-                  onKeyDown={evento => {
-                    if (evento.key === 'Escape') setBuscaAberta(false);
-                  }}
-                  placeholder="Busca global na Central"
-                  aria-label="Buscar na Central"
-                  aria-expanded={buscaAberta}
-                />
-              </label>
-              {buscaAberta && (
-                <div className="global-search-results" role="listbox">
-                  {buscando && <p>Buscando...</p>}
-                  {!buscando && erroBusca && <p className="search-error">{erroBusca}</p>}
-                  {!buscando && !erroBusca && resultadosBusca.length === 0 && (
-                    <p>Nenhum resultado encontrado.</p>
-                  )}
-                  {!buscando && !erroBusca && resultadosBusca.map(item => (
-                    <button
-                      type="button"
-                      key={`${item.tipo}-${item.id}`}
-                      onClick={() => abrirResultadoBusca(item)}
-                      role="option"
-                      aria-selected="false"
-                    >
-                      <span>{item.tipo}</span>
-                      <strong>{item.titulo}</strong>
-                      <small>{item.descricao || item.estado}</small>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            {atual?.codigo !== 'PEDIDOS_SENHAS' && (
+              <div className="global-search-wrap">
+                <label className="global-search">
+                  <Search size={18} />
+                  <input
+                    type="search"
+                    value={buscaGlobal}
+                    onChange={alterarBuscaGlobal}
+                    onFocus={() => {
+                      if (buscaGlobal.trim().length >= 2) setBuscaAberta(true);
+                    }}
+                    onBlur={() => {
+                      window.setTimeout(() => setBuscaAberta(false), 150);
+                    }}
+                    onKeyDown={evento => {
+                      if (evento.key === 'Escape') setBuscaAberta(false);
+                    }}
+                    placeholder="Busca global na Central"
+                    aria-label="Buscar na Central"
+                    aria-expanded={buscaAberta}
+                  />
+                </label>
+                {buscaAberta && (
+                  <div className="global-search-results" role="listbox">
+                    {buscando && <p>Buscando...</p>}
+                    {!buscando && erroBusca && <p className="search-error">{erroBusca}</p>}
+                    {!buscando && !erroBusca && resultadosBusca.length === 0 && (
+                      <p>Nenhum resultado encontrado.</p>
+                    )}
+                    {!buscando && !erroBusca && resultadosBusca.map(item => (
+                      <button
+                        type="button"
+                        key={`${item.tipo}-${item.id}`}
+                        onClick={() => abrirResultadoBusca(item)}
+                        role="option"
+                        aria-selected="false"
+                      >
+                        <span>{item.tipo}</span>
+                        <strong>{item.titulo}</strong>
+                        <small>{item.descricao || item.estado}</small>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <CaixaNotificacoes
               resolverModulo={resolverModulo}

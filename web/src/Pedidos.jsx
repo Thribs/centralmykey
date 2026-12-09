@@ -507,13 +507,16 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   const [novoPedido, setNovoPedido] = useState(false);
   const [pedidoCriado, setPedidoCriado] = useState(null);
   const [filtrosPedido, setFiltrosPedido] = useState({});
-  const [dataPedido, setDataPedido] = useState('');
+  const [dataInicio, setDataInicio] = useState('');
+  const [dataFim, setDataFim] = useState('');
+  const periodoInvalido = Boolean(dataInicio && dataFim && dataInicio > dataFim);
   const [pagina, setPagina] = useState(1);
   const [selecionados, setSelecionados] = useState({});
   const [lote, setLote] = useState(null);
   const quantidadeSelecionada = Object.keys(selecionados).length;
   const elegiveisPagina = pedidos.filter(pedido => pedido.status === 'AGUARDANDO_PAGAMENTO');
-  const temSelecaoNaPagina = elegiveisPagina.some(pedido => selecionados[pedido.id]);
+  const marcadosPagina = elegiveisPagina.filter(pedido => selecionados[pedido.id]).length;
+  const paginaMarcada = marcadosPagina > 0 && marcadosPagina === elegiveisPagina.length;
 
   function selecionarPedidos(itens, marcado) {
     setSelecionados(atual => {
@@ -539,6 +542,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   }
 
   useEffect(() => {
+    if (periodoInvalido) return undefined;
     let ativo = true;
     const atraso = setTimeout(async () => {
       try {
@@ -548,7 +552,8 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             status,
             busca: busca.trim(),
             ...filtrosPedido,
-            data: dataPedido,
+            dataInicio,
+            dataFim,
             pagina,
             limite: 50
           })
@@ -573,7 +578,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
       ativo = false;
       clearTimeout(atraso);
     };
-  }, [token, status, busca, filtrosPedido, dataPedido, pagina, atualizacao]);
+  }, [token, status, busca, filtrosPedido, dataInicio, dataFim, periodoInvalido, pagina, atualizacao]);
 
   useEffect(() => {
     let ativo = true;
@@ -773,13 +778,20 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                 ))}
               </select>
             </label>
-            <label>Data do pedido
-              <input type="date" min="1000-01-01" max="9999-12-30" value={dataPedido}
-                onChange={evento => mudarFiltro(() => setDataPedido(evento.target.value))} />
+            <label>Data inicial
+              <input type="date" min="1000-01-01" max="9999-12-30" value={dataInicio}
+                onChange={evento => mudarFiltro(() => setDataInicio(evento.target.value))} />
             </label>
-            <button className="order-filter-reset" type="button" disabled={!dataPedido}
-              onClick={() => mudarFiltro(() => setDataPedido(''))}>Todos os dias</button>
+            <label>Data final
+              <input type="date" min="1000-01-01" max="9999-12-30" value={dataFim}
+                onChange={evento => mudarFiltro(() => setDataFim(evento.target.value))} />
+            </label>
+            <button className="order-filter-reset" type="button" disabled={!dataInicio && !dataFim}
+              onClick={() => mudarFiltro(() => { setDataInicio(''); setDataFim(''); })}>Todos os dias</button>
           </div>
+          {periodoInvalido && <p className="orders-error" role="alert">
+            A data final deve ser igual ou posterior à inicial.
+          </p>}
           <div className="order-filter-meta">
             <details>
               <summary>Mais filtros{Object.values(filtrosPedido).filter(Boolean).length
@@ -807,7 +819,18 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
               onClick={() => mudarFiltro(() => setStatus('AGUARDANDO_PAGAMENTO'))}>
               Ver pagamentos pendentes
             </button>
-            <button type="button" disabled={!quantidadeSelecionada}
+            <label className="order-mark-page">
+              <input type="checkbox" checked={paginaMarcada}
+                ref={campo => {
+                  if (campo) campo.indeterminate = marcadosPagina > 0 && !paginaMarcada;
+                }}
+                disabled={carregando || !elegiveisPagina.length ||
+                  (!paginaMarcada && !marcadosPagina && quantidadeSelecionada >= LIMITE_LOTE)}
+                onChange={() => selecionarPedidos(elegiveisPagina,
+                  !paginaMarcada && quantidadeSelecionada < LIMITE_LOTE)} />
+              Marcar página
+            </label>
+            <button className="order-batch-confirm" type="button" disabled={!quantidadeSelecionada}
               onClick={() => setLote(Object.values(selecionados))}>
               Confirmar em lote ({quantidadeSelecionada})
             </button>
@@ -818,7 +841,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
           </div>
         )}
 
-        {carregando ? (
+        {periodoInvalido ? null : carregando ? (
           <div className="orders-loading">
             <RefreshCw size={22} />
             Carregando pedidos...
@@ -830,13 +853,6 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             <table className="orders-table">
               <thead>
                 <tr>
-                  {podeAprovarPagamento && <th className="order-select-column">
-                    <button type="button" disabled={!elegiveisPagina.length ||
-                      (!temSelecaoNaPagina && quantidadeSelecionada >= LIMITE_LOTE)}
-                      onClick={() => selecionarPedidos(elegiveisPagina, !temSelecaoNaPagina)}>
-                      {temSelecaoNaPagina ? 'Limpar página' : 'Marcar página'}
-                    </button>
-                  </th>}
                   <th>Data e hora</th>
                   <th>Pedido</th>
                   <th>Cliente</th>
@@ -845,18 +861,12 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                   <th>Origem</th>
                   <th>Valor</th>
                   <th>Status</th>
+                  {podeAprovarPagamento && <th className="order-select-column">Selecionar</th>}
                 </tr>
               </thead>
               <tbody>
                 {pedidos.map(pedido => (
                   <tr key={pedido.id} onClick={() => abrirPedido(pedido.id)}>
-                    {podeAprovarPagamento && <td onClick={evento => evento.stopPropagation()}>
-                      {pedido.status === 'AGUARDANDO_PAGAMENTO' && <input type="checkbox"
-                        aria-label={`Selecionar pedido ${pedido.sku ?? pedido.protocolo}`}
-                        checked={Boolean(selecionados[pedido.id])}
-                        disabled={!selecionados[pedido.id] && quantidadeSelecionada >= LIMITE_LOTE}
-                        onChange={evento => selecionarPedidos([pedido], evento.target.checked)} />}
-                    </td>}
                     <td className="order-created-at">{dataHora(pedido.criado_em)}</td>
                     <td><strong>{pedido.sku ?? pedido.protocolo}</strong></td>
                     <td>{pedido.cliente}</td>
@@ -898,6 +908,13 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                         </small>
                       )}
                     </td>
+                    {podeAprovarPagamento && <td onClick={evento => evento.stopPropagation()}>
+                      {pedido.status === 'AGUARDANDO_PAGAMENTO' && <input type="checkbox"
+                        aria-label={`Selecionar pedido ${pedido.sku ?? pedido.protocolo}`}
+                        checked={Boolean(selecionados[pedido.id])}
+                        disabled={!selecionados[pedido.id] && quantidadeSelecionada >= LIMITE_LOTE}
+                        onChange={evento => selecionarPedidos([pedido], evento.target.checked)} />}
+                    </td>}
                   </tr>
                 ))}
               </tbody>
