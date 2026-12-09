@@ -34,7 +34,7 @@ import ResultadoPedido from './ResultadoPedido';
 import ValidarResultado from './ValidarResultado';
 import CorrigirDadosPedido from './CorrigirDadosPedido';
 
-const LIMITE_LOTE = 20;
+const LIMITE_LOTE = 30;
 
 const STATUS = {
   ABERTO: 'Aberto',
