@@ -62,7 +62,7 @@ export default function ResultadoPedido({ token, pedido, aoFechar, aoSalvo }) {
           <div className="gm-result-summary">
             <KeyRound size={22} />
             <div>
-              <strong>{pedido.fornecedor || 'Fornecedor não definido'}</strong>
+              <strong>{pedido.fornecedor ? `Fornecedor atribuído: ${pedido.fornecedor}` : 'Fornecedor não definido'}</strong>
               <span>GM · final {String(pedido.chassi || '').slice(-8)}</span>
             </div>
           </div>

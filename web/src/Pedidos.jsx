@@ -18,6 +18,8 @@ import {
   X
 } from 'lucide-react';
 import {
+  acessarCamposPedido,
+  listarServicos,
   buscarPedido,
   buscarResumoPedidos,
   obterStatusSicoob,
@@ -125,7 +127,7 @@ function EstadoVazio() {
   );
 }
 
-function ListaComunicacoes({ itens, vazio, pedido, podeEditar, aoReprocessar }) {
+function ListaComunicacoes({ itens, vazio, pedido, podeEditar, aoReprocessar, envioPausado = false }) {
   if (itens.length === 0) {
     return <p className="order-section-empty">{vazio}</p>;
   }
@@ -147,7 +149,9 @@ function ListaComunicacoes({ itens, vazio, pedido, podeEditar, aoReprocessar }) 
           </div>
           {comunicacao.erro_codigo && (
             <p>
-              {comunicacao.erro_codigo === 'FORNECEDOR_SEM_WHATSAPP'
+              {comunicacao.erro_codigo === 'FORNECEDOR_SEM_GRUPO_WHATSAPP'
+                ? 'O grupo do fornecedor ainda não foi homologado.'
+                : comunicacao.erro_codigo === 'FORNECEDOR_SEM_WHATSAPP'
                 ? 'Cadastre um WhatsApp válido para o fornecedor.'
                 : comunicacao.erro_codigo === 'CLIENTE_SEM_WHATSAPP'
                   ? 'Cadastre um WhatsApp válido para o cliente.'
@@ -156,7 +160,7 @@ function ListaComunicacoes({ itens, vazio, pedido, podeEditar, aoReprocessar }) 
                     : 'Verifique a configuração da integração.'}
             </p>
           )}
-          {podeEditar && ['FALHOU', 'INCERTA'].includes(comunicacao.status) && (
+          {podeEditar && !envioPausado && ['FALHOU', 'INCERTA'].includes(comunicacao.status) && (
             <button
               type="button"
               className="order-payment-button"
@@ -241,7 +245,7 @@ function DetalhePedido({
         </header>
 
         <div className="order-detail-scroll">
-          {Object.entries({ forma_pagamento: 'Forma de pagamento', vendedor: 'Usuário', senheiro: 'Senheiro' })
+          {Object.entries({ forma_pagamento: 'Forma de pagamento', vendedor: 'Usuário', senheiro: 'Senheiro indicado' })
             .map(([campo, rotulo]) => pedido.campos_operacionais?.[campo]?.nome && (
               <div key={campo}><strong>{rotulo}</strong> {pedido.campos_operacionais[campo].nome}</div>
             ))}
@@ -379,7 +383,7 @@ function DetalhePedido({
                 <strong>{dinheiro(pedido.custo, pedido.moeda)}</strong>
               </div>
               <div className="wide">
-                <span>Fornecedor</span>
+                <span>Fornecedor atribuído</span>
                 <strong>{pedido.fornecedor || 'Base própria / não definido'}</strong>
               </div>
             </div>
@@ -450,8 +454,12 @@ function DetalhePedido({
 
           <section className="order-detail-section">
             <h3><Truck size={17} /> Comunicação com fornecedor</h3>
+            {dados.envio_senheiro_whatsapp_habilitado === false && (
+              <p className="order-section-empty">Envio por WhatsApp aos senheiros pausado neste ambiente.</p>
+            )}
             <ListaComunicacoes
               itens={consultasFornecedor}
+              envioPausado={dados.envio_senheiro_whatsapp_habilitado === false}
               vazio="Nenhum envio ao fornecedor foi registrado."
               pedido={pedido}
               podeEditar={podeEditar}
@@ -523,6 +531,9 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   const [atualizacao, setAtualizacao] = useState(0);
   const [novoPedido, setNovoPedido] = useState(false);
   const [pedidoCriado, setPedidoCriado] = useState(null);
+  const [opcoesFiltros, setOpcoesFiltros] = useState({});
+  const [erroFiltros, setErroFiltros] = useState('');
+  const [envioSenheiroPausado, setEnvioSenheiroPausado] = useState(false);
   const [filtrosPedido, setFiltrosPedido] = useState({});
   const [dataInicio, setDataInicio] = useState('');
   const [dataFim, setDataFim] = useState('');
@@ -559,6 +570,22 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   }
 
   useEffect(() => {
+    let vigente = true;
+    Promise.all([acessarCamposPedido(token, 'opcoes'), listarServicos(token)])
+      .then(([opcoes, servicos]) => {
+        if (!vigente) return;
+        setOpcoesFiltros({
+          forma_pagamento_id: (opcoes.dados || []).filter(item => item.tipo === 'forma_pagamento'),
+          servico_id: servicos.dados || [],
+          usuario_id: opcoes.usuarios || []
+        });
+        setErroFiltros('');
+      })
+      .catch(falha => { if (vigente) setErroFiltros(falha.message); });
+    return () => { vigente = false; };
+  }, [token, atualizacao]);
+
+  useEffect(() => {
     if (periodoInvalido) return undefined;
     let ativo = true;
     const atraso = setTimeout(async () => {
@@ -579,6 +606,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
         if (ativo) {
           setResumo(dadosResumo);
           setPedidos(dadosFila.dados || []);
+          setEnvioSenheiroPausado(dadosFila.envio_senheiro_whatsapp_habilitado === false);
           setTotal(Number(dadosFila.total || 0));
           setErro('');
           setCarregando(false);
@@ -846,19 +874,26 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
           <div className="order-filter-meta">
             <div className="order-filter-grid order-filter-extra">
               {Object.entries({
-                cliente: 'Nome do cliente', forma_pagamento: 'Forma de pagamento',
-                tipo_senha: 'Tipo de senha ou serviço', usuario: 'Usuário'
+                forma_pagamento_id: 'Forma de pagamento',
+                servico_id: 'Tipo de senha ou serviço',
+                usuario_id: 'Usuário'
               }).map(([campo, rotulo]) => (
                 <label key={campo}>{rotulo}
-                  <input type="search" maxLength={120} value={filtrosPedido[campo] || ''}
+                  <select aria-label={rotulo} value={filtrosPedido[campo] || ''}
                     onChange={evento => mudarFiltro(() => setFiltrosPedido(atual => ({
                       ...atual, [campo]: evento.target.value
-                    })))} />
+                    })))}>
+                    <option value="">Todos</option>
+                    {(opcoesFiltros[campo] || []).map(item => (
+                      <option key={item.id} value={item.id}>{item.nome}</option>
+                    ))}
+                  </select>
                 </label>
               ))}
             </div>
             <span aria-live="polite">{total} pedido(s)</span>
           </div>
+          {erroFiltros && <p className="orders-error" role="alert">Falha ao carregar as listas de filtros. {erroFiltros}</p>}
         </div>
         {podeAprovarPagamento && (
           <div className="order-batch-actions">
@@ -882,7 +917,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             <button type="button" disabled={!quantidadeSelecionada} onClick={() => setSelecionados({})}>
               Limpar seleção
             </button>
-            <small>{quantidadeSelecionada} selecionados · {elegiveisSelecionados.length} aguardam pagamento</small>
+            <small aria-live="polite">{quantidadeSelecionada} selecionados · {elegiveisSelecionados.length} aguardam pagamento</small>
           </div>
         )}
 
@@ -961,8 +996,9 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                       )}
                       {pedido.comunicacao_fornecedor_status && (
                         <small className={`communication-state communication-${pedido.comunicacao_fornecedor_status}`}>
-                          {STATUS_COMUNICACAO[pedido.comunicacao_fornecedor_status] ||
-                            pedido.comunicacao_fornecedor_status}
+                          {envioSenheiroPausado && ['PENDENTE', 'FALHOU'].includes(pedido.comunicacao_fornecedor_status)
+                            ? 'WhatsApp pausado'
+                            : STATUS_COMUNICACAO[pedido.comunicacao_fornecedor_status] || pedido.comunicacao_fornecedor_status}
                         </small>
                       )}
                       {pedido.entrega_cliente_status && (

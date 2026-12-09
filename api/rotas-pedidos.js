@@ -1,3 +1,4 @@
+const { configuracao: configuracaoComunicacoes } = require('./processar-comunicacoes-outbox');
 const { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha, verificarMarcaSenha, existeSenhaReaproveitavel } = require('./campos-pedido');
 const {
   buscarSenhaNoBanco,
@@ -1287,6 +1288,15 @@ if (bancoProprio.length) {
           erro.codigo = 'COMUNICACAO_NAO_ENCONTRADA';
           throw erro;
         }
+        if (registroComunicacao.finalidade === 'CONSULTA_FORNECEDOR' &&
+            !configuracaoComunicacoes().envioFornecedorHabilitado) {
+          await connection.rollback();
+          return res.status(409).json({
+            ok: false,
+            codigo: 'WHATSAPP_FORNECEDOR_PAUSADO',
+            error: 'O envio por WhatsApp aos senheiros está pausado neste ambiente.'
+          });
+        }
         const reagendar = registroComunicacao.finalidade === 'ENTREGA_CLIENTE'
           ? reagendarEntregaCliente
           : reagendarConsultaFornecedor;
@@ -1336,6 +1346,7 @@ if (bancoProprio.length) {
           error.codigo === 'ENVIO_INCERTO_EXIGE_CONFIRMACAO' ||
           error.codigo === 'COMUNICACAO_NAO_REPROCESSAVEL' ||
           error.codigo === 'FORNECEDOR_SEM_WHATSAPP' ||
+          error.codigo === 'FORNECEDOR_SEM_GRUPO_WHATSAPP' ||
           error.codigo === 'CLIENTE_SEM_WHATSAPP'
         ) {
           return res.status(409).json({
@@ -2353,6 +2364,7 @@ if (bancoProprio.length) {
       return res.json({
         ok: true,
         pedido: pedidos[0],
+        envio_senheiro_whatsapp_habilitado: configuracaoComunicacoes().envioFornecedorHabilitado,
         resultados,
         historico,
         comunicacoes,
@@ -2614,6 +2626,21 @@ if (bancoProprio.length) {
       const vinculosUsuario = `LEFT JOIN usuarios u ON u.id = p.atendente_id
          LEFT JOIN usuarios uv ON uv.id = CAST(NULLIF(p.campos_operacionais->>'$.vendedor.usuario_id', 'null') AS UNSIGNED)`;
 
+      const filtrosCatalogo = {
+        forma_pagamento_id: "CAST(p.campos_operacionais->>'$.forma_pagamento.id' AS UNSIGNED)",
+        servico_id: 'p.servico_id',
+        usuario_id: 'COALESCE(uv.id, p.atendente_id)'
+      };
+      for (const [campo, coluna] of Object.entries(filtrosCatalogo)) {
+        if (!req.query[campo]) continue;
+        const valor = Number(req.query[campo]);
+        if (!Number.isSafeInteger(valor) || valor <= 0) {
+          return res.status(400).json({ ok: false, error: 'Filtro inválido' });
+        }
+        filtros.push(coluna + ' = ?');
+        parametros.push(valor);
+      }
+
       const filtrosTextuais = {
         cliente: ['c.nome'],
         tipo_senha: ['s.nome', 's.codigo'],
@@ -2781,6 +2808,7 @@ if (bancoProprio.length) {
         pagina,
         limite,
         total_paginas: Math.ceil(total / limite),
+        envio_senheiro_whatsapp_habilitado: configuracaoComunicacoes().envioFornecedorHabilitado,
         filtros: {
           status,
           fornecedor_id: fornecedorId,

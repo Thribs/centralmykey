@@ -310,6 +310,10 @@ export async function listarFilaPedidos(token, filtros = {}) {
     if (valor) parametros.set(campo, valor);
   }
 
+  for (const campo of ['forma_pagamento_id', 'servico_id', 'usuario_id']) {
+    if (filtros[campo]) parametros.set(campo, filtros[campo]);
+  }
+
   parametros.set('pagina', String(filtros.pagina || 1));
   parametros.set('limite', String(filtros.limite || 50));
 
