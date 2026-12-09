@@ -30,7 +30,8 @@ async function resolverCamposPedido(connection, campos = {}, servicoId) {
       );
     } else {
       [[opcao]] = await connection.query(
-        `SELECT o.id, IF(o.tipo = 'vendedor', u.nome, o.nome) AS nome, o.usuario_id
+        `SELECT o.id, IF(o.tipo = 'vendedor', u.nome COLLATE utf8mb4_unicode_ci,
+                   o.nome COLLATE utf8mb4_unicode_ci) AS nome, o.usuario_id
            FROM opcoes_pedido o LEFT JOIN usuarios u ON u.id = o.usuario_id
           WHERE o.id = ? AND o.tipo = ? AND o.ativo = 1
             AND (o.tipo <> 'vendedor' OR u.status = 'ATIVO') FOR SHARE`,
@@ -63,7 +64,7 @@ function registrarRotasCamposPedido(app, pool) {
   const cadastro = '/api/campos-pedido/cadastro';
   const sku = '/api/campos-pedido/sku';
 
-  app.get(opcoes, autenticarToken, exigirPermissao('PEDIDOS_SENHAS', 'criar'), async (req, res) => {
+  app.get(opcoes, autenticarToken, exigirPermissao('PEDIDOS_SENHAS', 'visualizar'), async (req, res) => {
     const [dados] = await pool.query(`
       SELECT o.id, o.tipo COLLATE utf8mb4_unicode_ci AS tipo,
              IF(o.tipo = 'vendedor', u.nome COLLATE utf8mb4_unicode_ci,

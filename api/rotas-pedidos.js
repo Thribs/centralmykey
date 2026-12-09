@@ -1937,6 +1937,151 @@ if (bancoProprio.length) {
   // DETALHAR PEDIDO
   // ============================================================
 
+  app.get('/api/pedidos/clientes-edicao', autenticarToken, exigirPermissao('PEDIDOS_SENHAS', 'visualizar'), async (req, res) => {
+    const busca = String(req.query.busca || '').trim().slice(0, 120);
+    if (busca.length < 3) return res.json({ ok: true, dados: [] });
+    const termo = '%' + busca.replace(/[!%_]/g, '!$&') + '%';
+    const [dados] = await pool.query(
+      `SELECT c.id, c.nome, c.nome_fantasia,
+              (NULLIF(c.cpf, '') IS NOT NULL OR NULLIF(c.cnpj, '') IS NOT NULL) AS tem_documento,
+              (v.status = 'ATIVO' AND (v.proximo_vencimento IS NULL OR v.proximo_vencimento >= CURDATE())) AS vip_elegivel
+         FROM clientes c LEFT JOIN cliente_vip v ON v.cliente_id = c.id
+        WHERE c.ativo = 1 AND c.tipo_cobranca = 'ANTECIPADO'
+          AND (c.nome LIKE ? ESCAPE '!' OR c.nome_fantasia LIKE ? ESCAPE '!')
+        ORDER BY c.nome, c.id LIMIT 20`, [termo, termo]
+    );
+    return res.json({ ok: true, dados });
+  });
+
+  app.patch('/api/pedidos/:id', autenticarToken, exigirPermissao('PEDIDOS_SENHAS', 'visualizar'), async (req, res) => {
+    const id = Number(req.params.id);
+    const { cliente_id, servico_id, placa, marca, modelo, ano, comprador, pagador,
+      campos_operacionais } = req.body ?? {};
+    const clienteId = Number(cliente_id);
+    const servicoId = Number(servico_id);
+    if (![id, clienteId, servicoId].every(valor => Number.isSafeInteger(valor) && valor > 0)) {
+      return res.status(400).json({ ok: false, error: 'Informe um pedido, cliente e serviço válidos.' });
+    }
+
+    let chassi;
+    try {
+      chassi = normalizarChassi(req.body?.chassi);
+    } catch (erro) {
+      return res.status(400).json({ ok: false, error: erro.message });
+    }
+    const anoVeiculo = ano ? Number(ano) : null;
+    if (anoVeiculo !== null && (!Number.isInteger(anoVeiculo) ||
+      anoVeiculo < 1900 || anoVeiculo > new Date().getFullYear() + 2)) {
+      return res.status(400).json({ ok: false, error: 'Ano do veículo inválido.' });
+    }
+
+    const connection = await pool.getConnection();
+    let confirmado = false;
+    try {
+      await connection.beginTransaction();
+      const [[pedido]] = await connection.query(
+        `SELECT id, protocolo, status, cliente_id, servico_id, chassi, marca, modelo,
+                ano, valor_venda, moeda, campos_operacionais
+           FROM pedidos_senha WHERE id = ? FOR UPDATE`, [id]
+      );
+      if (!pedido) return res.status(404).json({ ok: false, error: 'Pedido não encontrado.' });
+      if (pedido.status !== 'AGUARDANDO_PAGAMENTO') {
+        return res.status(409).json({ ok: false, error: 'Somente pedidos aguardando pagamento podem ser editados.' });
+      }
+
+      const [[vinculos]] = await connection.query(
+        `SELECT EXISTS(SELECT 1 FROM integracao_referencias_pagamento
+                        WHERE entidade = 'PEDIDO' AND entidade_id = ?
+                          AND status IN ('PREPARADA', 'REGISTRADA', 'PAGA')) AS cobranca,
+                EXISTS(SELECT 1 FROM lancamentos_financeiros
+                        WHERE pedido_senha_id = ? AND tipo = 'RECEITA') AS financeiro`, [id, id]
+      );
+      if (vinculos.cobranca || vinculos.financeiro) {
+        return res.status(409).json({ ok: false, error: 'Pedido já vinculado a uma cobrança ou lançamento financeiro.' });
+      }
+
+      const [[servico]] = await connection.query(
+        'SELECT * FROM servicos WHERE id = ? AND ativo = 1 LIMIT 1', [servicoId]
+      );
+      if (!servico || !servicoImplementado(servico.codigo)) {
+        return res.status(400).json({ ok: false, error: 'Selecione um serviço disponível.' });
+      }
+      if ((servico.exige_chassi && !chassi) || (servico.exige_placa && !String(placa || '').trim())) {
+        return res.status(400).json({ ok: false, error: 'Preencha o chassi ou a placa exigidos pelo serviço.' });
+      }
+
+      const [[cliente]] = await connection.query(
+        `SELECT c.id, c.nome, c.cpf, c.cnpj, c.telefone, c.telefone_normalizado, c.email,
+                c.tipo_cobranca,
+                (v.status = 'ATIVO' AND (v.proximo_vencimento IS NULL OR v.proximo_vencimento >= CURDATE())) AS vip_elegivel
+           FROM clientes c LEFT JOIN cliente_vip v ON v.cliente_id = c.id
+          WHERE c.id = ? AND c.ativo = 1 LIMIT 1 FOR UPDATE`, [clienteId]
+      );
+      if (!cliente || cliente.tipo_cobranca !== 'ANTECIPADO') {
+        return res.status(409).json({ ok: false, error: 'Selecione um cliente ativo com cobrança antecipada.' });
+      }
+
+      let partes;
+      try {
+        partes = prepararPartes(cliente, comprador, pagador);
+      } catch (erro) {
+        return res.status(400).json({ ok: false, error: erro.message });
+      }
+      if (servico.exige_documento && !partes.find(parte => parte.papel === 'COMPRADOR')?.documento) {
+        return res.status(400).json({ ok: false, error: 'Documento do comprador obrigatório para este serviço.' });
+      }
+
+      const campos = await resolverCamposPedido(connection, campos_operacionais, servicoId);
+      if (!campos) return res.status(409).json({ ok: false, error: 'Uma opção do pedido é inválida ou está inativa.' });
+
+      const alterarPreco = Number(pedido.cliente_id) !== clienteId || Number(pedido.servico_id) !== servicoId;
+      const dados = {
+        cliente_id: clienteId,
+        servico_id: servicoId,
+        chassi,
+        marca: String(marca || servico.marca || '').trim().slice(0, 80) || null,
+        modelo: String(modelo || '').trim().slice(0, 120) || null,
+        ano: anoVeiculo,
+        valor_venda: alterarPreco ? calcularPrecoPedido(servico, cliente).valor : pedido.valor_venda,
+        moeda: alterarPreco ? servico.moeda || 'BRL' : pedido.moeda,
+        campos_operacionais: campos
+      };
+      await connection.query(
+        `UPDATE pedidos_senha
+            SET cliente_id = ?, servico_id = ?, chassi = ?, marca = ?, modelo = ?, ano = ?,
+                valor_venda = ?, moeda = ?, campos_operacionais = ?
+          WHERE id = ?`,
+        [dados.cliente_id, dados.servico_id, dados.chassi, dados.marca, dados.modelo, dados.ano,
+          dados.valor_venda, dados.moeda, JSON.stringify(campos), id]
+      );
+      await connection.query('DELETE FROM pedido_partes WHERE pedido_id = ?', [id]);
+      await registrarPartesPedido(connection, id, partes);
+      await connection.query(
+        `INSERT INTO pedido_historico (pedido_id, usuario_id, tipo, descricao, dados)
+         VALUES (?, ?, 'DADOS_PEDIDO_EDITADOS', 'Pedido editado antes do pagamento', ?)`,
+        [id, req.usuario.id, JSON.stringify({ usuario_login: req.usuario.login ?? null })]
+      );
+      await auditarOperacaoPedido(connection, {
+        usuarioId: req.usuario.id,
+        acao: 'EDITAR_ANTES_PAGAMENTO',
+        entidadeId: id,
+        descricao: `Pedido ${pedido.protocolo} editado antes do pagamento`,
+        antes: pedido,
+        depois: dados,
+        ip: req.ip || null
+      });
+      await connection.commit();
+      confirmado = true;
+      return res.json({ ok: true, pedido_id: id });
+    } finally {
+      try {
+        if (!confirmado) await connection.rollback();
+      } finally {
+        connection.release();
+      }
+    }
+  });
+
   app.get('/api/pedidos/:id', autenticarToken, exigirPermissao('PEDIDOS_SENHAS', 'visualizar'), async (req, res) => {
     const pedidoId = Number(req.params.id);
 
@@ -2033,7 +2178,7 @@ if (bancoProprio.length) {
            ph.id,
            ph.usuario_id,
            u.nome AS usuario,
-           CASE WHEN ph.tipo = 'PAGAMENTO_CONFIRMADO' THEN
+           CASE WHEN ph.tipo IN ('PAGAMENTO_CONFIRMADO', 'DADOS_PEDIDO_EDITADOS') THEN
              COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(ph.dados, '$.usuario_login')), 'null'), u.login)
            END AS usuario_login,
            ph.tipo,

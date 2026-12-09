@@ -6,7 +6,9 @@ import {
   buscarFichaCliente,
   cadastrarCliente,
   criarPedido,
+  editarPedido,
   listarClientes,
+  listarClientesEdicaoPedido,
   listarServicos
 } from './api';
 
@@ -74,8 +76,8 @@ function precoParaCliente(servico, cliente) {
 }
 
 function identificacaoCliente(cliente) {
-  return cliente.cpf || cliente.cnpj ||
-    cliente.whatsapp || cliente.telefone || 'Sem documento';
+  return cliente.cpf || cliente.cnpj || cliente.whatsapp || cliente.telefone ||
+    (Number(cliente.tem_documento) ? 'Documento cadastrado' : 'Sem documento');
 }
 
 function CadastroRapidoCliente({
@@ -235,7 +237,31 @@ function CadastroRapidoCliente({
   );
 }
 
-export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado }) {
+function formularioInicial(edicao) {
+  if (!edicao) return INICIAL;
+  const { pedido, partes } = edicao;
+  const campos = pedido.campos_operacionais || {};
+  const inicial = { ...INICIAL };
+  for (const campo of ['cliente_id', 'servico_id', 'placa', 'chassi', 'marca', 'modelo', 'ano']) {
+    inicial[campo] = String(pedido[campo] ?? '');
+  }
+  for (const campo of ['forma_pagamento', 'vendedor', 'senheiro']) {
+    inicial[campo] = String(campos[campo]?.id ?? '');
+  }
+  for (const papel of ['comprador', 'pagador']) {
+    for (const campo of ['nome', 'documento', 'telefone', 'email']) {
+      inicial[`${papel}_${campo}`] = partes?.[papel]?.[campo] || '';
+    }
+  }
+  return inicial;
+}
+
+function mesmaParte(a, b) {
+  return ['nome', 'documento', 'telefone', 'email'].every(campo =>
+    (a?.[campo] ?? '') === (b?.[campo] ?? ''));
+}
+
+export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, aoCriado }) {
   const [proximoSku, setProximoSku] = useState(null);
   const [opcoesPedido, setOpcoesPedido] = useState([]);
   const [vinculosSenheiros, setVinculosSenheiros] = useState([]);
@@ -253,9 +279,14 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
     return () => { vigente = false; };
   }, [token]);
 
-  const [formulario, setFormulario] = useState(INICIAL);
+  const [formulario, setFormulario] = useState(() => formularioInicial(edicao));
   const [servicos, setServicos] = useState([]);
-  const [clienteSelecionado, setClienteSelecionado] = useState(null);
+  const [clienteSelecionado, setClienteSelecionado] = useState(() => edicao ? {
+    id: edicao.pedido.cliente_id,
+    nome: edicao.pedido.cliente,
+    cpf: edicao.partes?.cliente?.documento,
+    telefone: edicao.partes?.cliente?.telefone
+  } : null);
   const [buscaCliente, setBuscaCliente] = useState('');
   const [resultadosCliente, setResultadosCliente] = useState([]);
   const [buscandoCliente, setBuscandoCliente] = useState(false);
@@ -273,8 +304,10 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
-  const [compradorEhCliente, setCompradorEhCliente] = useState(true);
-  const [pagadorEhComprador, setPagadorEhComprador] = useState(true);
+  const [compradorEhCliente, setCompradorEhCliente] = useState(() => !edicao ||
+    mesmaParte(edicao.partes?.comprador, edicao.partes?.cliente));
+  const [pagadorEhComprador, setPagadorEhComprador] = useState(() => !edicao ||
+    mesmaParte(edicao.partes?.pagador, edicao.partes?.comprador));
   const buscaAtual = useRef(0);
 
   const servicoSelecionado = servicos.find(
@@ -282,7 +315,8 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
   ) || null;
   const exigeDocumento = Boolean(Number(servicoSelecionado?.exige_documento));
   const documentoClienteAusente = exigeDocumento && compradorEhCliente &&
-    clienteSelecionado && !clienteSelecionado.cpf && !clienteSelecionado.cnpj;
+    clienteSelecionado && !clienteSelecionado.cpf && !clienteSelecionado.cnpj &&
+    !Number(clienteSelecionado.tem_documento);
   const pendenciaPedido = carregando ? 'Carregando serviços…'
     : !clienteSelecionado ? 'Selecione ou cadastre um cliente.'
     : !servicoSelecionado ? (servicos.length ? 'Selecione o serviço para continuar.' : 'Nenhum serviço disponível.')
@@ -313,10 +347,9 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
       setBuscandoCliente(true);
       setBuscaConcluida(false);
       try {
-        const resposta = await listarClientes(token, termo, {
-          limite: 20,
-          somenteAtivos: true
-        });
+        const resposta = edicao
+          ? await listarClientesEdicaoPedido(token, termo)
+          : await listarClientes(token, termo, { limite: 20, somenteAtivos: true });
         if (buscaAtual.current !== numeroBusca) return;
         setResultadosCliente(resposta.dados || []);
         setBuscaConcluida(true);
@@ -329,7 +362,7 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
     }, 300);
 
     return () => window.clearTimeout(temporizador);
-  }, [buscaCliente, cadastroRapido, clienteSelecionado, token]);
+  }, [buscaCliente, cadastroRapido, clienteSelecionado, edicao, token]);
 
   function alterar(evento) {
     const { name, value } = evento.target;
@@ -473,7 +506,9 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
           email: pagador_email
         };
       }
-      const resposta = await criarPedido(token, pedido);
+      const resposta = edicao
+        ? await editarPedido(token, edicao.pedido.id, pedido)
+        : await criarPedido(token, pedido);
       aoCriado(resposta);
     } catch (falha) {
       setErro(falha.message);
@@ -500,10 +535,10 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
         <header>
           <div>
             <span>CENTRAL OPERACIONAL</span>
-            <h2 id="new-order-title">Novo pedido</h2>
+            <h2 id="new-order-title">{edicao ? 'Editar pedido' : 'Novo pedido'}</h2>
             <div className="order-sku-preview">
-              <strong>{proximoSku ?? 'Número automático'}</strong>
-              <small>{proximoSku ? 'Estimativa. Confirmado ao criar.' : 'Definido ao criar o pedido.'}</small>
+              <strong>{edicao ? (edicao.pedido.sku ?? edicao.pedido.protocolo) : (proximoSku ?? 'Número automático')}</strong>
+              {!edicao && <small>{proximoSku ? 'Estimativa. Confirmado ao criar.' : 'Definido ao criar o pedido.'}</small>}
             </div>
           </div>
           <button type="button" onClick={aoFechar} aria-label="Fechar"><X size={20} /></button>
@@ -675,7 +710,7 @@ export default function NovoPedido({ token, permissoes = [], aoFechar, aoCriado 
             <button type="submit" className="vault-primary"
               disabled={salvando || salvandoCliente || carregandoFicha || Boolean(pendenciaPedido)}
               aria-describedby={pendenciaPedido ? 'pedido-pendencia' : undefined}>
-              {salvando ? 'Criando...' : 'Criar pedido'}
+              {salvando ? 'Salvando...' : edicao ? 'Salvar alterações' : 'Criar pedido'}
             </button>
           </footer>}
         </form>

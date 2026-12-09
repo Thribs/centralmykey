@@ -5781,3 +5781,15 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 .batch-payment-modal fieldset {
   margin: 0 0 12px;
 }
+
+.order-row-actions { width: 1%; }
+.order-row-actions button {
+  display: inline-grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border: 1px solid light-dark(#dce0eb, #525d7c);
+  border-radius: 4px;
+  color: inherit;
+  background: light-dark(#fff, #242b40);
+}

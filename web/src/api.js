@@ -390,6 +390,23 @@ export async function reprocessarPedido(token, pedidoId) {
   return lerResposta(resposta);
 }
 
+export async function listarClientesEdicaoPedido(token, busca) {
+  const parametros = new URLSearchParams({ busca });
+  const resposta = await requisitar(`${API_URL}/api/pedidos/clientes-edicao?${parametros}`, {
+    headers: cabecalhoAutenticado(token)
+  });
+  return lerResposta(resposta);
+}
+
+export async function editarPedido(token, pedidoId, dados) {
+  const resposta = await requisitar(`${API_URL}/api/pedidos/${pedidoId}`, {
+    method: 'PATCH',
+    headers: cabecalhoAutenticado(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(dados)
+  });
+  return lerResposta(resposta);
+}
+
 export async function corrigirDadosPedido(token, pedidoId, dados) {
   const resposta = await requisitar(
     `${API_URL}/api/pedidos/${pedidoId}/corrigir-dados`,

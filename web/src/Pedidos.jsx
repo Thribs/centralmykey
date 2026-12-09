@@ -9,6 +9,7 @@ import {
   History,
   KeyRound,
   Plus,
+  Pencil,
   RefreshCw,
   Search,
   Truck,
@@ -182,6 +183,7 @@ function DetalhePedido({
   aoValidarResultado,
   aoReprocessar,
   aoCorrigir,
+  aoEditarPedido,
   aoCancelar,
   aoReprocessarComunicacao
 }) {
@@ -277,6 +279,11 @@ function DetalhePedido({
                 >
                   <RefreshCw size={17} />
                   Tentar novamente
+                </button>
+              )}
+              {pedido.status === 'AGUARDANDO_PAGAMENTO' && (
+                <button type="button" className="order-payment-button" onClick={aoEditarPedido}>
+                  <Pencil size={17} /> Editar pedido
                 </button>
               )}
               {podeEditar && pedido.status === 'AGUARDANDO_DADOS' && (
@@ -514,11 +521,15 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   const [pagina, setPagina] = useState(1);
   const [selecionados, setSelecionados] = useState({});
   const [lote, setLote] = useState(null);
+  const [edicaoPedido, setEdicaoPedido] = useState(null);
   const quantidadeSelecionada = Object.keys(selecionados).length;
-  const quantidadeNoLote = Math.min(quantidadeSelecionada, LIMITE_LOTE);
-  const elegiveisPagina = pedidos.filter(pedido => pedido.status === 'AGUARDANDO_PAGAMENTO');
-  const marcadosPagina = elegiveisPagina.filter(pedido => selecionados[pedido.id]).length;
-  const paginaMarcada = marcadosPagina > 0 && marcadosPagina === elegiveisPagina.length;
+  const pedidosAtuais = new Map(pedidos.map(pedido => [pedido.id, pedido]));
+  const elegiveisSelecionados = Object.values(selecionados)
+    .map(pedido => pedidosAtuais.get(pedido.id) || pedido)
+    .filter(pedido => pedido.status === 'AGUARDANDO_PAGAMENTO');
+  const quantidadeNoLote = Math.min(elegiveisSelecionados.length, LIMITE_LOTE);
+  const marcadosPagina = pedidos.filter(pedido => selecionados[pedido.id]).length;
+  const paginaMarcada = marcadosPagina > 0 && marcadosPagina === pedidos.length;
 
   function selecionarPedidos(itens, marcado) {
     setSelecionados(atual => {
@@ -600,6 +611,24 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
       setDetalhe(resposta);
     } catch (error) {
       setErro(error.message);
+    } finally {
+      setAbrindo(false);
+    }
+  }
+
+  async function abrirEdicaoPedido(pedidoId) {
+    setAbrindo(true);
+    setErro('');
+    try {
+      const resposta = await buscarPedido(token, pedidoId);
+      if (resposta.pedido.status !== 'AGUARDANDO_PAGAMENTO') {
+        setErro('O pedido não está mais aguardando pagamento.');
+        setAtualizacao(valor => valor + 1);
+        return;
+      }
+      setEdicaoPedido(resposta);
+    } catch (falha) {
+      setErro(falha.message);
     } finally {
       setAbrindo(false);
     }
@@ -789,23 +818,19 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             A data final deve ser igual ou posterior à inicial.
           </p>}
           <div className="order-filter-meta">
-            <details>
-              <summary>Mais filtros{Object.values(filtrosPedido).filter(Boolean).length
-                ? ` (${Object.values(filtrosPedido).filter(Boolean).length})` : ''}</summary>
-              <div className="order-filter-grid order-filter-extra">
-                {Object.entries({
-                  cliente: 'Nome do cliente', forma_pagamento: 'Forma de pagamento',
-                  tipo_senha: 'Tipo de senha ou serviço', vendedor: 'Vendedor'
-                }).map(([campo, rotulo]) => (
-                  <label key={campo}>{rotulo}
-                    <input type="search" maxLength={120} value={filtrosPedido[campo] || ''}
-                      onChange={evento => mudarFiltro(() => setFiltrosPedido(atual => ({
-                        ...atual, [campo]: evento.target.value
-                      })))} />
-                  </label>
-                ))}
-              </div>
-            </details>
+            <div className="order-filter-grid order-filter-extra">
+              {Object.entries({
+                cliente: 'Nome do cliente', forma_pagamento: 'Forma de pagamento',
+                tipo_senha: 'Tipo de senha ou serviço', vendedor: 'Vendedor'
+              }).map(([campo, rotulo]) => (
+                <label key={campo}>{rotulo}
+                  <input type="search" maxLength={120} value={filtrosPedido[campo] || ''}
+                    onChange={evento => mudarFiltro(() => setFiltrosPedido(atual => ({
+                      ...atual, [campo]: evento.target.value
+                    })))} />
+                </label>
+              ))}
+            </div>
             <span aria-live="polite">{total} pedido(s)</span>
           </div>
         </div>
@@ -820,19 +845,18 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                 ref={campo => {
                   if (campo) campo.indeterminate = marcadosPagina > 0 && !paginaMarcada;
                 }}
-                disabled={carregando || !elegiveisPagina.length}
-                onChange={() => selecionarPedidos(elegiveisPagina, !paginaMarcada)} />
+                disabled={carregando || !pedidos.length}
+                onChange={() => selecionarPedidos(pedidos, !paginaMarcada)} />
               Marcar página
             </label>
-            <button className="order-batch-confirm" type="button" disabled={!quantidadeSelecionada}
-              onClick={() => setLote(Object.values(selecionados).slice(0, LIMITE_LOTE))}>
+            <button className="order-batch-confirm" type="button" disabled={!quantidadeNoLote}
+              onClick={() => setLote(elegiveisSelecionados.slice(0, LIMITE_LOTE))}>
               Confirmar em lote ({quantidadeNoLote})
             </button>
             <button type="button" disabled={!quantidadeSelecionada} onClick={() => setSelecionados({})}>
               Limpar seleção
             </button>
-            <small>{quantidadeSelecionada} selecionados{quantidadeSelecionada > LIMITE_LOTE &&
-              ` · até ${LIMITE_LOTE} por confirmação`}</small>
+            <small>{quantidadeSelecionada} selecionados · {elegiveisSelecionados.length} aguardam pagamento</small>
           </div>
         )}
 
@@ -856,6 +880,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                   <th>Origem</th>
                   <th>Valor</th>
                   <th>Status</th>
+                  <th>Ações</th>
                 </tr>
               </thead>
               <tbody>
@@ -867,8 +892,6 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                           <input type="checkbox" className="order-row-checkbox"
                             aria-label={`Selecionar pedido ${pedido.sku ?? pedido.protocolo}`}
                             checked={Boolean(selecionados[pedido.id])}
-                            disabled={pedido.status !== 'AGUARDANDO_PAGAMENTO'}
-                            title={pedido.status !== 'AGUARDANDO_PAGAMENTO' ? 'Pedido fora de aguardando pagamento' : undefined}
                             onClick={evento => evento.stopPropagation()}
                             onChange={evento => selecionarPedidos([pedido], evento.target.checked)} />
                         )}
@@ -915,6 +938,15 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                         </small>
                       )}
                     </td>
+                    <td className="order-row-actions" onClick={evento => evento.stopPropagation()}>
+                      {pedido.status === 'AGUARDANDO_PAGAMENTO' && (
+                        <button type="button" title="Editar pedido"
+                          aria-label={`Editar pedido ${pedido.sku ?? pedido.protocolo}`}
+                          onClick={() => abrirEdicaoPedido(pedido.id)}>
+                          <Pencil size={14} />
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -931,6 +963,17 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
           </nav>
         )}
       </section>
+
+      {edicaoPedido && (
+        <NovoPedido token={token} permissoes={permissoes} edicao={edicaoPedido}
+          aoFechar={() => setEdicaoPedido(null)}
+          aoCriado={async () => {
+            const id = edicaoPedido.pedido.id;
+            setEdicaoPedido(null);
+            setAtualizacao(valor => valor + 1);
+            if (detalhe?.pedido?.id === id) await abrirPedido(id);
+          }} />
+      )}
 
       {lote && podeAprovarPagamento && (
         <ConfirmarPagamentosLote token={token} pedidos={lote}
@@ -958,6 +1001,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
           aoValidarResultado={(pedido, modo) => setValidacao({ pedido, modo })}
           aoReprocessar={reprocessar}
           aoCorrigir={setCorrecao}
+          aoEditarPedido={() => setEdicaoPedido(detalhe)}
           aoCancelar={cancelar}
           aoReprocessarComunicacao={reprocessarComunicacao}
         />
