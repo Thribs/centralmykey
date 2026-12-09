@@ -217,7 +217,7 @@ export function ModalCadastro({
             <label className="wide">
               Nome
               <input
-                data-campo="nome" autoComplete="off"
+                data-campo="nome" autoComplete="new-password"
                 disabled={identidadeCompartilhada}
                 value={formulario.nome || ''}
                 onChange={alterar}
@@ -239,14 +239,14 @@ export function ModalCadastro({
               <label>
                 {formulario.tipo === 'EMPRESA' ? 'CNPJ' : 'CPF'}
                 <input key={formulario.tipo} inputMode="numeric"
-                  data-campo={formulario.tipo === 'EMPRESA' ? 'cnpj' : 'cpf'} autoComplete="off"
+                  data-campo={formulario.tipo === 'EMPRESA' ? 'cnpj' : 'cpf'} autoComplete="new-password"
                   value={(formulario.tipo === 'EMPRESA' ? formulario.cnpj : formulario.cpf) || ''}
                   onChange={alterar} required={!registro && !CADASTRO_SIMULACAO} disabled={identidadeCompartilhada} />
               </label>
             )}
             <label className="wide">
               Endereço
-              <input data-campo="endereco" autoComplete="off" value={formulario.endereco || ''} onChange={alterar}
+              <input data-campo="endereco" autoComplete="new-password" value={formulario.endereco || ''} onChange={alterar}
                 maxLength={255} required={!registro && !CADASTRO_SIMULACAO}
                 disabled={identidadeCompartilhada} />
             </label>
@@ -256,7 +256,7 @@ export function ModalCadastro({
                 <label>
                   Telefone
                   <input
-                    data-campo="telefone" autoComplete="off"
+                    data-campo="telefone" autoComplete="new-password"
                     value={formulario.telefone || ''}
                     onChange={alterar}
                     required={!CADASTRO_SIMULACAO}
@@ -266,7 +266,7 @@ export function ModalCadastro({
                   E-mail
                   <input
                     type="email"
-                    data-campo="email" autoComplete="off"
+                    data-campo="email" autoComplete="new-password"
                     value={formulario.email || ''}
                     onChange={alterar}
                   />
@@ -274,7 +274,7 @@ export function ModalCadastro({
                 <label className="wide">
                   Cidade
                   <input
-                    data-campo="cidade" autoComplete="off"
+                    data-campo="cidade" autoComplete="new-password"
                     value={formulario.cidade || ''}
                     onChange={alterar}
                   />
@@ -422,7 +422,7 @@ export function ModalCadastro({
                 <label>
                   Pessoa de contato
                   <input
-                    data-campo="contato" autoComplete="off"
+                    data-campo="contato" autoComplete="new-password"
                     value={formulario.contato || ''}
                     onChange={alterar}
                   />
@@ -430,7 +430,7 @@ export function ModalCadastro({
                 <label>
                   Telefone
                   <input
-                    data-campo="telefone" autoComplete="off"
+                    data-campo="telefone" autoComplete="new-password"
                     value={formulario.telefone || ''}
                     onChange={alterar}
                     disabled={identidadeCompartilhada}
@@ -439,7 +439,7 @@ export function ModalCadastro({
                 <label>
                   WhatsApp
                   <input
-                    data-campo="whatsapp" autoComplete="off"
+                    data-campo="whatsapp" autoComplete="new-password"
                     value={formulario.whatsapp || ''}
                     onChange={alterar}
                     disabled={identidadeCompartilhada}
@@ -449,7 +449,7 @@ export function ModalCadastro({
                   E-mail
                   <input
                     type="email"
-                    data-campo="email" autoComplete="off"
+                    data-campo="email" autoComplete="new-password"
                     value={formulario.email || ''}
                     onChange={alterar}
                     disabled={identidadeCompartilhada}
