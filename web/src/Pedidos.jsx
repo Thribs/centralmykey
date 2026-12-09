@@ -186,6 +186,7 @@ function permiteCorrigirDados(pedido) {
 
 function DetalhePedido({
   dados,
+  erroConsulta,
   podeEditar,
   podeGerarCobrancaSicoob,
   podeAprovarPagamento,
@@ -205,6 +206,8 @@ function DetalhePedido({
   const historico = dados.historico || [];
   const comunicacoes = dados.comunicacoes || [];
   const partes = dados.partes || {};
+  const falhaConsulta = erroConsulta || (Number(pedido.aguardando_nova_consulta) === 1 &&
+    historico[0]?.tipo === 'NOVA_CONSULTA_FALHOU' ? historico[0].descricao : '');
   const consultasFornecedor = comunicacoes.filter(
     item => item.finalidade === 'CONSULTA_FORNECEDOR'
   );
@@ -320,6 +323,8 @@ function DetalhePedido({
                 </button>
               )}
           </div>
+
+          {falhaConsulta && <div className="orders-error" role="alert">{falhaConsulta}</div>}
 
           {apiJoelPiresIndisponivel && (
             <div className="order-operational-alert">
@@ -518,6 +523,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   const [status, setStatus] = useState('');
   const [busca, setBusca] = useState(buscaInicial);
   const [carregando, setCarregando] = useState(true);
+  const [erroConsulta, setErroConsulta] = useState(null);
   const [erro, setErro] = useState('');
   const [detalhe, setDetalhe] = useState(null);
   const [pagamento, setPagamento] = useState(null);
@@ -675,19 +681,22 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   }
 
   async function reprocessar(pedido) {
+    setErroConsulta(null);
     setProcessando('Consultando novamente a API Joel Pires...');
     setErro('');
     try {
       const resposta = await reprocessarPedido(token, pedido.id);
       await abrirPedido(pedido.id);
-      if (resposta.processamento?.status === 'AGUARDANDO_DADOS') {
+      if (resposta.processamento?.mensagem) {
+        setErroConsulta({ pedidoId: pedido.id, mensagem: resposta.processamento.mensagem });
+      } else if (resposta.processamento?.status === 'AGUARDANDO_DADOS') {
         setErro('A consulta encontrou dados inválidos ou divergentes. Use Corrigir dados.');
       } else if (resposta.processamento?.status === 'ABERTO') {
         setErro('A consulta continua pendente. Confira o motivo no histórico do pedido.');
       }
       setAtualizacao(valor => valor + 1);
     } catch (error) {
-      setErro(error.message);
+      setErroConsulta({ pedidoId: pedido.id, mensagem: error.message });
     } finally {
       setProcessando('');
     }
@@ -1062,6 +1071,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
       {detalhe && (
         <DetalhePedido
           dados={detalhe}
+          erroConsulta={erroConsulta?.pedidoId === detalhe.pedido.id ? erroConsulta.mensagem : null}
           podeEditar={podeEditar}
           podeAprovarPagamento={podeAprovarPagamento}
           podeGerarCobrancaSicoob={podeGerarCobranca && sicoobDisponivel}

@@ -54,8 +54,9 @@ const PEDIDO_AGUARDANDO_NOVA_CONSULTA = `(p.status = 'AGUARDANDO_DADOS'
   AND p.fornecedor_id IS NULL AND p.origem_id IS NULL AND s.codigo = 'GM_SENHA'
   AND EXISTS(SELECT 1 FROM lancamentos_financeiros lf
     WHERE lf.pedido_senha_id = p.id AND lf.tipo = 'RECEITA' AND lf.status = 'RECEBIDO')
-  AND COALESCE((SELECT h.tipo = 'DADOS_PEDIDO_CORRIGIDOS'
-    AND h.descricao = 'Dados corrigidos e solicitação anterior cancelada antes do envio'
+  AND COALESCE((SELECT (h.tipo IN ('NOVA_CONSULTA_PENDENTE', 'NOVA_CONSULTA_FALHOU')
+    OR (h.tipo = 'DADOS_PEDIDO_CORRIGIDOS'
+      AND h.descricao = 'Dados corrigidos e solicitação anterior cancelada antes do envio'))
     FROM pedido_historico h WHERE h.pedido_id = p.id ORDER BY h.id DESC LIMIT 1), 0))`;
 
 const FILTRO_PERIODO_PEDIDOS = 'p.criado_em >= ? AND p.criado_em < DATE_ADD(?, INTERVAL 1 DAY)';
@@ -1025,6 +1026,7 @@ if (bancoProprio.length) {
           `SELECT p.id, p.protocolo, p.status, p.chassi, p.marca, p.modelo,
                   p.ano, p.servico_id, p.campos_operacionais, p.fornecedor_id, p.origem_id,
                   s.codigo AS codigo_servico,
+                  ${PEDIDO_AGUARDANDO_NOVA_CONSULTA} AS aguardando_nova_consulta,
                   EXISTS(SELECT 1 FROM pedido_historico h WHERE h.pedido_id = p.id
                     AND h.tipo = 'MONTADORA_API_NAO_CONFIGURADA') AS falha_montadora,
                   EXISTS(SELECT 1 FROM lancamentos_financeiros lf WHERE lf.pedido_senha_id = p.id
@@ -1110,10 +1112,11 @@ if (bancoProprio.length) {
         await connection.query(
           `INSERT INTO pedido_historico
              (pedido_id, usuario_id, tipo, descricao, dados)
-           VALUES (?, ?, 'DADOS_PEDIDO_CORRIGIDOS', ?, ?)`,
+           VALUES (?, ?, ?, ?, ?)`,
           [
             pedido.id,
             req.usuario.id,
+            Number(pedido.aguardando_nova_consulta) === 1 ? 'NOVA_CONSULTA_PENDENTE' : 'DADOS_PEDIDO_CORRIGIDOS',
             consultaSemEnvio ? 'Dados corrigidos e solicitação anterior cancelada antes do envio' :
               'Dados do veículo corrigidos para nova consulta',
             JSON.stringify({ antes, depois })
@@ -1134,7 +1137,7 @@ if (bancoProprio.length) {
             req.ip || null
           ]
         );
-        const apenasSalvo = consultaSemEnvio && !campos.reaproveitar_senha;
+        const apenasSalvo = Number(pedido.aguardando_nova_consulta) === 1 || consultaSemEnvio;
         const processamento = apenasSalvo ? { status: 'AGUARDANDO_DADOS', apenas_salvo: true } : await processarPedidoPago(
           connection,
           pedido.id,
@@ -1143,7 +1146,7 @@ if (bancoProprio.length) {
         await connection.commit();
         return res.json({
           ok: true,
-          mensagem: apenasSalvo ? 'Dados corrigidos. Solicitação anterior cancelada antes do envio.' : 'Dados corrigidos e pedido reprocessado',
+          mensagem: apenasSalvo ? 'Dados corrigidos. Pedido aguardando nova consulta.' : 'Dados corrigidos e pedido reprocessado',
           pedido_id: pedido.id,
           dados: depois,
           processamento

@@ -44,6 +44,22 @@ module.exports = async function processarPedidoPago(connection, pedidoId, usuari
     ano: pedido.ano
   }, { somenteCache });
 
+  if (novaConsulta && consulta.status !== 'ENCONTRADO') {
+    const motivos = {
+      NAO_ENCONTRADO: somenteCache
+        ? 'A senha reaproveitada não está mais disponível no banco.'
+        : 'Nenhuma senha foi localizada para o chassi informado.',
+      CONFLITO: 'Há senhas divergentes para o chassi informado. Confira os dados do veículo.',
+      DADOS_INVALIDOS: 'A API Joel Pires rejeitou os dados informados. Use Corrigir dados.',
+      INDISPONIVEL: 'A API Joel Pires está indisponível no momento. Tente novamente mais tarde.',
+      MONTADORA_NAO_CONFIGURADA: 'A montadora não está configurada na API Joel Pires.'
+    };
+    const mensagem = motivos[consulta.status] || 'A consulta não retornou um resultado válido.';
+    await registrarHistorico(connection, pedido.id, usuarioId, 'NOVA_CONSULTA_FALHOU', mensagem,
+      { motivo: consulta.status });
+    return { status: 'AGUARDANDO_DADOS', mensagem, nova_consulta: true };
+  }
+
   if (somenteCache && consulta.status !== 'ENCONTRADO') {
     const mensagem = 'A senha para reaproveitamento não está mais disponível. Selecione um senheiro compatível.';
     await connection.query(
@@ -107,7 +123,7 @@ module.exports = async function processarPedidoPago(connection, pedidoId, usuari
          codigo_alarme: senha.codigo_alarme,
          confiabilidade: senha.confiabilidade, final8: consulta.final8 })]
     );
-    const entrega = await agendarEntregaCliente(connection, {
+    const entrega = novaConsulta ? null : await agendarEntregaCliente(connection, {
       pedido,
       cliente: {
         telefone_normalizado:
@@ -128,7 +144,7 @@ module.exports = async function processarPedidoPago(connection, pedidoId, usuari
       'Senha localizada pela API Joel Pires apos pagamento',
       { status: 'CONCLUIDO', origem: consulta.origem, banco_senha_id: senha.id,
         contingencia: Boolean(consulta.contingencia),
-        entrega_id: entrega.id, entrega_status: entrega.status });
+        entrega_id: entrega?.id ?? null, entrega_status: entrega?.status ?? null });
     return { status: 'CONCLUIDO', origem: consulta.origem,
       resultado_automatico: true, contingencia: Boolean(consulta.contingencia),
       entrega };
