@@ -12,7 +12,10 @@ const CAMPOS_PEDIDO = {
 export function CadastrosAuxiliares({ token, permissoes }) {
   const [aba, setAba] = useState('servicos');
   return (
-    <section aria-label="Cadastros auxiliares">
+    <section aria-labelledby="titulo-cadastros-auxiliares">
+      <header className="registry-heading">
+        <h1 id="titulo-cadastros-auxiliares">Cadastros auxiliares</h1>
+      </header>
       <nav className="settings-tabs" aria-label="Tipos de cadastro">
         {[['servicos', 'Serviços'], ...Object.entries(CAMPOS_PEDIDO)].map(([tipo, nome]) =>
           <button key={tipo} type="button" aria-pressed={tipo === aba} onClick={() => setAba(tipo)}>{nome}</button>
