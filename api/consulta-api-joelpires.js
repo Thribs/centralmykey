@@ -172,7 +172,7 @@ async function chamarBuscaApi({ montadoraId, chassi, fetchImpl = global.fetch })
   }
 }
 
-async function buscarCache(connection, contexto) {
+async function buscarCache(connection, contexto, somenteCache) {
   const ttlSegundos = Math.max(0, Number(
     process.env.CACHE_SENHAS_JOELPIRES_TTL_SEGUNDOS || 3600
   ));
@@ -193,7 +193,20 @@ async function buscarCache(connection, contexto) {
     parametros.push(chassi);
   }
 
-  parametros.push(ttlSegundos);
+  if (somenteCache && contexto.montadoraId === 1 && chassi.length > 8) {
+    filtroChassi += ' AND UPPER(TRIM(bs.chassi)) IN (?, ?)';
+    parametros.push(chassi, final8);
+  }
+
+  const filtroValidade = somenteCache
+    ? `bs.confiabilidade = 'CONFIRMADA'
+       AND COALESCE(
+         NULLIF(TRIM(bs.codigo_mecanico), ''), NULLIF(TRIM(bs.codigo_imobilizador), ''),
+         NULLIF(TRIM(bs.codigo_radio), ''), NULLIF(TRIM(bs.codigo_alarme), ''),
+         NULLIF(TRIM(bs.pin), '')
+       ) IS NOT NULL`
+    : 'bs.atualizado_em >= DATE_SUB(NOW(), INTERVAL ? SECOND)';
+  if (!somenteCache) parametros.push(ttlSegundos);
 
   const [linhas] = await connection.query(
     `SELECT
@@ -207,7 +220,7 @@ async function buscarCache(connection, contexto) {
        AND CAST(JSON_UNQUOTE(JSON_EXTRACT(bs.dados_extras, '$.montadora_id')) AS UNSIGNED) = ?
        AND ${filtroChassi}
        AND bs.ativo = 1
-       AND bs.atualizado_em >= DATE_SUB(NOW(), INTERVAL ? SECOND)
+       AND ${filtroValidade}
      ORDER BY bs.atualizado_em DESC, bs.id DESC
      LIMIT 1`,
     parametros
@@ -296,14 +309,8 @@ async function buscarSenhaFonteVerdade(connection, entrada, opcoes = {}) {
   };
   const cache = opcoes.ignorarCache
     ? null
-    : await buscarCache(connection, contexto);
-  if (cache && (!opcoes.somenteCache || (
-    (chassi.length <= 8 || [chassi, chassi.slice(-8)].includes(normalizarChassi(cache.chassi))) &&
-    [cache.codigo_mecanico, cache.codigo_imobilizador, cache.codigo_radio, cache.codigo_alarme, cache.pin]
-      .some(codigo => String(codigo ?? '').trim() !== '')
-  ))) {
-    return formatarCache(cache, 'CACHE_JOELPIRES');
-  }
+    : await buscarCache(connection, contexto, opcoes.somenteCache === true);
+  if (cache) return formatarCache(cache, 'CACHE_JOELPIRES');
   if (opcoes.somenteCache) return { status: 'NAO_ENCONTRADO', montadoraId };
 
   try {
