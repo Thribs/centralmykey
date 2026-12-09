@@ -5815,3 +5815,16 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   color: light-dark(#1754c5, #8bb8ff);
   font-weight: 800;
 }
+
+.order-reuse-confirmation {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 4px 0;
+  padding: 10px;
+  border: 1px solid light-dark(#cadbf7, #435889);
+  border-radius: 6px;
+}
+
+.order-reuse-confirmation label { margin: 4px 0; }
+.order-reuse-confirmation .order-reuse-check { display: flex; align-items: center; gap: 6px; }
+.order-reuse-confirmation .order-reuse-check input { width: auto; min-height: 0; }

@@ -1,3 +1,5 @@
+import ConfirmarReaproveitamento from './ConfirmarReaproveitamento';
+import { podeProsseguirReaproveitamento, REAPROVEITAMENTO_INICIAL } from './reaproveitamento-pedido';
 import useDisponibilidadeSenha from './useDisponibilidadeSenha';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Pencil, Plus, Search, X } from 'lucide-react';
@@ -324,8 +326,9 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
     habilitado: pedidoDeSenha && chassi.length >= 8 &&
       (servicoSelecionado.codigo !== 'GM_SENHA' || comprimentoGmValido)
   });
+  const [reaproveitamento, setReaproveitamento] = useState(REAPROVEITAMENTO_INICIAL);
   const senheiroSelecionado = emBanco
-    ? (formulario.senheiro === 'REAPROVEITADA' ? formulario.senheiro : '')
+    ? (reaproveitamento.solicitado ? 'REAPROVEITADA' : '')
     : (formulario.senheiro === 'REAPROVEITADA' ? '' : formulario.senheiro);
   const exigeDocumento = Boolean(Number(servicoSelecionado?.exige_documento));
   const documentoClienteAusente = exigeDocumento && compradorEhCliente &&
@@ -341,7 +344,8 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
     : exigeChassi && chassi.length < 8 ? 'Informe o chassi (pelo menos 8 caracteres).'
     : servicoSelecionado.codigo === 'GM_SENHA' && !comprimentoGmValido ? 'Para senha GM, informe o chassi completo ou os 8 últimos caracteres.'
     : consultando ? 'Verificando a disponibilidade da senha…'
-    : pedidoDeSenha && !senheiroSelecionado ? (emBanco ? 'Selecione Reaproveitada.' : 'Selecione um senheiro para o serviço de senha.')
+    : emBanco && !podeProsseguirReaproveitamento(reaproveitamento) ? 'Informe o motivo e confirme o reaproveitamento.'
+    : pedidoDeSenha && !senheiroSelecionado ? 'Selecione um senheiro para o serviço de senha.'
     : Number(servicoSelecionado.exige_placa) && !formulario.placa.trim() ? 'Informe a placa para consulta.'
     : '';
 
@@ -383,6 +387,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
 
   function alterar(evento) {
     const { name, value } = evento.target;
+    if (['chassi', 'servico_id', 'marca'].includes(name)) setReaproveitamento(REAPROVEITAMENTO_INICIAL);
     setFormulario(atual => {
       const proximo = { ...atual, [name]: value };
       if (name === 'senheiro' && value && !atual.marca.trim()) {
@@ -512,6 +517,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
         ...pedido
       } = formulario;
       pedido.campos_operacionais = { forma_pagamento, vendedor, senheiro: pedidoDeSenha ? senheiroSelecionado : senheiro };
+      if (emBanco) pedido.campos_operacionais.justificativa_reaproveitamento = reaproveitamento;
       if (!compradorEhCliente) {
         pedido.comprador = {
           nome: comprador_nome,
@@ -716,7 +722,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
                   <span className="order-chassi-label">Chassi <span className={`order-chassi-count${servicoSelecionado.codigo === 'GM_SENHA' && comprimentoGmValido ? ' is-valid' : ''}`} aria-hidden="true">{chassi.length}</span></span>
                   <input name="chassi" aria-label="Chassi" value={formulario.chassi} onChange={alterar} minLength="8" maxLength="30" required />
                 </label>}
-                {emBanco && <small className="order-senha-em-banco" role="status">SENHA EM BANCO DE DADOS</small>}
+                {emBanco && <ConfirmarReaproveitamento dados={reaproveitamento} aoAlterar={setReaproveitamento} />}
                 {erroConsulta && <small className="vault-error" role="alert">A consulta ao banco falhou. {erroConsulta}</small>}
                 {Boolean(Number(servicoSelecionado.exige_placa)) && <label>
                   Placa para consulta<input name="placa" value={formulario.placa} onChange={alterar} maxLength="10" autoComplete="off" required />
@@ -725,7 +731,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
                 <label>Marca<input name="marca" value={formulario.marca} onChange={alterar} /></label>
                 <label>Modelo<input name="modelo" value={formulario.modelo} onChange={alterar} /></label>
                 <label>Ano<input type="number" name="ano" value={formulario.ano} onChange={alterar} min="1900" max="2100" /></label>
-                {seletorOperacional('senheiro', pedidoDeSenha ? 'Senheiro *' : 'Senheiro', pedidoDeSenha)}
+                {!emBanco && seletorOperacional('senheiro', pedidoDeSenha ? 'Senheiro *' : 'Senheiro', pedidoDeSenha)}
               </>}
             </div>
           )}
@@ -736,7 +742,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
             <button type="submit" className="vault-primary"
               disabled={salvando || salvandoCliente || carregandoFicha || Boolean(pendenciaPedido)}
               aria-describedby={pendenciaPedido ? 'pedido-pendencia' : undefined}>
-              {salvando ? 'Salvando...' : edicao ? 'Salvar alterações' : 'Criar pedido'}
+              {salvando ? 'Salvando...' : edicao ? 'Salvar alterações' : emBanco ? 'Prosseguir com a venda' : 'Criar pedido'}
             </button>
           </footer>}
         </form>

@@ -16,7 +16,18 @@ async function resolverCamposPedido(connection, campos = {}, servicoId, { pedido
     if (!Number.isSafeInteger(id) || id <= 0 || id > 4_294_967_295) return null;
     escolhas.set(tipo, id);
   }
-  const nomes = reaproveitar ? { senheiro: { nome: 'Reaproveitada' }, reaproveitar_senha: true } : {};
+  const nomes = {};
+  if (reaproveitar) {
+    const justificativa = campos.justificativa_reaproveitamento ?? {};
+    const detalhe = typeof justificativa.detalhe === 'string' ? justificativa.detalhe.trim() : '';
+    nomes.senheiro = { nome: 'Reaproveitada' };
+    nomes.reaproveitar_senha = true;
+    nomes.justificativa_reaproveitamento = {
+      motivo: typeof justificativa.motivo === 'string' ? justificativa.motivo : '',
+      detalhe: detalhe || null,
+      confirmado: justificativa.confirmado === true
+    };
+  }
   for (const [tipo, id] of escolhas) {
     let opcao;
     if (tipo === 'senheiro') {
@@ -56,6 +67,11 @@ function validarDadosObrigatoriosSenha(servico, chassi, campos) {
   return null;
 }
 
+const MOTIVOS_REAPROVEITAMENTO = new Set([
+  'DADOS_INCORRETOS', 'DADOS_FALTANTES_PAGAMENTO', 'ERRO_SOLICITACAO',
+  'PEDIDO_ANTES_DA_CONSULTA', 'OUTRO'
+]);
+
 function marcaNormalizada(marca) {
   const nome = String(marca || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   return nome === 'CHEVROLET' ? 'GM' : nome;
@@ -82,7 +98,14 @@ async function verificarMarcaSenha(connection, servico, chassi, marcaInformada, 
 
   const emBanco = await existeSenhaReaproveitavel(connection, servico, chassi, marca);
   if (emBanco) {
-    return campos.reaproveitar_senha ? null : 'Senha em banco de dados. Selecione Reaproveitada.';
+    if (!campos.reaproveitar_senha) return 'Senha em banco de dados. Selecione Reaproveitada.';
+    const justificativa = campos.justificativa_reaproveitamento;
+    if (!MOTIVOS_REAPROVEITAMENTO.has(justificativa?.motivo) ||
+        (justificativa.motivo === 'OUTRO' && !justificativa.detalhe) ||
+        justificativa.detalhe?.length > 500) {
+      return 'Informe um motivo válido para prosseguir com a venda da senha em banco.';
+    }
+    return justificativa.confirmado ? null : 'Confirme se deseja prosseguir com o reaproveitamento.';
   }
   if (campos.reaproveitar_senha) {
     return 'A senha para reaproveitamento não está mais disponível. Selecione um senheiro compatível.';

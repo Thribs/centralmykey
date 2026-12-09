@@ -30,12 +30,22 @@ const {
 const { servicoImplementado } = require('./servicos-implementados');
 const { calcularPrecoPedido } = require('./preco-pedido');
 
-const PEDIDO_CORRIGIVEL_APOS_FALHA = `(p.status = 'ABERTO' AND s.codigo = 'GM_SENHA' AND p.fornecedor_id IS NULL
-             AND p.origem_id IS NULL AND EXISTS(SELECT 1 FROM pedido_historico h
-               WHERE h.pedido_id = p.id AND h.tipo = 'MONTADORA_API_NAO_CONFIGURADA')
-             AND EXISTS(SELECT 1 FROM lancamentos_financeiros lf
-               WHERE lf.pedido_senha_id = p.id AND lf.tipo = 'RECEITA' AND lf.status = 'RECEBIDO'))
-               AS corrigivel_apos_falha`;
+const ENVIO_NAO_REALIZADO = `tentativas = 0 AND enviado_em IS NULL AND mensagem_externa_id IS NULL
+  AND status IN ('PENDENTE', 'FALHOU', 'CANCELADA')`;
+
+const PEDIDO_CORRIGIVEL_APOS_FALHA = `(s.codigo = 'GM_SENHA'
+  AND EXISTS(SELECT 1 FROM lancamentos_financeiros lf
+    WHERE lf.pedido_senha_id = p.id AND lf.tipo = 'RECEITA' AND lf.status = 'RECEBIDO')
+  AND (
+    (p.status = 'ABERTO' AND p.fornecedor_id IS NULL AND p.origem_id IS NULL
+      AND EXISTS(SELECT 1 FROM pedido_historico h WHERE h.pedido_id = p.id
+        AND h.tipo = 'MONTADORA_API_NAO_CONFIGURADA'))
+    OR (p.status = 'EM_CONSULTA'
+      AND EXISTS(SELECT 1 FROM comunicacoes_outbox c0 WHERE c0.pedido_id = p.id
+        AND c0.finalidade = 'CONSULTA_FORNECEDOR')
+      AND NOT EXISTS(SELECT 1 FROM comunicacoes_outbox c1 WHERE c1.pedido_id = p.id
+        AND c1.finalidade = 'CONSULTA_FORNECEDOR' AND NOT (${ENVIO_NAO_REALIZADO})))
+  )) AS corrigivel_apos_falha`;
 
 const FILTRO_PERIODO_PEDIDOS = 'p.criado_em >= ? AND p.criado_em < DATE_ADD(?, INTERVAL 1 DAY)';
 
@@ -1029,7 +1039,16 @@ if (bancoProprio.length) {
         }
         const abertoComFalha = pedido.status === 'ABERTO' && pedido.falha_montadora &&
           pedido.pagamento_registrado && !pedido.fornecedor_id && !pedido.origem_id;
-        if (pedido.status !== 'AGUARDANDO_DADOS' && !abertoComFalha) {
+        let consultaSemEnvio = false;
+        if (pedido.status === 'EM_CONSULTA' && pedido.pagamento_registrado) {
+          const [envios] = await connection.query(
+            `SELECT (${ENVIO_NAO_REALIZADO}) AS sem_envio
+               FROM comunicacoes_outbox WHERE pedido_id = ?
+                AND finalidade = 'CONSULTA_FORNECEDOR' FOR UPDATE`, [pedido.id]
+          );
+          consultaSemEnvio = envios.length > 0 && envios.every(envio => Number(envio.sem_envio) === 1);
+        }
+        if (pedido.status !== 'AGUARDANDO_DADOS' && !abertoComFalha && !consultaSemEnvio) {
           await connection.rollback();
           return res.status(409).json({
             ok: false,
@@ -1039,14 +1058,17 @@ if (bancoProprio.length) {
         }
         const camposAtuais = objetoResultado(pedido.campos_operacionais);
         const senheiroId = req.body?.senheiro || (camposAtuais.reaproveitar_senha ? 'REAPROVEITADA' : camposAtuais.senheiro?.id);
-        const camposSenheiro = await resolverCamposPedido(connection, { senheiro: senheiroId }, pedido.servico_id, { pedidoSenha: true });
+        const camposSenheiro = await resolverCamposPedido(connection, { senheiro: senheiroId, justificativa_reaproveitamento: req.body?.justificativa_reaproveitamento }, pedido.servico_id, { pedidoSenha: true });
         const erroDadosSenha = validarDadosObrigatoriosSenha({ codigo: pedido.codigo_servico }, chassi, camposSenheiro);
         if (erroDadosSenha) {
           await connection.rollback();
           return res.status(400).json({ ok: false, error: erroDadosSenha });
         }
         const campos = { ...camposAtuais, ...camposSenheiro };
-        if (!camposSenheiro.reaproveitar_senha) delete campos.reaproveitar_senha;
+        if (!camposSenheiro.reaproveitar_senha) {
+          delete campos.reaproveitar_senha;
+          delete campos.justificativa_reaproveitamento;
+        }
         const erroMarca = await verificarMarcaSenha(connection, { codigo: pedido.codigo_servico }, chassi, marca, campos);
         if (erroMarca) {
           await connection.rollback();
@@ -1058,13 +1080,21 @@ if (bancoProprio.length) {
           modelo: pedido.modelo,
           ano: pedido.ano
         };
-        const depois = { chassi, marca, modelo, ano, senheiro: campos.senheiro };
+        const depois = { chassi, marca, modelo, ano, senheiro: campos.senheiro,
+          justificativa_reaproveitamento: campos.justificativa_reaproveitamento ?? null };
+        if (consultaSemEnvio) {
+          await connection.query(
+            `UPDATE comunicacoes_outbox SET status = 'CANCELADA'
+              WHERE pedido_id = ? AND finalidade = 'CONSULTA_FORNECEDOR'
+                AND (${ENVIO_NAO_REALIZADO})`, [pedido.id]
+          );
+        }
         await connection.query(
           `UPDATE pedidos_senha
               SET chassi = ?, marca = ?, modelo = ?, ano = ?, campos_operacionais = ?,
-                  fornecedor_id = NULL, origem_id = NULL, custo = 0
+                  fornecedor_id = NULL, origem_id = NULL, custo = 0, status = ?
             WHERE id = ?`,
-          [chassi, marca, modelo, ano, JSON.stringify(campos), pedido.id]
+          [chassi, marca, modelo, ano, JSON.stringify(campos), consultaSemEnvio ? 'AGUARDANDO_DADOS' : pedido.status, pedido.id]
         );
         await connection.query(
           `INSERT INTO pedido_historico
@@ -1073,7 +1103,8 @@ if (bancoProprio.length) {
           [
             pedido.id,
             req.usuario.id,
-            'Dados do veículo corrigidos para nova consulta',
+            consultaSemEnvio ? 'Dados corrigidos e solicitação anterior cancelada antes do envio' :
+              'Dados do veículo corrigidos para nova consulta',
             JSON.stringify({ antes, depois })
           ]
         );
@@ -1092,7 +1123,8 @@ if (bancoProprio.length) {
             req.ip || null
           ]
         );
-        const processamento = await processarPedidoPago(
+        const apenasSalvo = consultaSemEnvio && !campos.reaproveitar_senha;
+        const processamento = apenasSalvo ? { status: 'AGUARDANDO_DADOS', apenas_salvo: true } : await processarPedidoPago(
           connection,
           pedido.id,
           req.usuario.id
@@ -1100,7 +1132,7 @@ if (bancoProprio.length) {
         await connection.commit();
         return res.json({
           ok: true,
-          mensagem: 'Dados corrigidos e pedido reprocessado',
+          mensagem: apenasSalvo ? 'Dados corrigidos. Solicitação anterior cancelada antes do envio.' : 'Dados corrigidos e pedido reprocessado',
           pedido_id: pedido.id,
           dados: depois,
           processamento

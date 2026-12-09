@@ -1,3 +1,5 @@
+import ConfirmarReaproveitamento from './ConfirmarReaproveitamento';
+import { podeProsseguirReaproveitamento, REAPROVEITAMENTO_INICIAL } from './reaproveitamento-pedido';
 import useDisponibilidadeSenha from './useDisponibilidadeSenha';
 import { useEffect, useState } from 'react';
 import { CarFront, X } from 'lucide-react';
@@ -21,8 +23,9 @@ export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }
     servicoId: pedido.servico_id, chassi, marca: formulario.marca.trim(),
     habilitado: [8, 17].includes(quantidadeChassi)
   });
+  const [reaproveitamento, setReaproveitamento] = useState(REAPROVEITAMENTO_INICIAL);
   const senheiroSelecionado = emBanco
-    ? (formulario.senheiro === 'REAPROVEITADA' ? formulario.senheiro : '')
+    ? (reaproveitamento.solicitado ? 'REAPROVEITADA' : '')
     : (formulario.senheiro === 'REAPROVEITADA' ? '' : formulario.senheiro);
   const [senheiros, setSenheiros] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -51,6 +54,7 @@ export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }
 
   function alterar(evento) {
     const { name, value } = evento.target;
+    if (['chassi', 'marca'].includes(name)) setReaproveitamento(REAPROVEITAMENTO_INICIAL);
     setFormulario(atual => {
       const proximo = { ...atual, [name]: name === 'ano' ? value : value.trimStart().toUpperCase() };
       if (name === 'senheiro' && !atual.marca.trim()) {
@@ -69,9 +73,10 @@ export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }
       const resposta = await corrigirDadosPedido(token, pedido.id, {
         ...formulario,
         senheiro: senheiroSelecionado,
+        ...(emBanco ? { justificativa_reaproveitamento: reaproveitamento } : {}),
         ano: Number(formulario.ano)
       });
-      if (resposta.processamento?.status === 'AGUARDANDO_DADOS') {
+      if (resposta.processamento?.status === 'AGUARDANDO_DADOS' && !resposta.processamento.apenas_salvo) {
         setErro(resposta.processamento.mensagem || 'A consulta não aceitou os dados. Confira o chassi e tente novamente.');
         return;
       }
@@ -107,12 +112,14 @@ export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }
 
         <form onSubmit={enviar}>
           {(erro || erroConsulta) && <div className="vault-error" role="alert">{erro || erroConsulta}</div>}
-          {emBanco && <p className="order-senha-em-banco" role="status">SENHA EM BANCO DE DADOS</p>}
+          {emBanco && <ConfirmarReaproveitamento dados={reaproveitamento} aoAlterar={setReaproveitamento} />}
           <div className="gm-result-summary">
             <CarFront size={22} />
             <div>
               <strong>Revise os dados rejeitados pela API</strong>
-              <span>Ao salvar, a consulta será processada novamente.</span>
+              <span>{pedido.status === 'EM_CONSULTA' && !emBanco
+                ? 'Ao salvar, a solicitação anterior sem envio será cancelada.'
+                : 'Ao salvar, a consulta será processada novamente.'}</span>
             </div>
           </div>
           <div className="vault-form-grid">
@@ -149,24 +156,27 @@ export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }
                 required
               />
             </label>
-            <label>
+            {!emBanco && <label>
               Senheiro
               <select name="senheiro" required value={senheiroSelecionado} onChange={alterar}
                 disabled={carregando}>
                 <option value="">{carregando ? 'Carregando…' : 'Selecione'}</option>
                 {emBanco ? <option value="REAPROVEITADA">Reaproveitada</option> : senheiros.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
               </select>
-            </label>
+            </label>}
           </div>
           <small className="gm-result-note">
-            A correção e o reprocessamento acontecem na mesma transação.
+            {pedido.status === 'EM_CONSULTA' && !emBanco
+              ? 'O pedido ficará aguardando uma nova consulta.'
+              : 'A correção e o reprocessamento acontecem na mesma transação.'}
           </small>
           <footer>
             <button type="button" className="vault-secondary" onClick={aoFechar} disabled={salvando}>
               Cancelar
             </button>
-            <button type="submit" className="vault-primary" disabled={salvando || carregando || consultando || !senheiroSelecionado}>
-              {salvando ? 'Corrigindo e consultando...' : 'Salvar e consultar novamente'}
+            <button type="submit" className="vault-primary" disabled={salvando || carregando || consultando || !senheiroSelecionado ||
+              (emBanco && !podeProsseguirReaproveitamento(reaproveitamento))}>
+              {salvando ? 'Corrigindo e consultando...' : pedido.status === 'EM_CONSULTA' && !emBanco ? 'Salvar correção' : 'Salvar e consultar novamente'}
             </button>
           </footer>
         </form>
