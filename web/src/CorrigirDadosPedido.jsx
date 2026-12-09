@@ -1,16 +1,38 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CarFront, X } from 'lucide-react';
-import { corrigirDadosPedido } from './api';
+import { acessarCamposPedido, corrigirDadosPedido } from './api';
 
 export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }) {
   const [formulario, setFormulario] = useState({
     chassi: pedido.chassi || '',
     marca: pedido.marca || 'GM',
     modelo: pedido.modelo || '',
-    ano: pedido.ano || ''
+    ano: pedido.ano || '',
+    senheiro: String(pedido.campos_operacionais?.senheiro?.id ?? '')
   });
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
+
+  const [senheiros, setSenheiros] = useState([]);
+  const [carregando, setCarregando] = useState(true);
+
+  useEffect(() => {
+    let ativo = true;
+    acessarCamposPedido(token, 'opcoes').then(resposta => {
+      if (!ativo) return;
+      const elegiveis = new Set((resposta.vinculos || [])
+        .filter(vinculo => Number(vinculo.servico_id) === Number(pedido.servico_id))
+        .map(vinculo => Number(vinculo.fornecedor_id)));
+      const opcoes = (resposta.dados || []).filter(item => item.tipo === 'senheiro' && elegiveis.has(Number(item.id)));
+      setSenheiros(opcoes);
+      if (!opcoes.length) setErro('Nenhum senheiro ativo está vinculado a este serviço.');
+    }).catch(falha => {
+      if (ativo) setErro(falha.message);
+    }).finally(() => {
+      if (ativo) setCarregando(false);
+    });
+    return () => { ativo = false; };
+  }, [token, pedido.servico_id]);
 
   function alterar(evento) {
     const { name, value } = evento.target;
@@ -25,10 +47,18 @@ export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }
     setSalvando(true);
     setErro('');
     try {
-      await corrigirDadosPedido(token, pedido.id, {
+      const resposta = await corrigirDadosPedido(token, pedido.id, {
         ...formulario,
         ano: Number(formulario.ano)
       });
+      if (resposta.processamento?.status === 'AGUARDANDO_DADOS') {
+        setErro(resposta.processamento.mensagem || 'A consulta não aceitou os dados. Confira o chassi e tente novamente.');
+        return;
+      }
+      if (resposta.processamento?.status === 'ABERTO') {
+        setErro('Os dados foram salvos. A consulta segue pendente. Confira o motivo no histórico.');
+        return;
+      }
       aoSalvo();
     } catch (falha) {
       setErro(falha.message);
@@ -97,6 +127,14 @@ export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }
                 required
               />
             </label>
+            <label>
+              Senheiro
+              <select name="senheiro" required value={formulario.senheiro} onChange={alterar}
+                disabled={carregando}>
+                <option value="">{carregando ? 'Carregando…' : 'Selecione'}</option>
+                {senheiros.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
+              </select>
+            </label>
           </div>
           <small className="gm-result-note">
             A correção e o reprocessamento acontecem na mesma transação.
@@ -105,7 +143,7 @@ export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }
             <button type="button" className="vault-secondary" onClick={aoFechar} disabled={salvando}>
               Cancelar
             </button>
-            <button type="submit" className="vault-primary" disabled={salvando}>
+            <button type="submit" className="vault-primary" disabled={salvando || carregando || !senheiros.length}>
               {salvando ? 'Corrigindo e consultando...' : 'Salvar e consultar novamente'}
             </button>
           </footer>

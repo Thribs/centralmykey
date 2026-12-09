@@ -286,7 +286,7 @@ function DetalhePedido({
                   <Pencil size={17} /> Editar pedido
                 </button>
               )}
-              {podeEditar && pedido.status === 'AGUARDANDO_DADOS' && (
+              {podeEditar && (pedido.status === 'AGUARDANDO_DADOS' || Number(pedido.corrigivel_apos_falha) === 1) && (
                 <button
                   type="button"
                   className="order-payment-button"
@@ -639,8 +639,13 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
     setProcessando('Consultando novamente a API Joel Pires...');
     setErro('');
     try {
-      await reprocessarPedido(token, pedido.id);
+      const resposta = await reprocessarPedido(token, pedido.id);
       await abrirPedido(pedido.id);
+      if (resposta.processamento?.status === 'AGUARDANDO_DADOS') {
+        setErro('A consulta encontrou dados inválidos ou divergentes. Use Corrigir dados.');
+      } else if (resposta.processamento?.status === 'ABERTO') {
+        setErro('A consulta continua pendente. Confira o motivo no histórico do pedido.');
+      }
       setAtualizacao(valor => valor + 1);
     } catch (error) {
       setErro(error.message);

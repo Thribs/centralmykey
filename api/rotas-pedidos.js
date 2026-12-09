@@ -1,4 +1,4 @@
-const { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido } = require('./campos-pedido');
+const { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha } = require('./campos-pedido');
 const {
   buscarSenhaNoBanco,
   normalizarChassi
@@ -177,6 +177,12 @@ module.exports = function (app, pool) {
       } catch (erro) {
         await connection.rollback();
         return res.status(400).json({ ok: false, error: erro.message });
+      }
+
+      const erroDadosSenha = validarDadosObrigatoriosSenha(servico, chassiNormalizado, campos);
+      if (erroDadosSenha) {
+        await connection.rollback();
+        return res.status(400).json({ ok: false, error: erroDadosSenha });
       }
 
       if (servico.exige_placa && !placaInformada) {
@@ -979,7 +985,12 @@ if (bancoProprio.length) {
         await connection.beginTransaction();
         const [[pedido]] = await connection.query(
           `SELECT p.id, p.protocolo, p.status, p.chassi, p.marca, p.modelo,
-                  p.ano, s.codigo AS codigo_servico
+                  p.ano, p.servico_id, p.campos_operacionais, p.fornecedor_id, p.origem_id,
+                  s.codigo AS codigo_servico,
+                  EXISTS(SELECT 1 FROM pedido_historico h WHERE h.pedido_id = p.id
+                    AND h.tipo = 'MONTADORA_API_NAO_CONFIGURADA') AS falha_montadora,
+                  EXISTS(SELECT 1 FROM lancamentos_financeiros lf WHERE lf.pedido_senha_id = p.id
+                    AND lf.tipo = 'RECEITA' AND lf.status = 'RECEBIDO') AS pagamento_registrado
              FROM pedidos_senha p
              INNER JOIN servicos s ON s.id = p.servico_id
             WHERE p.id = ?
@@ -999,7 +1010,9 @@ if (bancoProprio.length) {
             error: 'A correção automática está disponível somente para senha GM'
           });
         }
-        if (pedido.status !== 'AGUARDANDO_DADOS') {
+        const abertoComFalha = pedido.status === 'ABERTO' && pedido.falha_montadora &&
+          pedido.pagamento_registrado && !pedido.fornecedor_id && !pedido.origem_id;
+        if (pedido.status !== 'AGUARDANDO_DADOS' && !abertoComFalha) {
           await connection.rollback();
           return res.status(409).json({
             ok: false,
@@ -1007,19 +1020,28 @@ if (bancoProprio.length) {
             error: `Pedido no status ${pedido.status} não aceita correção de dados`
           });
         }
+        const camposAtuais = objetoResultado(pedido.campos_operacionais);
+        const senheiroId = req.body?.senheiro || camposAtuais.senheiro?.id;
+        const camposSenheiro = await resolverCamposPedido(connection, { senheiro: senheiroId }, pedido.servico_id);
+        const erroDadosSenha = validarDadosObrigatoriosSenha({ codigo: pedido.codigo_servico }, chassi, camposSenheiro);
+        if (erroDadosSenha) {
+          await connection.rollback();
+          return res.status(400).json({ ok: false, error: erroDadosSenha });
+        }
+        const campos = { ...camposAtuais, ...camposSenheiro };
         const antes = {
           chassi: pedido.chassi,
           marca: pedido.marca,
           modelo: pedido.modelo,
           ano: pedido.ano
         };
-        const depois = { chassi, marca, modelo, ano };
+        const depois = { chassi, marca, modelo, ano, senheiro: campos.senheiro };
         await connection.query(
           `UPDATE pedidos_senha
-              SET chassi = ?, marca = ?, modelo = ?, ano = ?,
+              SET chassi = ?, marca = ?, modelo = ?, ano = ?, campos_operacionais = ?,
                   fornecedor_id = NULL, origem_id = NULL, custo = 0
             WHERE id = ?`,
-          [chassi, marca, modelo, ano, pedido.id]
+          [chassi, marca, modelo, ano, JSON.stringify(campos), pedido.id]
         );
         await connection.query(
           `INSERT INTO pedido_historico
@@ -1086,7 +1108,7 @@ if (bancoProprio.length) {
       await connection.beginTransaction();
 
       const [pedidos] = await connection.query(
-        `SELECT p.id, p.protocolo, p.status, s.codigo AS codigo_servico
+        `SELECT p.id, p.protocolo, p.status, p.chassi, p.campos_operacionais, s.codigo AS codigo_servico
            FROM pedidos_senha p
            INNER JOIN servicos s ON s.id = p.servico_id
           WHERE p.id = ? LIMIT 1 FOR UPDATE`,
@@ -1113,6 +1135,14 @@ if (bancoProprio.length) {
           ok: false,
           error: `Pedido no status ${pedido.status} não pode ser reprocessado`
         });
+      }
+
+      const erroDadosSenha = validarDadosObrigatoriosSenha(
+        { codigo: pedido.codigo_servico }, pedido.chassi, objetoResultado(pedido.campos_operacionais)
+      );
+      if (erroDadosSenha) {
+        await connection.rollback();
+        return res.status(400).json({ ok: false, error: erroDadosSenha + ' Use Corrigir dados.' });
       }
 
       const processamento = await processarPedidoPago(
@@ -2034,6 +2064,9 @@ if (bancoProprio.length) {
       const campos = await resolverCamposPedido(connection, campos_operacionais, servicoId);
       if (!campos) return res.status(409).json({ ok: false, error: 'Uma opção do pedido é inválida ou está inativa.' });
 
+      const erroDadosSenha = validarDadosObrigatoriosSenha(servico, chassi, campos);
+      if (erroDadosSenha) return res.status(400).json({ ok: false, error: erroDadosSenha });
+
       const alterarPreco = Number(pedido.cliente_id) !== clienteId || Number(pedido.servico_id) !== servicoId;
       const dados = {
         cliente_id: clienteId,
@@ -2122,7 +2155,13 @@ if (bancoProprio.length) {
            u.nome AS atendente,
            p.criado_em,
            p.atualizado_em,
-           p.concluido_em
+           p.concluido_em,
+           (p.status = 'ABERTO' AND s.codigo = 'GM_SENHA' AND p.fornecedor_id IS NULL
+             AND p.origem_id IS NULL AND EXISTS(SELECT 1 FROM pedido_historico h
+               WHERE h.pedido_id = p.id AND h.tipo = 'MONTADORA_API_NAO_CONFIGURADA')
+             AND EXISTS(SELECT 1 FROM lancamentos_financeiros lf
+               WHERE lf.pedido_senha_id = p.id AND lf.tipo = 'RECEITA' AND lf.status = 'RECEBIDO'))
+               AS corrigivel_apos_falha
          FROM pedidos_senha p
          INNER JOIN clientes c
            ON c.id = p.cliente_id

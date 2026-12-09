@@ -44,6 +44,16 @@ async function resolverCamposPedido(connection, campos = {}, servicoId) {
   return nomes;
 }
 
+function validarDadosObrigatoriosSenha(servico, chassi, campos) {
+  if (servico?.categoria !== 'SENHA' && servico?.codigo !== 'GM_SENHA') return null;
+  if (!chassi) return 'Informe o chassi para o pedido de senha.';
+  if (servico.codigo === 'GM_SENHA' && !/^(?:[A-Z0-9]{8}|[A-Z0-9]{17})$/i.test(chassi)) {
+    return 'Para senha GM, informe o chassi completo (17 caracteres) ou os 8 últimos.';
+  }
+  if (!campos?.senheiro?.id) return 'Selecione um senheiro vinculado ao serviço.';
+  return null;
+}
+
 async function gravarCamposPedido(connection, id, campos) {
   const [[sequencia]] = await connection.query(
     'SELECT proximo FROM sequencia_sku_pedido WHERE id = 1 FOR UPDATE'
@@ -175,4 +185,4 @@ function registrarRotasCamposPedido(app, pool) {
   });
 }
 
-module.exports = { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido };
+module.exports = { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha };

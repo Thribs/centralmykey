@@ -1,3 +1,4 @@
+const { validarDadosObrigatoriosSenha } = require('./campos-pedido');
 const processarPedidoPago = require('./processar-pedido-pago');
 const {
   sincronizarAtendimentoAposPagamento
@@ -322,7 +323,8 @@ module.exports = function (app, pool) {
              p.cliente_id,
              p.valor_venda,
              p.moeda,
-             p.status,
+             p.status, p.chassi, p.campos_operacionais,
+             s.codigo AS codigo_servico, s.categoria,
              c.nome AS cliente,
              s.nome AS servico
            FROM pedidos_senha p
@@ -414,6 +416,16 @@ module.exports = function (app, pool) {
             error: 'Pedido nao esta aguardando pagamento',
             status_atual: pedido.status
           });
+        }
+
+        const campos = typeof pedido.campos_operacionais === 'string'
+          ? JSON.parse(pedido.campos_operacionais) : pedido.campos_operacionais;
+        const erroDadosSenha = validarDadosObrigatoriosSenha(
+          { codigo: pedido.codigo_servico, categoria: pedido.categoria }, pedido.chassi, campos
+        );
+        if (erroDadosSenha) {
+          await connection.rollback();
+          return res.status(400).json({ ok: false, error: erroDadosSenha + ' Edite o pedido antes de confirmar.' });
         }
 
         const valor = Number(pedido.valor_venda);

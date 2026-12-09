@@ -120,7 +120,7 @@ async function executar() {
       return pedido.insertId;
     }
 
-    const pedidoId = await criarPedido('CORRIGIR', 'AGUARDANDO_DADOS');
+    const pedidoAguardandoDados = await criarPedido('CORRIGIR', 'AGUARDANDO_DADOS');
     const pedidoAberto = await criarPedido('ABERTO', 'ABERTO');
     const api = await iniciarApi(connection, usuario);
     servidor = api.servidor;
@@ -138,7 +138,14 @@ async function executar() {
       };
     };
 
+    const [[senheiro]] = await connection.query(
+      `SELECT f.id FROM fornecedor_servicos fs JOIN fornecedores f ON f.id = fs.fornecedor_id
+        WHERE fs.codigo_servico = 'GM_SENHA' AND fs.ativo = 1 AND f.ativo = 1
+          AND f.categoria_fornecedor = 'SERVICOS' LIMIT 1`
+    );
+    assert.ok(senheiro, 'Cadastre um senheiro ativo para o serviço de teste');
     const dados = {
+      senheiro: senheiro.id,
       chassi: chassiCorrigido.toLowerCase(),
       marca: 'gm',
       modelo: 'onix',
@@ -150,6 +157,22 @@ async function executar() {
     );
     assert.strictEqual(estadoInvalido.resposta.status, 409);
     assert.strictEqual(estadoInvalido.corpo.codigo, 'PEDIDO_NAO_AGUARDA_DADOS');
+
+    const abertoComFalha = process.argv.includes('--aberto-com-falha');
+    if (abertoComFalha) {
+      await connection.query(
+        `INSERT INTO lancamentos_financeiros
+          (tipo, cliente_id, pedido_senha_id, descricao, valor, moeda, data_competencia, status, origem, criado_por)
+         VALUES ('RECEITA', ?, ?, 'Teste transacional', 50, 'BRL', CURDATE(), 'RECEBIDO', 'CONFIRMACAO_MANUAL', ?)`,
+        [cliente.id, pedidoAberto, usuario.id]
+      );
+      await connection.query(
+        `INSERT INTO pedido_historico (pedido_id, usuario_id, tipo, descricao)
+         VALUES (?, ?, 'MONTADORA_API_NAO_CONFIGURADA', 'Falha simulada de montadora')`,
+        [pedidoAberto, usuario.id]
+      );
+    }
+    const pedidoId = abertoComFalha ? pedidoAberto : pedidoAguardandoDados;
 
     const chassiInvalido = await postar(
       `${api.url}/api/pedidos/${pedidoId}/corrigir-dados`,

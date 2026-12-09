@@ -313,6 +313,9 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
   const servicoSelecionado = servicos.find(
     item => String(item.id) === String(formulario.servico_id)
   ) || null;
+  const pedidoDeSenha = servicoSelecionado?.categoria === 'SENHA' || servicoSelecionado?.codigo === 'GM_SENHA';
+  const exigeChassi = pedidoDeSenha || Boolean(Number(servicoSelecionado?.exige_chassi));
+  const chassi = formulario.chassi.trim().replace(/[^a-z0-9]/gi, '');
   const exigeDocumento = Boolean(Number(servicoSelecionado?.exige_documento));
   const documentoClienteAusente = exigeDocumento && compradorEhCliente &&
     clienteSelecionado && !clienteSelecionado.cpf && !clienteSelecionado.cnpj &&
@@ -324,7 +327,9 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
     : !compradorEhCliente && !formulario.comprador_nome.trim() ? 'Informe o nome do comprador.'
     : !compradorEhCliente && exigeDocumento && !formulario.comprador_documento.trim() ? 'Informe o documento do comprador.'
     : !pagadorEhComprador && !formulario.pagador_nome.trim() ? 'Informe o nome do pagador.'
-    : Number(servicoSelecionado.exige_chassi) && formulario.chassi.trim().length < 8 ? 'Informe o chassi (pelo menos 8 caracteres).'
+    : exigeChassi && chassi.length < 8 ? 'Informe o chassi (pelo menos 8 caracteres).'
+    : servicoSelecionado.codigo === 'GM_SENHA' && ![8, 17].includes(chassi.length) ? 'Para senha GM, informe o chassi completo ou os 8 últimos caracteres.'
+    : pedidoDeSenha && !formulario.senheiro ? 'Selecione um senheiro para o serviço de senha.'
     : Number(servicoSelecionado.exige_placa) && !formulario.placa.trim() ? 'Informe a placa para consulta.'
     : '';
 
@@ -372,7 +377,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
         proximo.senheiro = '';
         const servico = servicos.find(item => String(item.id) === String(value));
         if (!Number(servico?.exige_placa)) proximo.placa = '';
-        if (!Number(servico?.exige_chassi)) proximo.chassi = '';
+        if (servico?.categoria !== 'SENHA' && servico?.codigo !== 'GM_SENHA' && !Number(servico?.exige_chassi)) proximo.chassi = '';
       }
       return proximo;
     });
@@ -517,9 +522,9 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
     }
   }
 
-  function seletorOperacional(tipo, rotulo) {
+  function seletorOperacional(tipo, rotulo, obrigatorio = false) {
     return <label>{rotulo}
-      <select name={tipo} value={formulario[tipo]} onChange={alterar}>
+      <select name={tipo} value={formulario[tipo]} onChange={alterar} required={obrigatorio}>
         <option value="">Selecione</option>
         {opcoesPedido.filter(item => item.tipo === tipo && (tipo !== 'senheiro' ||
           vinculosSenheiros.some(vinculo => String(vinculo.servico_id) === formulario.servico_id &&
@@ -689,7 +694,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
               </div>}
 
               {servicoSelecionado && <>
-                {Boolean(Number(servicoSelecionado.exige_chassi)) && <label>
+                {exigeChassi && <label>
                   Chassi<input name="chassi" value={formulario.chassi} onChange={alterar} minLength="8" maxLength="30" required />
                 </label>}
                 {Boolean(Number(servicoSelecionado.exige_placa)) && <label>
@@ -699,7 +704,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
                 <label>Marca<input name="marca" value={formulario.marca} onChange={alterar} /></label>
                 <label>Modelo<input name="modelo" value={formulario.modelo} onChange={alterar} /></label>
                 <label>Ano<input type="number" name="ano" value={formulario.ano} onChange={alterar} min="1900" max="2100" /></label>
-                {seletorOperacional('senheiro', 'Senheiro')}
+                {seletorOperacional('senheiro', pedidoDeSenha ? 'Senheiro *' : 'Senheiro', pedidoDeSenha)}
               </>}
             </div>
           )}

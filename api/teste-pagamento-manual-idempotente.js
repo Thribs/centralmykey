@@ -196,6 +196,14 @@ async function executar() {
       ...(emLote ? { lote: true } : {})
     };
 
+    const semSenheiro = await postPagamento(global.fetch, api.url, pedidoId, dadosPagamento);
+    assert.strictEqual(semSenheiro.status, 400);
+    assert.match(semSenheiro.corpo.error, /senheiro/i);
+    await connection.query(
+      'UPDATE pedidos_senha SET campos_operacionais = ? WHERE id = ?',
+      [JSON.stringify({ senheiro: { id: 1, nome: 'Senheiro simulado' } }), pedidoId]
+    );
+
     const primeira = await postPagamento(
       global.fetch,
       api.url,
