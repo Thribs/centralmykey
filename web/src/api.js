@@ -268,8 +268,8 @@ export async function transferirAtendimento(
   return lerResposta(resposta);
 }
 
-export async function buscarResumoPedidos(token, { dataInicio, dataFim } = {}) {
-  const parametros = new URLSearchParams({ periodo: 'todos' });
+export async function buscarResumoPedidos(token, { periodo, dataInicio, dataFim } = {}) {
+  const parametros = new URLSearchParams({ periodo: periodo === 'hoje' ? 'hoje' : 'todos' });
   if (dataInicio) parametros.set('data_inicio', dataInicio);
   if (dataFim) parametros.set('data_fim', dataFim);
   const resposta = await requisitar(
@@ -302,6 +302,7 @@ export async function listarFilaPedidos(token, filtros = {}) {
     parametros.set('cliente_id', filtros.clienteId);
   }
 
+  if (filtros.periodo === 'hoje') parametros.set('periodo', 'hoje');
   if (filtros.dataInicio) parametros.set('data_inicio', filtros.dataInicio);
   if (filtros.dataFim) parametros.set('data_fim', filtros.dataFim);
 

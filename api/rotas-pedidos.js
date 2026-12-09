@@ -59,6 +59,7 @@ const PEDIDO_AGUARDANDO_NOVA_CONSULTA = `(p.status = 'AGUARDANDO_DADOS'
       AND h.descricao = 'Dados corrigidos e solicitação anterior cancelada antes do envio'))
     FROM pedido_historico h WHERE h.pedido_id = p.id ORDER BY h.id DESC LIMIT 1), 0))`;
 
+const FILTRO_PEDIDOS_HOJE = 'p.criado_em >= CURDATE() AND p.criado_em < CURDATE() + INTERVAL 1 DAY';
 const FILTRO_PERIODO_PEDIDOS = 'p.criado_em >= ? AND p.criado_em < DATE_ADD(?, INTERVAL 1 DAY)';
 
 function obterPeriodoPedidos(query) {
@@ -2398,7 +2399,7 @@ if (bancoProprio.length) {
     const where = {
       PERIODO: `WHERE ${FILTRO_PERIODO_PEDIDOS}`,
       TODOS: '',
-      HOJE: 'WHERE p.criado_em >= CURDATE() AND p.criado_em < CURDATE() + INTERVAL 1 DAY'
+      HOJE: `WHERE ${FILTRO_PEDIDOS_HOJE}`
     }[periodo];
 
     try {
@@ -2623,6 +2624,8 @@ if (bancoProprio.length) {
       if (datas.length) {
         filtros.push(FILTRO_PERIODO_PEDIDOS);
         parametros.push(...datas);
+      } else if (req.query.periodo === 'hoje') {
+        filtros.push(FILTRO_PEDIDOS_HOJE);
       }
 
       const nomeUsuario = `COALESCE(NULLIF(NULLIF(p.campos_operacionais->>'$.vendedor.nome', 'null'), ''), u.nome)`;

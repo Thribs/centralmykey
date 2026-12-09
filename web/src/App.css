@@ -5606,7 +5606,7 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 
 .order-filter-grid {
   display: grid;
-  grid-template-columns: minmax(190px, 2fr) minmax(130px, 1fr) repeat(2, minmax(122px, 1fr)) auto;
+  grid-template-columns: minmax(190px, 2fr) minmax(130px, 1fr);
   align-items: end;
   gap: 8px;
 }
@@ -5810,4 +5810,14 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 
 .central-configuracoes > .page-heading-copy {
   margin-bottom: 8px;
+}
+
+.order-filter-grid.orders-period {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.orders-period > label {
+  flex: 0 1 170px;
 }

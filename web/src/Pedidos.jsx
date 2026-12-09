@@ -541,6 +541,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   const [erroFiltros, setErroFiltros] = useState('');
   const [envioSenheiroPausado, setEnvioSenheiroPausado] = useState(false);
   const [filtrosPedido, setFiltrosPedido] = useState({});
+  const [periodo, setPeriodo] = useState('todos');
   const [dataInicio, setDataInicio] = useState('');
   const [dataFim, setDataFim] = useState('');
   const periodoInvalido = Boolean(dataInicio && dataFim && dataInicio > dataFim);
@@ -597,11 +598,12 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
     const atraso = setTimeout(async () => {
       try {
         const [dadosResumo, dadosFila] = await Promise.all([
-          buscarResumoPedidos(token, { dataInicio, dataFim }),
+          buscarResumoPedidos(token, { periodo, dataInicio, dataFim }),
           listarFilaPedidos(token, {
             status,
             busca: busca.trim(),
             ...filtrosPedido,
+            periodo,
             dataInicio,
             dataFim,
             pagina,
@@ -629,7 +631,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
       ativo = false;
       clearTimeout(atraso);
     };
-  }, [token, status, busca, filtrosPedido, dataInicio, dataFim, periodoInvalido, pagina, atualizacao]);
+  }, [token, status, busca, filtrosPedido, periodo, dataInicio, dataFim, periodoInvalido, pagina, atualizacao]);
 
   useEffect(() => {
     let ativo = true;
@@ -792,7 +794,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   const indicadores = resumo?.indicadores || {};
 
   const cards = [
-    [dataInicio || dataFim ? 'Total no período' : 'Total geral', carregando ? '…' : indicadores.total || 0, KeyRound, 'blue'],
+    [periodo === 'hoje' ? 'Total hoje' : dataInicio || dataFim ? 'Total no período' : 'Total geral', carregando ? '…' : indicadores.total || 0, KeyRound, 'blue'],
     ['Em consulta', indicadores.em_consulta || 0, Search, 'purple'],
     ['Reprocessamento GM', indicadores.aguardando_reprocessamento_gm || 0, ShieldX, 'red'],
     ['Aguardando envio', indicadores.aguardando_envio_fornecedor || 0, Truck, 'orange'],
@@ -835,6 +837,35 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
 
       {erro && <div className="orders-error">{erro}</div>}
 
+      <div className="order-filter-grid orders-period">
+        <label>Período dos pedidos
+          <select value={periodo} onChange={evento => mudarFiltro(() => {
+            setPeriodo(evento.target.value);
+            setDataInicio('');
+            setDataFim('');
+          })}>
+            <option value="todos">Todos os dias</option>
+            <option value="hoje">Somente hoje</option>
+            <option value="personalizado">Selecionar período</option>
+          </select>
+        </label>
+        {periodo === 'personalizado' && (
+          <>
+            <label>Data inicial
+              <input type="date" min="1000-01-01" max="9999-12-30" value={dataInicio}
+                onChange={evento => mudarFiltro(() => setDataInicio(evento.target.value))} />
+            </label>
+            <label>Data final
+              <input type="date" min="1000-01-01" max="9999-12-30" value={dataFim}
+                onChange={evento => mudarFiltro(() => setDataFim(evento.target.value))} />
+            </label>
+          </>
+        )}
+      </div>
+      {periodoInvalido && <p className="orders-error" role="alert">
+        A data final deve ser igual ou posterior à inicial.
+      </p>}
+
       <section className="orders-metrics">
         {cards.map(([nome, valor, Icone, cor]) => (
           <article key={nome}>
@@ -861,24 +892,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                 ))}
               </select>
             </label>
-            <label>Data inicial
-              <input type="date" min="1000-01-01" max="9999-12-30" value={dataInicio}
-                onChange={evento => mudarFiltro(() => setDataInicio(evento.target.value))} />
-            </label>
-            <label>Data final
-              <input type="date" min="1000-01-01" max="9999-12-30" value={dataFim}
-                onChange={evento => mudarFiltro(() => setDataFim(evento.target.value))} />
-            </label>
-            <button className="order-filter-reset" type="button"
-              onClick={() => mudarFiltro(() => {
-                setDataInicio('');
-                setDataFim('');
-                setAtualizacao(valor => valor + 1);
-              })}>Todos os dias</button>
           </div>
-          {periodoInvalido && <p className="orders-error" role="alert">
-            A data final deve ser igual ou posterior à inicial.
-          </p>}
           <div className="order-filter-meta">
             <div className="order-filter-grid order-filter-extra">
               {Object.entries({
