@@ -528,8 +528,9 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
     .map(pedido => pedidosAtuais.get(pedido.id) || pedido)
     .filter(pedido => pedido.status === 'AGUARDANDO_PAGAMENTO');
   const quantidadeNoLote = Math.min(elegiveisSelecionados.length, LIMITE_LOTE);
-  const marcadosPagina = pedidos.filter(pedido => selecionados[pedido.id]).length;
-  const paginaMarcada = marcadosPagina > 0 && marcadosPagina === pedidos.length;
+  const elegiveisPagina = pedidos.filter(pedido => pedido.status === 'AGUARDANDO_PAGAMENTO');
+  const marcadosPagina = elegiveisPagina.filter(pedido => selecionados[pedido.id]).length;
+  const paginaMarcada = marcadosPagina > 0 && marcadosPagina === elegiveisPagina.length;
 
   function selecionarPedidos(itens, marcado) {
     setSelecionados(atual => {
@@ -845,8 +846,8 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                 ref={campo => {
                   if (campo) campo.indeterminate = marcadosPagina > 0 && !paginaMarcada;
                 }}
-                disabled={carregando || !pedidos.length}
-                onChange={() => selecionarPedidos(pedidos, !paginaMarcada)} />
+                disabled={carregando || !elegiveisPagina.length}
+                onChange={() => selecionarPedidos(elegiveisPagina, !paginaMarcada)} />
               Marcar página
             </label>
             <button className="order-batch-confirm" type="button" disabled={!quantidadeNoLote}
@@ -891,7 +892,9 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                         {podeAprovarPagamento && (
                           <input type="checkbox" className="order-row-checkbox"
                             aria-label={`Selecionar pedido ${pedido.sku ?? pedido.protocolo}`}
-                            checked={Boolean(selecionados[pedido.id])}
+                            checked={pedido.status === 'AGUARDANDO_PAGAMENTO' && Boolean(selecionados[pedido.id])}
+                            disabled={pedido.status !== 'AGUARDANDO_PAGAMENTO'}
+                            title={pedido.status !== 'AGUARDANDO_PAGAMENTO' ? 'Somente pedidos aguardando pagamento' : undefined}
                             onClick={evento => evento.stopPropagation()}
                             onChange={evento => selecionarPedidos([pedido], evento.target.checked)} />
                         )}

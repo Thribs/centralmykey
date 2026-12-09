@@ -162,7 +162,7 @@ async function executar() {
       `INSERT INTO pedidos_senha
          (protocolo, cliente_id, servico_id, chassi, marca, modelo, ano,
           status, valor_venda, custo, moeda, fornecedor_id, origem_id)
-       VALUES (?, ?, ?, ?, 'GM', 'TESTE AUTOMATIZADO', 2026,
+       VALUES (?, ?, ?, ?, 'MARCA FICTÍCIA', 'TESTE AUTOMATIZADO', 2026,
                'AGUARDANDO_PAGAMENTO', ?, 0, 'BRL', NULL, NULL)`,
       [contexto.protocolo, cliente.id, servico.id, contexto.chassi,
         Number(servico.preco_base || 1)]
@@ -179,6 +179,7 @@ async function executar() {
       }
 
       assert.match(String(url), /^https:\/\/mock\.joelpires\.invalid\//);
+      assert.strictEqual(new URL(url).searchParams.get('montadora_id'), '1');
       return respostaHttp(200, [{
         id: contexto.apiSenhaId,
         id_montadora: 1,

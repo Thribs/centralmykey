@@ -1,6 +1,21 @@
 import { useState } from 'react';
 import { confirmarPagamentoManual } from './api';
 
+function mensagemConfirmacao(resposta) {
+  if (resposta.idempotente) return 'Pagamento já confirmado';
+  const processamento = resposta.processamento;
+  if (processamento?.status === 'AGUARDANDO_DADOS') {
+    return 'Pagamento confirmado. Revise os dados do pedido.';
+  }
+  if (processamento?.montadora_nao_configurada) {
+    return 'Pagamento confirmado. Consulta pendente por falta de configuração da montadora.';
+  }
+  if (processamento?.status === 'ABERTO') {
+    return 'Pagamento confirmado. O pedido ainda aguarda processamento.';
+  }
+  return 'Pagamento confirmado';
+}
+
 const MEIOS = {
   PIX: 'PIX', SICOOB: 'Sicoob', PLUGPAY: 'PlugPay', WBUY: 'WBuy',
   CARTAO: 'Cartão', DINHEIRO: 'Dinheiro', TRANSFERENCIA: 'Transferência', OUTRO: 'Outro'
@@ -29,7 +44,7 @@ export default function ConfirmarPagamentosLote({ token, pedidos, aoFechar, aoCo
           referencia_externa: dados[pedido.id].referencia.trim(),
           lote: true
         });
-        retorno.push({ pedido, mensagem: resposta.idempotente ? 'Já confirmado' : 'Confirmado', ok: true });
+        retorno.push({ pedido, mensagem: mensagemConfirmacao(resposta), ok: true });
       } catch (erro) {
         retorno.push({ pedido, mensagem: erro.message, ok: false });
       }

@@ -36,7 +36,7 @@ module.exports = async function processarPedidoPago(connection, pedidoId, usuari
   const consulta = await buscarSenhaFonteVerdade(connection, {
     chassi: pedido.chassi,
     codigoServico: pedido.codigo_servico,
-    marca: pedido.marca || pedido.marca_servico,
+    marca: pedido.codigo_servico === 'GM_SENHA' ? 'GM' : (pedido.marca || pedido.marca_servico),
     modelo: pedido.modelo,
     ano: pedido.ano
   });
