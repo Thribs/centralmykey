@@ -389,10 +389,10 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
     const { name, value } = evento.target;
     if (['chassi', 'servico_id', 'marca'].includes(name)) setReaproveitamento(REAPROVEITAMENTO_INICIAL);
     setFormulario(atual => {
-      const proximo = { ...atual, [name]: value };
+      const proximo = { ...atual, [name]: name === 'chassi' ? value.toUpperCase() : value };
       if (name === 'senheiro' && value && !atual.marca.trim()) {
         const vinculos = vinculosSenheiros.filter(item => String(item.fornecedor_id) === value);
-        const marcas = new Set(vinculos.map(item => String(item.marca || '').trim().toUpperCase()));
+        const marcas = new Set(vinculos.map(item => String(item.marca || '').trim()));
         if (marcas.size === 1 && !marcas.has('')) proximo.marca = [...marcas][0];
       }
       if (name === 'servico_id') {

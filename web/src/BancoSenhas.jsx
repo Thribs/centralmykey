@@ -95,7 +95,7 @@ function ModalSenha({
 
   function alterar(evento) {
     const { name, value } = evento.target;
-    setFormulario(atual => ({ ...atual, [name]: value }));
+    setFormulario(atual => ({ ...atual, [name]: name === 'chassi' ? value.toUpperCase() : value }));
   }
 
   function enviar(evento) {
@@ -399,7 +399,7 @@ export default function BancoSenhas({ permissoes = [] }) {
     setPagina(1);
 
     if (acessoCompleto) {
-      setFiltroBusca(termo);
+      setFiltroBusca(busca.trim());
       return;
     }
 

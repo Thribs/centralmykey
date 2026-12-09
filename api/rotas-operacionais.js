@@ -1,3 +1,4 @@
+const { padraoBuscaTextual, buscaTextualSql } = require('./busca-textual');
 const { CODIGOS_SERVICOS_IMPLEMENTADOS } = require('./servicos-implementados');
 const { inserirFornecedor, identidadeFornecedor, validarIdentidade } = require('./cadastro-fornecedor');
 
@@ -281,17 +282,17 @@ module.exports = function(app, pool) {
         if (busca) {
           const termo = `%${busca}%`;
           filtros.push(`(
-            UPPER(bs.chassi) LIKE ?
-            OR UPPER(bs.placa) LIKE ?
-            OR UPPER(bs.marca) LIKE ?
-            OR UPPER(bs.modelo) LIKE ?
+            ${buscaTextualSql('UPPER(bs.chassi)')} LIKE ?
+            OR ${buscaTextualSql('UPPER(bs.placa)')} LIKE ?
+            OR ${buscaTextualSql('UPPER(bs.marca)')} LIKE ?
+            OR ${buscaTextualSql('UPPER(bs.modelo)')} LIKE ?
             OR UPPER(bs.codigo_mecanico) LIKE ?
             OR UPPER(bs.codigo_radio) LIKE ?
             OR UPPER(bs.codigo_imobilizador) LIKE ?
             OR UPPER(bs.codigo_alarme) LIKE ?
           )`);
           parametros.push(
-            termo, termo, termo, termo,
+            ...Array(4).fill(padraoBuscaTextual(busca)),
             termo, termo, termo, termo
           );
         }

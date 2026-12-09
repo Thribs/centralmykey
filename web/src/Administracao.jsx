@@ -1,3 +1,4 @@
+import { correspondeBuscaTextual } from './buscaTextual';
 import { SequenciaSkuPedido } from './CamposPedido';
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -323,9 +324,7 @@ export function Usuarios({ permissoes: permissoesSessao = [] }) {
 
   const filtrados = usuarios.filter(usuario =>
     [usuario.nome, usuario.login, usuario.email, usuario.perfil]
-      .some(valor => String(valor || '').toLowerCase().includes(
-        busca.toLowerCase()
-      ))
+      .some(valor => correspondeBuscaTextual(valor, busca))
   );
 
   async function salvarUsuario(form) {
@@ -1469,7 +1468,7 @@ function Parametros({ permissoes: permissoesSessao = [] }) {
 
   const filtrados = dados.filter(item =>
     [item.chave, item.descricao].some(conteudo =>
-      String(conteudo || '').toLowerCase().includes(busca.toLowerCase())
+      correspondeBuscaTextual(conteudo, busca)
     )
   );
 

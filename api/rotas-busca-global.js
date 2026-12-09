@@ -1,3 +1,4 @@
+const { padraoBuscaTextual, buscaTextualSql } = require('./busca-textual');
 'use strict';
 
 function escaparLike(valor) {
@@ -29,6 +30,7 @@ module.exports = function registrarRotasBuscaGlobal(app, pool) {
       const permissoes = new Set(linhasPermissao.map(item => item.codigo));
       const termo = `%${escaparLike(termoInformado)}%`;
       const numeros = termoInformado.replace(/\D/g, '');
+      const padrao = padraoBuscaTextual(termoInformado);
       const resultados = [];
 
       if (permissoes.has('PEDIDOS_SENHAS')) {
@@ -38,14 +40,14 @@ module.exports = function registrarRotasBuscaGlobal(app, pool) {
             FROM pedidos_senha p
             INNER JOIN clientes c ON c.id = p.cliente_id
             INNER JOIN servicos s ON s.id = p.servico_id
-           WHERE p.protocolo LIKE ?
-              OR p.placa LIKE ?
-              OR p.chassi LIKE ?
-              OR c.nome LIKE ?
-              OR s.nome LIKE ?
+           WHERE ${buscaTextualSql('p.protocolo')} LIKE ?
+              OR ${buscaTextualSql('p.placa')} LIKE ?
+              OR ${buscaTextualSql('p.chassi')} LIKE ?
+              OR ${buscaTextualSql('c.nome')} LIKE ?
+              OR ${buscaTextualSql('s.nome')} LIKE ?
            ORDER BY p.atualizado_em DESC, p.id DESC
            LIMIT 5
-        `, [termo, termo, termo, termo, termo]);
+        `, [padrao, padrao, padrao, padrao, padrao]);
         resultados.push(...pedidos.map(pedido => ({
           tipo: 'PEDIDO',
           id: Number(pedido.id),
@@ -60,7 +62,7 @@ module.exports = function registrarRotasBuscaGlobal(app, pool) {
       }
 
       if (permissoes.has('CLIENTES')) {
-        const parametros = [termo, termo];
+        const parametros = [padrao, termo];
         const filtrosNumericos = numeros
           ? ' OR c.telefone_normalizado LIKE ? OR c.cpf_normalizado LIKE ? OR c.cnpj_normalizado LIKE ?'
           : '';
@@ -71,7 +73,7 @@ module.exports = function registrarRotasBuscaGlobal(app, pool) {
         const [clientes] = await pool.query(`
           SELECT c.id, c.nome, c.telefone, c.email, c.ativo
             FROM clientes c
-           WHERE c.nome LIKE ? OR c.email LIKE ?${filtrosNumericos}
+           WHERE ${buscaTextualSql('c.nome')} LIKE ? OR c.email LIKE ?${filtrosNumericos}
            ORDER BY c.atualizado_em DESC, c.id DESC
            LIMIT 5
         `, parametros);
@@ -90,11 +92,11 @@ module.exports = function registrarRotasBuscaGlobal(app, pool) {
         const [fornecedores] = await pool.query(`
           SELECT id, nome, contato, telefone, whatsapp, email, ativo
             FROM fornecedores
-           WHERE nome LIKE ? OR contato LIKE ? OR telefone LIKE ?
+           WHERE ${buscaTextualSql('nome')} LIKE ? OR ${buscaTextualSql('contato')} LIKE ? OR telefone LIKE ?
               OR whatsapp LIKE ? OR email LIKE ?
            ORDER BY atualizado_em DESC, id DESC
            LIMIT 5
-        `, [termo, termo, termo, termo, termo]);
+        `, [padrao, padrao, termo, termo, termo]);
         resultados.push(...fornecedores.map(fornecedor => ({
           tipo: 'FORNECEDOR',
           id: Number(fornecedor.id),

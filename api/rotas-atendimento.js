@@ -1,3 +1,4 @@
+const { padraoBuscaTextual, buscaTextualSql } = require('./busca-textual');
 const fs = require('fs');
 const path = require('path');
 const { obterConfiguracaoWhatsapp } = require('./configuracoes-integracoes');
@@ -178,18 +179,18 @@ module.exports = function (app, pool) {
 
           sql += `
             AND (
-              a.protocolo LIKE ?
+              ${buscaTextualSql('a.protocolo')} LIKE ?
               OR a.telefone_normalizado LIKE ?
-              OR c.nome LIKE ?
-              OR a.assunto LIKE ?
+              OR ${buscaTextualSql('c.nome')} LIKE ?
+              OR ${buscaTextualSql('a.assunto')} LIKE ?
             )
           `;
 
           params.push(
-            `%${busca}%`,
-            `%${numeros}%`,
-            `%${busca}%`,
-            `%${busca}%`
+            padraoBuscaTextual(busca),
+            numeros ? `%${numeros}%` : null,
+            padraoBuscaTextual(busca),
+            padraoBuscaTextual(busca)
           );
         }
 

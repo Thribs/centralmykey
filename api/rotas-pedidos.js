@@ -1,3 +1,5 @@
+const { padraoBuscaTextual, buscaTextualSql } = require('./busca-textual');
+const { capitalizarCadastro } = require('./capitalizacao-cadastros');
 const { configuracao: configuracaoComunicacoes } = require('./processar-comunicacoes-outbox');
 const { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha, verificarMarcaSenha, existeSenhaReaproveitavel } = require('./campos-pedido');
 const {
@@ -1004,8 +1006,8 @@ if (bancoProprio.length) {
       } catch (error) {
         return res.status(400).json({ ok: false, error: error.message });
       }
-      const marca = String(req.body?.marca || '').trim().toUpperCase();
-      const modelo = String(req.body?.modelo || '').trim().toUpperCase();
+      const marca = capitalizarCadastro(String(req.body?.marca || ''));
+      const modelo = capitalizarCadastro(String(req.body?.modelo || ''));
       const ano = Number(req.body?.ano);
       const anoMaximo = new Date().getFullYear() + 2;
       if (!chassi || !marca || !modelo || !Number.isInteger(ano) ||
@@ -2067,14 +2069,14 @@ if (bancoProprio.length) {
   app.get('/api/pedidos/clientes-edicao', autenticarToken, exigirPermissao('PEDIDOS_SENHAS', 'visualizar'), async (req, res) => {
     const busca = String(req.query.busca || '').trim().slice(0, 120);
     if (busca.length < 3) return res.json({ ok: true, dados: [] });
-    const termo = '%' + busca.replace(/[!%_]/g, '!$&') + '%';
+    const termo = padraoBuscaTextual(busca);
     const [dados] = await pool.query(
       `SELECT c.id, c.nome, c.nome_fantasia,
               (NULLIF(c.cpf, '') IS NOT NULL OR NULLIF(c.cnpj, '') IS NOT NULL) AS tem_documento,
               (v.status = 'ATIVO' AND (v.proximo_vencimento IS NULL OR v.proximo_vencimento >= CURDATE())) AS vip_elegivel
          FROM clientes c LEFT JOIN cliente_vip v ON v.cliente_id = c.id
         WHERE c.ativo = 1 AND c.tipo_cobranca = 'ANTECIPADO'
-          AND (c.nome LIKE ? ESCAPE '!' OR c.nome_fantasia LIKE ? ESCAPE '!')
+          AND (${buscaTextualSql('c.nome')} LIKE ? ESCAPE '!' OR ${buscaTextualSql('c.nome_fantasia')} LIKE ? ESCAPE '!')
         ORDER BY c.nome, c.id LIMIT 20`, [termo, termo]
     );
     return res.json({ ok: true, dados });
@@ -2650,23 +2652,22 @@ if (bancoProprio.length) {
       for (const [campo, colunas] of Object.entries(filtrosTextuais)) {
         const valor = String(req.query[campo] || (campo === 'usuario' ? req.query.vendedor : '') || '').trim().slice(0, 120);
         if (!valor) continue;
-        const termo = '%' + valor.replace(/[!%_]/g, '!$&') + '%';
-        filtros.push('(' + colunas.map(coluna => coluna + " LIKE ? ESCAPE '!'").join(' OR ') + ')');
+        const termo = padraoBuscaTextual(valor);
+        filtros.push('(' + colunas.map(coluna => buscaTextualSql(coluna) + " LIKE ? ESCAPE '!'").join(' OR ') + ')');
         parametros.push(...colunas.map(() => termo));
       }
 
       if (busca) {
-        const skuBusca = /^(?:SKU\s*)?(\d{1,10})$/i.exec(busca);
+        const termo = padraoBuscaTextual(busca);
+        const skuBusca = /^%(?:SKU)?(\d{1,10})%$/i.exec(termo || "");
         filtros.push(`(
-          p.protocolo LIKE ?
+          ${buscaTextualSql('p.protocolo')} LIKE ?
           ${skuBusca ? 'OR p.sku = ?' : ''}
-          OR p.placa LIKE ?
-          OR p.chassi LIKE ?
-          OR c.nome LIKE ?
-          OR s.nome LIKE ?
+          OR ${buscaTextualSql('p.placa')} LIKE ?
+          OR ${buscaTextualSql('p.chassi')} LIKE ?
+          OR ${buscaTextualSql('c.nome')} LIKE ?
+          OR ${buscaTextualSql('s.nome')} LIKE ?
         )`);
-
-        const termo = `%${busca}%`;
 
         parametros.push(
           termo,

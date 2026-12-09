@@ -41,7 +41,7 @@ export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }
         .map(item => ({
           ...item,
           marcas: [...new Set(vinculos.filter(regra => Number(regra.fornecedor_id) === Number(item.id))
-            .map(regra => String(regra.marca || '').trim().toUpperCase()))]
+            .map(regra => String(regra.marca || '').trim()))]
         }));
       setSenheiros(opcoes);
     }).catch(falha => {
@@ -56,7 +56,7 @@ export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }
     const { name, value } = evento.target;
     if (['chassi', 'marca'].includes(name)) setReaproveitamento(REAPROVEITAMENTO_INICIAL);
     setFormulario(atual => {
-      const proximo = { ...atual, [name]: name === 'ano' ? value : value.trimStart().toUpperCase() };
+      const proximo = { ...atual, [name]: name === 'chassi' ? value.toUpperCase() : value };
       if (name === 'senheiro' && !atual.marca.trim()) {
         const marcas = senheiros.find(item => String(item.id) === value)?.marcas;
         if (marcas?.length === 1 && marcas[0]) proximo.marca = marcas[0];

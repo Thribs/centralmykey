@@ -537,7 +537,8 @@ export default function Painel({
       )}
 
       <div className="main-area">
-        <header className={`topbar${atual?.codigo === 'PEDIDOS_SENHAS' ? ' topbar-pedidos' : ''}`}>
+        <header className={`topbar${atual?.codigo === 'PEDIDOS_SENHAS'
+          ? ' topbar-pedidos' : atual?.codigo === 'DASHBOARD' ? '' : ' topbar-com-busca'}`}>
           <div className="topbar-title">
             <button
               type="button"
@@ -547,7 +548,7 @@ export default function Painel({
             >
               <Menu size={22} />
             </button>
-            {atual?.codigo !== 'PEDIDOS_SENHAS' && <>
+            {atual?.codigo === 'DASHBOARD' && <>
               <span className="topbar-icon">
                 <IconeAtual size={20} />
               </span>
@@ -606,15 +607,7 @@ export default function Painel({
               </div>
             )}
 
-            <div className="topbar-profile">
-              <div className="user-avatar">
-                {iniciais(usuario.nome)}
-              </div>
-              <div>
-                <strong>{usuario.nome}</strong>
-                <span>{usuario.perfil}</span>
-              </div>
-            </div>
+
           </div>
         </header>
 

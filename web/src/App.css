@@ -5884,3 +5884,20 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
     max-height: calc(100dvh - 126px);
   }
 }
+
+.topbar.topbar-com-busca {
+  min-height: 50px;
+  justify-content: space-between;
+}
+
+.topbar-com-busca .topbar-actions {
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+@media (max-width: 860px) {
+  .topbar-com-busca .global-search {
+    display: flex;
+    width: min(38vw, 240px);
+  }
+}

@@ -1,3 +1,4 @@
+import { correspondeBuscaTextual } from './buscaTextual';
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -1206,7 +1207,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
         podeVerFornecedores ? listarFornecedores(token) : {},
         todos ? {} : cliente ? buscarResumoClientes(token) : buscarResumoFornecedores(token)
       ]);
-      const termo = filtro.toLocaleLowerCase('pt-BR');
+      const termo = filtro;
       const numeros = termo.replace(/\D/g, '');
       const registrosClientes = clientes.dados || [];
       const registrosFornecedores = fornecedores.dados || [];
@@ -1214,7 +1215,7 @@ function TelaCadastro({ tipo, buscaInicial = '', permissoes = [], mudarTipo }) {
       const idsFornecedores = new Set(registrosFornecedores.filter(item =>
         !termo || [item.nome, item.contato, item.telefone, item.whatsapp, item.email,
           item.cpf, item.cnpj, item.endereco, item.tipo].some(valor =>
-          String(valor || '').toLocaleLowerCase('pt-BR').includes(termo)
+          correspondeBuscaTextual(valor, termo)
         ) || (numeros.length >= 3 && /^[\d\s()+./-]+$/.test(termo) &&
           [item.cpf, item.cnpj, item.telefone, item.whatsapp].some(valor =>
             String(valor || '').replace(/\D/g, '').includes(numeros)

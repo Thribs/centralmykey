@@ -88,6 +88,8 @@ app.use(express.json({
   }
 }));
 
+app.use(require('./capitalizacao-cadastros').padronizarEscritaCadastros);
+
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT || 3306),

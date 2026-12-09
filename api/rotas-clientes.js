@@ -1,3 +1,4 @@
+const { padraoBuscaTextual, buscaTextualSql } = require('./busca-textual');
 'use strict';
 const { cadastroEmSimulacao, inserirFornecedor, identidadeFornecedor, validarIdentidade } = require('./cadastro-fornecedor');
 
@@ -209,9 +210,10 @@ module.exports = function registrarRotasClientes(app, pool) {
         const params = [];
         const filtros = [];
         if (busca) {
-          const campos = ['c.nome LIKE ?', 'c.nome_fantasia LIKE ?', 'c.email LIKE ?'];
+          const campos = [buscaTextualSql('c.nome') + ' LIKE ?', buscaTextualSql('c.nome_fantasia') + ' LIKE ?', 'c.email LIKE ?'];
           const termo = `%${busca.replace(/[!%_]/g, '!$&')}%`;
-          params.push(termo, termo, termo);
+          const padrao = padraoBuscaTextual(busca);
+          params.push(padrao, padrao, termo);
           if (numeros.length >= 3 && /^[\d\s()+./-]+$/.test(busca)) {
             campos.push('c.telefone_normalizado LIKE ?', 'c.whatsapp_normalizado LIKE ?',
               'c.cpf_normalizado LIKE ?', 'c.cnpj_normalizado LIKE ?');
