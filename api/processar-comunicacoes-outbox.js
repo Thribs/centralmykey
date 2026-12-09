@@ -24,6 +24,8 @@ function configuracao(opcoes = {}) {
     habilitado: opcoes.habilitado ??
       String(process.env.COMUNICACOES_OUTBOX_HABILITADO || '')
         .trim().toLowerCase() === 'true',
+    envioFornecedorHabilitado: opcoes.envioFornecedorHabilitado ??
+      String(process.env.WHATSAPP_ENVIO_FORNECEDOR_HABILITADO ?? 'true').trim().toLowerCase() === 'true',
     limite: numeroInteiro(
       opcoes.limite ?? process.env.COMUNICACOES_OUTBOX_LOTE,
       10,
@@ -152,8 +154,9 @@ async function processarComunicacao(connection, itemId, enviarModelo, opcoes = {
     `UPDATE comunicacoes_outbox
         SET status = 'PROCESSANDO', tentativas = tentativas + 1,
             erro_codigo = NULL, erro_detalhe = NULL
-      WHERE id = ? AND status = 'PENDENTE' AND processar_apos <= NOW()`,
-    [itemId]
+      WHERE id = ? AND status = 'PENDENTE' AND processar_apos <= NOW()
+        AND (? = 1 OR finalidade <> 'CONSULTA_FORNECEDOR')`,
+    [itemId, Number(cfg.envioFornecedorHabilitado)]
   );
 
   if (reivindicada.affectedRows !== 1) {
@@ -345,8 +348,9 @@ async function processarComunicacoesOutbox(pool, enviarModelo, opcoes = {}) {
     const [itens] = await connection.query(
       `SELECT id FROM comunicacoes_outbox
         WHERE status = 'PENDENTE' AND processar_apos <= NOW()
+          AND (? = 1 OR finalidade <> 'CONSULTA_FORNECEDOR')
         ORDER BY id LIMIT ?`,
-      [cfg.limite]
+      [Number(cfg.envioFornecedorHabilitado), cfg.limite]
     );
 
     const resultados = [];
