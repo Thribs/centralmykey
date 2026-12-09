@@ -1059,8 +1059,7 @@ function Cabecalho({ tipo, carregando, podeCriar, aoAtualizar, aoNovo }) {
 
   return (
     <div className="registry-heading">
-      <div>
-        <span>CENTRAL OPERACIONAL</span>
+      <div className="page-heading-copy">
         <h1>Cadastro de Cliente e Fornecedor</h1>
         <p>
           {tipo === 'todos' ? 'Consulte clientes e fornecedores na mesma lista.' : cliente

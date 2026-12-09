@@ -14,7 +14,10 @@ export function CadastrosAuxiliares({ token, permissoes }) {
   return (
     <section aria-labelledby="titulo-cadastros-auxiliares">
       <header className="registry-heading">
-        <h1 id="titulo-cadastros-auxiliares">Cadastros auxiliares</h1>
+        <div className="page-heading-copy">
+          <h1 id="titulo-cadastros-auxiliares">Cadastros auxiliares</h1>
+          <p>Gerencie serviços, formas de pagamento, usuários do pedido e senheiros.</p>
+        </div>
       </header>
       <nav className="settings-tabs" aria-label="Tipos de cadastro">
         {[['servicos', 'Serviços'], ...Object.entries(CAMPOS_PEDIDO)].map(([tipo, nome]) =>

@@ -99,8 +99,7 @@ export default function Relatorios() {
   return (
     <section className="report-page">
       <div className="report-heading">
-        <div>
-          <span>ANÁLISE OPERACIONAL</span>
+        <div className="page-heading-copy">
           <h1>Relatórios</h1>
           <p>Resultados por período, fornecedor, origem e status.</p>
         </div>

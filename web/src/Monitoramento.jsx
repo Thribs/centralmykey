@@ -71,8 +71,7 @@ export default function Monitoramento() {
   return (
     <section className="monitor-page">
       <div className="monitor-heading">
-        <div>
-          <span>SAÚDE OPERACIONAL</span>
+        <div className="page-heading-copy">
           <h1>Monitoramento</h1>
           <p>Filas, atrasos e falhas que exigem ação da equipe.</p>
         </div>

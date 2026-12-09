@@ -5790,3 +5790,24 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
     max-height: calc(100dvh - 126px);
   }
 }
+
+.main-area .page-heading-copy > :is(h1, h2) {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: normal;
+  color: light-dark(#181b2e, #eef0ff);
+}
+
+.main-area .page-heading-copy > p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: light-dark(#606a82, #b7bdd3);
+}
+
+.central-configuracoes > .page-heading-copy {
+  margin-bottom: 8px;
+}

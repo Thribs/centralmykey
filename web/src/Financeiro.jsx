@@ -383,8 +383,7 @@ export default function Financeiro({ permissoes = [] }) {
   return (
     <section className="finance-page">
       <div className="finance-heading">
-        <div>
-          <span>CENTRAL FINANCEIRA</span>
+        <div className="page-heading-copy">
           <h1>Financeiro</h1>
           <p>Receitas, despesas, cobranças e faturas da operação.</p>
         </div>

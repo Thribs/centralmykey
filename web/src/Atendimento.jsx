@@ -757,9 +757,9 @@ export default function Atendimento({ usuario, permissoes }) {
     <div className={`attendance-layout ${selecionado ? 'has-selection' : ''}`}>
       <section className="attendance-list-panel">
         <div className="attendance-toolbar">
-          <div>
+          <div className="page-heading-copy">
             <h2>Atendimentos</h2>
-            <span>Central de conversas</span>
+            <p>Consulte e acompanhe as conversas com clientes.</p>
           </div>
 
           <button

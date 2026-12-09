@@ -832,9 +832,8 @@ export function Integracoes({ permissoes: permissoesSessao = [] }) {
   return (
     <section className="admin-page">
       <div className="admin-heading">
-        <div>
+        <div className="page-heading-copy">
           <h1>Integrações</h1>
-          <span>Conexões externas</span>
           <p>WhatsApp, bancos, pagamentos e comércio eletrônico.</p>
         </div>
         <div><button type="button" onClick={carregar}><RefreshCw size={16} /> Atualizar</button></div>
@@ -1671,7 +1670,10 @@ export function Configuracoes({ permissoes = [] }) {
 
   return (
     <section className="central-configuracoes" aria-label="Configurações">
-      <h1 className="settings-title">Configurações</h1>
+      <div className="page-heading-copy">
+        <h1>Configurações</h1>
+        <p>Gerencie os parâmetros e os acessos da Central.</p>
+      </div>
       <nav className="settings-tabs" aria-label="Seções de configurações">
         {abas.map(([id, rotulo]) => (
           <button key={id} type="button" aria-pressed={id === aba} onClick={() => setAba(id)}>

@@ -494,8 +494,7 @@ export default function BancoSenhas({ permissoes = [] }) {
   return (
     <section className="vault-page">
       <div className="vault-heading">
-        <div>
-          <span>CENTRAL OPERACIONAL</span>
+        <div className="page-heading-copy">
           <h1>Banco de senhas</h1>
           <p>
               {acessoCompleto

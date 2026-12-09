@@ -485,7 +485,7 @@ export default function Painel({
               <span className="topbar-icon">
                 <IconeAtual size={20} />
               </span>
-              <div>
+              <div className="page-heading-copy">
                 <h1>{atual?.nome || 'Central MyKey'}</h1>
                 <p>Central de operação MyKey</p>
               </div>

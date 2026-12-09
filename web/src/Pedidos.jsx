@@ -797,8 +797,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   return (
     <div className="orders-page">
       <section className="orders-heading">
-        <div>
-          <span>CENTRAL OPERACIONAL</span>
+        <div className="page-heading-copy">
           <h2>Pedidos e senhas</h2>
           <p>Acompanhe consultas, fornecedores e resultados em tempo real.</p>
         </div>
