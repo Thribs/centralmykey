@@ -938,7 +938,11 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             </button>
             <div className="order-selection-controls">
               <small aria-live="polite">{quantidadeSelecionada} selecionados · {elegiveisSelecionados.length} aguardam pagamento</small>
-              <button type="button" disabled={!quantidadeSelecionada} onClick={() => setSelecionados({})}>
+              <button type="button" disabled={!quantidadeSelecionada && !status}
+                onClick={() => {
+                  setSelecionados({});
+                  if (status) mudarFiltro(() => setStatus(''));
+                }}>
                 Limpar toda a seleção
               </button>
             </div>
