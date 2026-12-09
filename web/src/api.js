@@ -268,6 +268,15 @@ export async function transferirAtendimento(
   return lerResposta(resposta);
 }
 
+export async function consultarPlacaPedido(token, placa) {
+  const resposta = await requisitar(API_URL + '/api/pedidos/consultar-placa', {
+    method: 'POST',
+    headers: { ...cabecalhoAutenticado(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ placa })
+  });
+  return lerResposta(resposta);
+}
+
 export async function buscarResumoPedidos(token, { periodo, dataInicio, dataFim } = {}) {
   const parametros = new URLSearchParams({ periodo: periodo === 'hoje' ? 'hoje' : 'todos' });
   if (dataInicio) parametros.set('data_inicio', dataInicio);
