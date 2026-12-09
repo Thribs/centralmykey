@@ -35,6 +35,7 @@ import ValidarResultado from './ValidarResultado';
 import CorrigirDadosPedido from './CorrigirDadosPedido';
 
 const LIMITE_LOTE = 30;
+const PEDIDOS_POR_PAGINA = 30;
 
 const STATUS = {
   ABERTO: 'Aberto',
@@ -512,9 +513,9 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   const periodoInvalido = Boolean(dataInicio && dataFim && dataInicio > dataFim);
   const [pagina, setPagina] = useState(1);
   const [selecionados, setSelecionados] = useState({});
-  const [exibirMarcadores, setExibirMarcadores] = useState(false);
   const [lote, setLote] = useState(null);
   const quantidadeSelecionada = Object.keys(selecionados).length;
+  const quantidadeNoLote = Math.min(quantidadeSelecionada, LIMITE_LOTE);
   const elegiveisPagina = pedidos.filter(pedido => pedido.status === 'AGUARDANDO_PAGAMENTO');
   const marcadosPagina = elegiveisPagina.filter(pedido => selecionados[pedido.id]).length;
   const paginaMarcada = marcadosPagina > 0 && marcadosPagina === elegiveisPagina.length;
@@ -522,15 +523,9 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
   function selecionarPedidos(itens, marcado) {
     setSelecionados(atual => {
       const proximo = { ...atual };
-      let quantidade = Object.keys(proximo).length;
       for (const pedido of itens) {
-        if (!marcado && proximo[pedido.id]) {
-          delete proximo[pedido.id];
-          quantidade--;
-        } else if (marcado && !proximo[pedido.id] && quantidade < LIMITE_LOTE) {
-          proximo[pedido.id] = pedido;
-          quantidade++;
-        }
+        if (marcado) proximo[pedido.id] = pedido;
+        else delete proximo[pedido.id];
       }
       return proximo;
     });
@@ -556,7 +551,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             dataInicio,
             dataFim,
             pagina,
-            limite: 50
+            limite: PEDIDOS_POR_PAGINA
           })
         ]);
 
@@ -825,23 +820,19 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                 ref={campo => {
                   if (campo) campo.indeterminate = marcadosPagina > 0 && !paginaMarcada;
                 }}
-                disabled={carregando || !elegiveisPagina.length ||
-                  (!paginaMarcada && !marcadosPagina && quantidadeSelecionada >= LIMITE_LOTE)}
-                onChange={() => {
-                  const marcar = !paginaMarcada && quantidadeSelecionada < LIMITE_LOTE;
-                  setExibirMarcadores(marcar || quantidadeSelecionada > marcadosPagina);
-                  selecionarPedidos(elegiveisPagina, marcar);
-                }} />
+                disabled={carregando || !elegiveisPagina.length}
+                onChange={() => selecionarPedidos(elegiveisPagina, !paginaMarcada)} />
               Marcar página
             </label>
             <button className="order-batch-confirm" type="button" disabled={!quantidadeSelecionada}
-              onClick={() => setLote(Object.values(selecionados))}>
-              Confirmar em lote ({quantidadeSelecionada})
+              onClick={() => setLote(Object.values(selecionados).slice(0, LIMITE_LOTE))}>
+              Confirmar em lote ({quantidadeNoLote})
             </button>
-            <button type="button" disabled={!quantidadeSelecionada} onClick={() => { setSelecionados({}); setExibirMarcadores(false); }}>
+            <button type="button" disabled={!quantidadeSelecionada} onClick={() => setSelecionados({})}>
               Limpar seleção
             </button>
-            <small>{quantidadeSelecionada}/{LIMITE_LOTE} selecionados</small>
+            <small>{quantidadeSelecionada} selecionados{quantidadeSelecionada > LIMITE_LOTE &&
+              ` · até ${LIMITE_LOTE} por confirmação`}</small>
           </div>
         )}
 
@@ -872,15 +863,16 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                   <tr key={pedido.id} onClick={() => abrirPedido(pedido.id)}>
                     <td className="order-created-at">
                       <span className="order-date-with-selection">
-                        {dataHora(pedido.criado_em)}
-                        {podeAprovarPagamento && exibirMarcadores && pedido.status === 'AGUARDANDO_PAGAMENTO' && (
+                        {podeAprovarPagamento && (
                           <input type="checkbox" className="order-row-checkbox"
                             aria-label={`Selecionar pedido ${pedido.sku ?? pedido.protocolo}`}
                             checked={Boolean(selecionados[pedido.id])}
-                            disabled={!selecionados[pedido.id] && quantidadeSelecionada >= LIMITE_LOTE}
+                            disabled={pedido.status !== 'AGUARDANDO_PAGAMENTO'}
+                            title={pedido.status !== 'AGUARDANDO_PAGAMENTO' ? 'Pedido fora de aguardando pagamento' : undefined}
                             onClick={evento => evento.stopPropagation()}
                             onChange={evento => selecionarPedidos([pedido], evento.target.checked)} />
                         )}
+                        {dataHora(pedido.criado_em)}
                       </span>
                     </td>
                     <td><strong>{pedido.sku ?? pedido.protocolo}</strong></td>
@@ -929,12 +921,12 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             </table>
           </div>
         )}
-        {(pagina > 1 || total > 50) && (
+        {(pagina > 1 || total > PEDIDOS_POR_PAGINA) && (
           <nav className="order-batch-actions" aria-label="Páginas de pedidos">
             <button type="button" disabled={carregando || pagina === 1}
               onClick={() => { setCarregando(true); setPagina(pagina - 1); }}>Anterior</button>
             <span>Página {pagina}</span>
-            <button type="button" disabled={carregando || pagina * 50 >= total}
+            <button type="button" disabled={carregando || pagina * PEDIDOS_POR_PAGINA >= total}
               onClick={() => { setCarregando(true); setPagina(pagina + 1); }}>Próxima</button>
           </nav>
         )}
@@ -943,7 +935,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
       {lote && podeAprovarPagamento && (
         <ConfirmarPagamentosLote token={token} pedidos={lote}
           aoFechar={() => setLote(null)}
-          aoConcluir={() => { setSelecionados({}); setExibirMarcadores(false); setAtualizacao(valor => valor + 1); }} />
+          aoConcluir={() => { selecionarPedidos(lote, false); setAtualizacao(valor => valor + 1); }} />
       )}
 
       {abrindo && (
