@@ -41,6 +41,7 @@ const PEDIDOS_POR_PAGINA = 30;
 const STATUS = {
   ABERTO: 'Aberto',
   AGUARDANDO_DADOS: 'Aguardando dados',
+  AGUARDANDO_NOVA_CONSULTA: 'Aguardando nova consulta',
   EM_CONSULTA: 'Em consulta',
   AGUARDANDO_PAGAMENTO: 'Aguardando pagamento',
   PAGO: 'Pago',
@@ -171,6 +172,10 @@ function ListaComunicacoes({ itens, vazio, pedido, podeEditar, aoReprocessar }) 
   );
 }
 
+function statusExibido(pedido) {
+  return Number(pedido.aguardando_nova_consulta) === 1 ? 'AGUARDANDO_NOVA_CONSULTA' : pedido.status;
+}
+
 function permiteCorrigirDados(pedido) {
   return pedido.status === 'AGUARDANDO_DADOS' || Number(pedido.corrigivel_apos_falha) === 1;
 }
@@ -242,7 +247,7 @@ function DetalhePedido({
             ))}
           <div className="order-detail-status">
             <span className={`order-status status-order-${pedido.status}`}>
-              {STATUS[pedido.status] || pedido.status}
+              {STATUS[statusExibido(pedido)] || pedido.status}
             </span>
             <small>Criado em {dataHora(pedido.criado_em)}</small>
               {podeAprovarPagamento && pedido.status === 'AGUARDANDO_PAGAMENTO' && (
@@ -275,14 +280,14 @@ function DetalhePedido({
                   Informar resultado
                 </button>
               )}
-              {podeEditar && ['ABERTO', 'ERRO'].includes(pedido.status) && (
+              {podeEditar && (['ABERTO', 'ERRO'].includes(pedido.status) || Number(pedido.aguardando_nova_consulta) === 1) && (
                 <button
                   type="button"
                   className="order-payment-button"
                   onClick={() => aoReprocessar(pedido)}
                 >
                   <RefreshCw size={17} />
-                  Tentar novamente
+                  {Number(pedido.aguardando_nova_consulta) === 1 ? 'Refazer consulta' : 'Tentar novamente'}
                 </button>
               )}
               {pedido.status === 'AGUARDANDO_PAGAMENTO' && (
@@ -932,7 +937,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                     <td>{dinheiro(pedido.valor_venda, pedido.moeda)}</td>
                     <td>
                       <span className={`order-status status-order-${pedido.status}`}>
-                        {STATUS[pedido.status] || pedido.status}
+                        {STATUS[statusExibido(pedido)] || pedido.status}
                       </span>
                       {pedido.pendencia_dados_senha && (
                         <small className="communication-state communication-FALHOU">

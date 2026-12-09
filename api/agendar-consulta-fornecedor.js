@@ -50,7 +50,8 @@ function destinoValido(destino) {
 async function agendarConsultaFornecedor(connection, {
   pedido,
   fornecedor,
-  usuarioId = null
+  usuarioId = null,
+  novaConsulta = false
 }) {
   const pedidoId = Number(pedido?.id);
   const fornecedorId = Number(fornecedor?.fornecedor_id || fornecedor?.id);
@@ -73,8 +74,17 @@ async function agendarConsultaFornecedor(connection, {
       ? 'FORNECEDOR_SEM_GRUPO_WHATSAPP'
       : 'FORNECEDOR_SEM_WHATSAPP';
 
-  const chaveIdempotencia =
-    `CONSULTA_FORNECEDOR:${pedidoId}:${fornecedorId}`;
+  let chaveIdempotencia = `CONSULTA_FORNECEDOR:${pedidoId}:${fornecedorId}`;
+  if (novaConsulta) {
+    const [[cancelada]] = await connection.query(
+      `SELECT id FROM comunicacoes_outbox
+        WHERE pedido_id = ? AND fornecedor_id = ? AND finalidade = 'CONSULTA_FORNECEDOR'
+          AND status = 'CANCELADA' AND tentativas = 0
+          AND enviado_em IS NULL AND mensagem_externa_id IS NULL
+        ORDER BY id DESC LIMIT 1`, [pedidoId, fornecedorId]
+    );
+    if (cancelada) chaveIdempotencia += `:NOVA:${cancelada.id}`;
+  }
   const payload = {
     tipo: 'MODELO_WHATSAPP',
     tipo_destinatario: destino.tipo,

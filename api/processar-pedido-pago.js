@@ -17,7 +17,7 @@ async function registrarHistorico(connection, pedidoId, usuarioId, tipo, descric
   );
 }
 
-module.exports = async function processarPedidoPago(connection, pedidoId, usuarioId) {
+module.exports = async function processarPedidoPago(connection, pedidoId, usuarioId, { novaConsulta = false } = {}) {
   const [pedidos] = await connection.query(
     `SELECT p.id, p.protocolo, p.chassi, p.marca, p.modelo, p.ano, p.status, p.campos_operacionais,
             s.codigo AS codigo_servico, s.marca AS marca_servico,
@@ -175,7 +175,8 @@ module.exports = async function processarPedidoPago(connection, pedidoId, usuari
     const comunicacao = await agendarConsultaFornecedor(connection, {
       pedido,
       fornecedor,
-      usuarioId
+      usuarioId,
+      novaConsulta
     });
     await registrarHistorico(connection, pedido.id, usuarioId, 'PROCESSADO_APOS_PAGAMENTO',
       'Pedido encaminhado ao fornecedor apos busca no banco de dados',

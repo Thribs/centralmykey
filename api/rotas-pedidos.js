@@ -47,6 +47,14 @@ const PEDIDO_CORRIGIVEL_APOS_FALHA = `(s.codigo = 'GM_SENHA'
         AND c1.finalidade = 'CONSULTA_FORNECEDOR' AND NOT (${ENVIO_NAO_REALIZADO})))
   )) AS corrigivel_apos_falha`;
 
+const PEDIDO_AGUARDANDO_NOVA_CONSULTA = `(p.status = 'AGUARDANDO_DADOS'
+  AND p.fornecedor_id IS NULL AND p.origem_id IS NULL AND s.codigo = 'GM_SENHA'
+  AND EXISTS(SELECT 1 FROM lancamentos_financeiros lf
+    WHERE lf.pedido_senha_id = p.id AND lf.tipo = 'RECEITA' AND lf.status = 'RECEBIDO')
+  AND COALESCE((SELECT h.tipo = 'DADOS_PEDIDO_CORRIGIDOS'
+    AND h.descricao = 'Dados corrigidos e solicitação anterior cancelada antes do envio'
+    FROM pedido_historico h WHERE h.pedido_id = p.id ORDER BY h.id DESC LIMIT 1), 0))`;
+
 const FILTRO_PERIODO_PEDIDOS = 'p.criado_em >= ? AND p.criado_em < DATE_ADD(?, INTERVAL 1 DAY)';
 
 function obterPeriodoPedidos(query) {
@@ -1163,7 +1171,8 @@ if (bancoProprio.length) {
       await connection.beginTransaction();
 
       const [pedidos] = await connection.query(
-        `SELECT p.id, p.protocolo, p.status, p.chassi, p.campos_operacionais, s.codigo AS codigo_servico
+        `SELECT p.id, p.protocolo, p.status, p.chassi, p.campos_operacionais, s.codigo AS codigo_servico,
+                ${PEDIDO_AGUARDANDO_NOVA_CONSULTA} AS aguardando_nova_consulta
            FROM pedidos_senha p
            INNER JOIN servicos s ON s.id = p.servico_id
           WHERE p.id = ? LIMIT 1 FOR UPDATE`,
@@ -1203,7 +1212,8 @@ if (bancoProprio.length) {
       const processamento = await processarPedidoPago(
         connection,
         pedidoId,
-        req.usuario.id
+        req.usuario.id,
+        { novaConsulta: Number(pedido.aguardando_nova_consulta) === 1 }
       );
 
       await connection.query(
@@ -2236,7 +2246,8 @@ if (bancoProprio.length) {
            p.criado_em,
            p.atualizado_em,
            p.concluido_em,
-           ${PEDIDO_CORRIGIVEL_APOS_FALHA}
+           ${PEDIDO_CORRIGIVEL_APOS_FALHA},
+           ${PEDIDO_AGUARDANDO_NOVA_CONSULTA} AS aguardando_nova_consulta
          FROM pedidos_senha p
          INNER JOIN clientes c
            ON c.id = p.cliente_id
@@ -2537,6 +2548,7 @@ if (bancoProprio.length) {
       const statusPermitidos = [
         'ABERTO',
         'AGUARDANDO_DADOS',
+        'AGUARDANDO_NOVA_CONSULTA',
         'EM_CONSULTA',
         'AGUARDANDO_PAGAMENTO',
         'PAGO',
@@ -2571,8 +2583,11 @@ if (bancoProprio.length) {
           ) IN ('API_JOELPIRES_INDISPONIVEL',
                 'FORNECEDOR_GM_INDISPONIVEL')
         )`);
+      } else if (status === 'AGUARDANDO_NOVA_CONSULTA') {
+        filtros.push(PEDIDO_AGUARDANDO_NOVA_CONSULTA);
       } else if (status) {
         filtros.push('p.status = ?');
+        if (status === 'AGUARDANDO_DADOS') filtros.push(`NOT ${PEDIDO_AGUARDANDO_NOVA_CONSULTA}`);
         parametros.push(status);
       }
 
@@ -2698,7 +2713,8 @@ if (bancoProprio.length) {
            p.criado_em,
            p.atualizado_em,
            p.concluido_em,
-           ${PEDIDO_CORRIGIVEL_APOS_FALHA}
+           ${PEDIDO_CORRIGIVEL_APOS_FALHA},
+           ${PEDIDO_AGUARDANDO_NOVA_CONSULTA} AS aguardando_nova_consulta
          FROM pedidos_senha p
          INNER JOIN clientes c
            ON c.id = p.cliente_id
