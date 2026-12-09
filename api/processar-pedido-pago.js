@@ -19,7 +19,7 @@ async function registrarHistorico(connection, pedidoId, usuarioId, tipo, descric
 
 module.exports = async function processarPedidoPago(connection, pedidoId, usuarioId) {
   const [pedidos] = await connection.query(
-    `SELECT p.id, p.protocolo, p.chassi, p.marca, p.modelo, p.ano, p.status,
+    `SELECT p.id, p.protocolo, p.chassi, p.marca, p.modelo, p.ano, p.status, p.campos_operacionais,
             s.codigo AS codigo_servico, s.marca AS marca_servico,
             c.telefone, c.telefone_normalizado,
             (SELECT ct.telefone_normalizado
@@ -33,13 +33,25 @@ module.exports = async function processarPedidoPago(connection, pedidoId, usuari
   );
   if (!pedidos.length) throw new Error('Pedido pago nao encontrado');
   const pedido = pedidos[0];
+  const campos = typeof pedido.campos_operacionais === 'string'
+    ? JSON.parse(pedido.campos_operacionais) : pedido.campos_operacionais;
+  const somenteCache = campos?.reaproveitar_senha === true;
   const consulta = await buscarSenhaFonteVerdade(connection, {
     chassi: pedido.chassi,
     codigoServico: pedido.codigo_servico,
     marca: pedido.codigo_servico === 'GM_SENHA' ? 'GM' : (pedido.marca || pedido.marca_servico),
     modelo: pedido.modelo,
     ano: pedido.ano
-  });
+  }, { somenteCache });
+
+  if (somenteCache && consulta.status !== 'ENCONTRADO') {
+    const mensagem = 'A senha para reaproveitamento não está mais disponível. Selecione um senheiro compatível.';
+    await connection.query(
+      "UPDATE pedidos_senha SET status='AGUARDANDO_DADOS' WHERE id=?", [pedido.id]
+    );
+    await registrarHistorico(connection, pedido.id, usuarioId, 'REAPROVEITAMENTO_INDISPONIVEL', mensagem, {});
+    return { status: 'AGUARDANDO_DADOS', mensagem };
+  }
 
   if (consulta.status === 'CONFLITO') {
     await connection.query(

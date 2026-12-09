@@ -297,7 +297,14 @@ async function buscarSenhaFonteVerdade(connection, entrada, opcoes = {}) {
   const cache = opcoes.ignorarCache
     ? null
     : await buscarCache(connection, contexto);
-  if (cache) return formatarCache(cache, 'CACHE_JOELPIRES');
+  if (cache && (!opcoes.somenteCache || (
+    (chassi.length <= 8 || [chassi, chassi.slice(-8)].includes(normalizarChassi(cache.chassi))) &&
+    [cache.codigo_mecanico, cache.codigo_imobilizador, cache.codigo_radio, cache.codigo_alarme, cache.pin]
+      .some(codigo => String(codigo ?? '').trim() !== '')
+  ))) {
+    return formatarCache(cache, 'CACHE_JOELPIRES');
+  }
+  if (opcoes.somenteCache) return { status: 'NAO_ENCONTRADO', montadoraId };
 
   try {
     const itens = await chamarBuscaApi({ montadoraId, chassi, fetchImpl: opcoes.fetchImpl });

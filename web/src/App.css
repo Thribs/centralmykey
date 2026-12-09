@@ -5810,3 +5810,8 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 .order-chassi-count.is-valid {
   color: light-dark(#137549, #70dda4);
 }
+
+.order-senha-em-banco {
+  color: light-dark(#1754c5, #8bb8ff);
+  font-weight: 800;
+}

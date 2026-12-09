@@ -1,3 +1,4 @@
+import useDisponibilidadeSenha from './useDisponibilidadeSenha';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Pencil, Plus, Search, X } from 'lucide-react';
 import {
@@ -246,7 +247,8 @@ function formularioInicial(edicao) {
     inicial[campo] = String(pedido[campo] ?? '');
   }
   for (const campo of ['forma_pagamento', 'vendedor', 'senheiro']) {
-    inicial[campo] = String(campos[campo]?.id ?? '');
+    inicial[campo] = campo === 'senheiro' && campos.reaproveitar_senha
+      ? 'REAPROVEITADA' : String(campos[campo]?.id ?? '');
   }
   for (const papel of ['comprador', 'pagador']) {
     for (const campo of ['nome', 'documento', 'telefone', 'email']) {
@@ -317,6 +319,14 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
   const exigeChassi = pedidoDeSenha || Boolean(Number(servicoSelecionado?.exige_chassi));
   const chassi = formulario.chassi.trim().replace(/[^a-z0-9]/gi, '');
   const comprimentoGmValido = [8, 17].includes(chassi.length);
+  const { emBanco, consultando, erroConsulta } = useDisponibilidadeSenha(token, {
+    servicoId: formulario.servico_id, chassi, marca: formulario.marca.trim(),
+    habilitado: pedidoDeSenha && chassi.length >= 8 &&
+      (servicoSelecionado.codigo !== 'GM_SENHA' || comprimentoGmValido)
+  });
+  const senheiroSelecionado = emBanco
+    ? (formulario.senheiro === 'REAPROVEITADA' ? formulario.senheiro : '')
+    : (formulario.senheiro === 'REAPROVEITADA' ? '' : formulario.senheiro);
   const exigeDocumento = Boolean(Number(servicoSelecionado?.exige_documento));
   const documentoClienteAusente = exigeDocumento && compradorEhCliente &&
     clienteSelecionado && !clienteSelecionado.cpf && !clienteSelecionado.cnpj &&
@@ -330,7 +340,8 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
     : !pagadorEhComprador && !formulario.pagador_nome.trim() ? 'Informe o nome do pagador.'
     : exigeChassi && chassi.length < 8 ? 'Informe o chassi (pelo menos 8 caracteres).'
     : servicoSelecionado.codigo === 'GM_SENHA' && !comprimentoGmValido ? 'Para senha GM, informe o chassi completo ou os 8 últimos caracteres.'
-    : pedidoDeSenha && !formulario.senheiro ? 'Selecione um senheiro para o serviço de senha.'
+    : consultando ? 'Verificando a disponibilidade da senha…'
+    : pedidoDeSenha && !senheiroSelecionado ? (emBanco ? 'Selecione Reaproveitada.' : 'Selecione um senheiro para o serviço de senha.')
     : Number(servicoSelecionado.exige_placa) && !formulario.placa.trim() ? 'Informe a placa para consulta.'
     : '';
 
@@ -374,6 +385,11 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
     const { name, value } = evento.target;
     setFormulario(atual => {
       const proximo = { ...atual, [name]: value };
+      if (name === 'senheiro' && value && !atual.marca.trim()) {
+        const vinculos = vinculosSenheiros.filter(item => String(item.fornecedor_id) === value);
+        const marcas = new Set(vinculos.map(item => String(item.marca || '').trim().toUpperCase()));
+        if (marcas.size === 1 && !marcas.has('')) proximo.marca = [...marcas][0];
+      }
       if (name === 'servico_id') {
         proximo.senheiro = '';
         const servico = servicos.find(item => String(item.id) === String(value));
@@ -495,7 +511,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
         forma_pagamento, vendedor, senheiro,
         ...pedido
       } = formulario;
-      pedido.campos_operacionais = { forma_pagamento, vendedor, senheiro };
+      pedido.campos_operacionais = { forma_pagamento, vendedor, senheiro: pedidoDeSenha ? senheiroSelecionado : senheiro };
       if (!compradorEhCliente) {
         pedido.comprador = {
           nome: comprador_nome,
@@ -525,10 +541,11 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
 
   function seletorOperacional(tipo, rotulo, obrigatorio = false) {
     return <label>{rotulo}
-      <select name={tipo} value={formulario[tipo]} onChange={alterar} required={obrigatorio}>
+      <select name={tipo} value={tipo === 'senheiro' ? senheiroSelecionado : formulario[tipo]} onChange={alterar} required={obrigatorio}>
         <option value="">Selecione</option>
-        {opcoesPedido.filter(item => item.tipo === tipo && (tipo !== 'senheiro' ||
-          vinculosSenheiros.some(vinculo => String(vinculo.servico_id) === formulario.servico_id &&
+        {tipo === 'senheiro' && emBanco ? <option value="REAPROVEITADA">Reaproveitada</option> : opcoesPedido.filter(item => item.tipo === tipo && (tipo !== 'senheiro' ||
+          vinculosSenheiros.some(vinculo =>
+            (String(vinculo.servico_id) === formulario.servico_id || (pedidoDeSenha && vinculo.categoria === 'SENHA')) &&
             Number(vinculo.fornecedor_id) === Number(item.id)))).map(item =>
           <option key={item.id} value={item.id}>{item.nome}</option>)}
       </select>
@@ -699,6 +716,8 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
                   <span className="order-chassi-label">Chassi <span className={`order-chassi-count${servicoSelecionado.codigo === 'GM_SENHA' && comprimentoGmValido ? ' is-valid' : ''}`} aria-hidden="true">{chassi.length}</span></span>
                   <input name="chassi" aria-label="Chassi" value={formulario.chassi} onChange={alterar} minLength="8" maxLength="30" required />
                 </label>}
+                {emBanco && <small className="order-senha-em-banco" role="status">SENHA EM BANCO DE DADOS</small>}
+                {erroConsulta && <small className="vault-error" role="alert">A consulta ao banco falhou. {erroConsulta}</small>}
                 {Boolean(Number(servicoSelecionado.exige_placa)) && <label>
                   Placa para consulta<input name="placa" value={formulario.placa} onChange={alterar} maxLength="10" autoComplete="off" required />
                   <small>A placa não será armazenada.</small>

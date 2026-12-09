@@ -1,4 +1,4 @@
-const { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha } = require('./campos-pedido');
+const { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha, verificarMarcaSenha, existeSenhaReaproveitavel } = require('./campos-pedido');
 const {
   buscarSenhaNoBanco,
   normalizarChassi
@@ -130,16 +130,6 @@ module.exports = function (app, pool) {
       }
 
       await connection.beginTransaction();
-      const campos = await resolverCamposPedido(connection, req.body.campos_operacionais, servico_id);
-      if (!campos) {
-        await connection.rollback();
-        return res.status(409).json({
-          ok: false,
-          error: 'Uma opção do pedido é inválida ou foi desativada. Atualize a lista.'
-        });
-      }
-
-
       // --------------------------------------------------------
       // 1. Buscar serviço
       // --------------------------------------------------------
@@ -186,10 +176,26 @@ module.exports = function (app, pool) {
         return res.status(400).json({ ok: false, error: erro.message });
       }
 
+      const campos = await resolverCamposPedido(connection, req.body.campos_operacionais, servico_id,
+        { pedidoSenha: servico.categoria === 'SENHA' || servico.codigo === 'GM_SENHA' });
+      if (!campos) {
+        await connection.rollback();
+        return res.status(409).json({
+          ok: false,
+          error: 'Uma opção do pedido é inválida ou foi desativada. Atualize a lista.'
+        });
+      }
+
       const erroDadosSenha = validarDadosObrigatoriosSenha(servico, chassiNormalizado, campos);
       if (erroDadosSenha) {
         await connection.rollback();
         return res.status(400).json({ ok: false, error: erroDadosSenha });
+      }
+
+      const erroMarca = await verificarMarcaSenha(connection, servico, chassiNormalizado, marca, campos);
+      if (erroMarca) {
+        await connection.rollback();
+        return res.status(409).json({ ok: false, error: erroMarca });
       }
 
       if (servico.exige_placa && !placaInformada) {
@@ -478,10 +484,14 @@ let origemNome = null;
 const consultaBanco = await buscarSenhaFonteVerdade(connection, {
   chassi: chassiNormalizado,
   codigoServico: servico.codigo,
-  marca: marca || servico.marca,
+  marca: servico.codigo === 'GM_SENHA' ? 'GM' : (marca || servico.marca),
   modelo,
   ano
-});
+}, { somenteCache: campos.reaproveitar_senha === true });
+if (campos.reaproveitar_senha && consultaBanco.status !== 'ENCONTRADO') {
+  await connection.rollback();
+  return res.status(409).json({ ok: false, error: 'A senha para reaproveitamento não está mais disponível.' });
+}
 const bancoProprio = consultaBanco.status === 'ENCONTRADO'
   ? [consultaBanco.senha]
   : [];
@@ -1028,14 +1038,20 @@ if (bancoProprio.length) {
           });
         }
         const camposAtuais = objetoResultado(pedido.campos_operacionais);
-        const senheiroId = req.body?.senheiro || camposAtuais.senheiro?.id;
-        const camposSenheiro = await resolverCamposPedido(connection, { senheiro: senheiroId }, pedido.servico_id);
+        const senheiroId = req.body?.senheiro || (camposAtuais.reaproveitar_senha ? 'REAPROVEITADA' : camposAtuais.senheiro?.id);
+        const camposSenheiro = await resolverCamposPedido(connection, { senheiro: senheiroId }, pedido.servico_id, { pedidoSenha: true });
         const erroDadosSenha = validarDadosObrigatoriosSenha({ codigo: pedido.codigo_servico }, chassi, camposSenheiro);
         if (erroDadosSenha) {
           await connection.rollback();
           return res.status(400).json({ ok: false, error: erroDadosSenha });
         }
         const campos = { ...camposAtuais, ...camposSenheiro };
+        if (!camposSenheiro.reaproveitar_senha) delete campos.reaproveitar_senha;
+        const erroMarca = await verificarMarcaSenha(connection, { codigo: pedido.codigo_servico }, chassi, marca, campos);
+        if (erroMarca) {
+          await connection.rollback();
+          return res.status(409).json({ ok: false, error: erroMarca });
+        }
         const antes = {
           chassi: pedido.chassi,
           marca: pedido.marca,
@@ -1756,6 +1772,7 @@ if (bancoProprio.length) {
            p.modelo,
            p.ano,
            p.fornecedor_id,
+           p.campos_operacionais,
            s.codigo AS codigo_servico
          FROM pedidos_senha p
          INNER JOIN servicos s
@@ -1824,7 +1841,8 @@ if (bancoProprio.length) {
         bancoBloqueado = true;
       }
 
-      const [fornecedores] = await connection.query(
+      const reaproveitada = objetoResultado(pedido.campos_operacionais).reaproveitar_senha === true;
+      const [fornecedores] = reaproveitada ? [[]] : await connection.query(
         `SELECT
            fs.fornecedor_id,
            fs.custo,
@@ -1854,7 +1872,7 @@ if (bancoProprio.length) {
 
       const statusNovo = fornecedor
         ? 'EM_CONSULTA'
-        : 'ERRO';
+        : (reaproveitada ? 'AGUARDANDO_DADOS' : 'ERRO');
 
       await connection.query(
         `UPDATE pedidos_senha
@@ -1974,6 +1992,25 @@ if (bancoProprio.length) {
   // DETALHAR PEDIDO
   // ============================================================
 
+  app.post('/api/pedidos/disponibilidade-senha', autenticarToken, exigirPermissao('PEDIDOS_SENHAS', 'visualizar'), async (req, res) => {
+    const servicoId = Number(req.body?.servico_id);
+    let chassi;
+    try {
+      chassi = normalizarChassi(req.body?.chassi);
+    } catch {
+      return res.json({ ok: true, disponivel: false });
+    }
+    if (!Number.isSafeInteger(servicoId) || servicoId <= 0 || !chassi) {
+      return res.json({ ok: true, disponivel: false });
+    }
+    const [[servico]] = await pool.query(
+      "SELECT codigo, marca FROM servicos WHERE id = ? AND ativo = 1 AND categoria = 'SENHA'", [servicoId]
+    );
+    const disponivel = Boolean(servico && (servico.codigo !== 'GM_SENHA' || [8, 17].includes(chassi.length)) &&
+      await existeSenhaReaproveitavel(pool, servico, chassi, req.body?.marca));
+    return res.json({ ok: true, disponivel });
+  });
+
   app.get('/api/pedidos/clientes-edicao', autenticarToken, exigirPermissao('PEDIDOS_SENHAS', 'visualizar'), async (req, res) => {
     const busca = String(req.query.busca || '').trim().slice(0, 120);
     if (busca.length < 3) return res.json({ ok: true, dados: [] });
@@ -2068,11 +2105,15 @@ if (bancoProprio.length) {
         return res.status(400).json({ ok: false, error: 'Documento do comprador obrigatório para este serviço.' });
       }
 
-      const campos = await resolverCamposPedido(connection, campos_operacionais, servicoId);
+      const campos = await resolverCamposPedido(connection, campos_operacionais, servicoId,
+        { pedidoSenha: servico.categoria === 'SENHA' || servico.codigo === 'GM_SENHA' });
       if (!campos) return res.status(409).json({ ok: false, error: 'Uma opção do pedido é inválida ou está inativa.' });
 
       const erroDadosSenha = validarDadosObrigatoriosSenha(servico, chassi, campos);
       if (erroDadosSenha) return res.status(400).json({ ok: false, error: erroDadosSenha });
+
+      const erroMarca = await verificarMarcaSenha(connection, servico, chassi, marca, campos);
+      if (erroMarca) return res.status(409).json({ ok: false, error: erroMarca });
 
       const alterarPreco = Number(pedido.cliente_id) !== clienteId || Number(pedido.servico_id) !== servicoId;
       const dados = {

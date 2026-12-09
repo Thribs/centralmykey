@@ -1,3 +1,4 @@
+const { buscarSenhaFonteVerdade } = require('./consulta-api-joelpires');
 const { validarDadosObrigatoriosSenha } = require('./campos-pedido');
 const processarPedidoPago = require('./processar-pedido-pago');
 const {
@@ -323,8 +324,8 @@ module.exports = function (app, pool) {
              p.cliente_id,
              p.valor_venda,
              p.moeda,
-             p.status, p.chassi, p.campos_operacionais,
-             s.codigo AS codigo_servico, s.categoria,
+             p.status, p.chassi, p.campos_operacionais, p.marca,
+             s.codigo AS codigo_servico, s.categoria, s.marca AS marca_servico,
              c.nome AS cliente,
              s.nome AS servico
            FROM pedidos_senha p
@@ -426,6 +427,19 @@ module.exports = function (app, pool) {
         if (erroDadosSenha) {
           await connection.rollback();
           return res.status(400).json({ ok: false, error: erroDadosSenha + ' Edite o pedido antes de confirmar.' });
+        }
+
+        if (campos?.reaproveitar_senha) {
+          const cache = await buscarSenhaFonteVerdade(connection, {
+            chassi: pedido.chassi, codigoServico: pedido.codigo_servico,
+            marca: pedido.codigo_servico === 'GM_SENHA' ? 'GM' : (pedido.marca || pedido.marca_servico)
+          }, { somenteCache: true });
+          if (cache.status !== 'ENCONTRADO') {
+            await connection.rollback();
+            return res.status(409).json({
+              ok: false, error: 'A senha para reaproveitamento não está mais disponível. Edite o senheiro do pedido.'
+            });
+          }
         }
 
         const valor = Number(pedido.valor_venda);

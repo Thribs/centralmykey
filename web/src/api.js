@@ -390,6 +390,16 @@ export async function reprocessarPedido(token, pedidoId) {
   return lerResposta(resposta);
 }
 
+export async function verificarDisponibilidadeSenha(token, dados, signal) {
+  const resposta = await requisitar(`${API_URL}/api/pedidos/disponibilidade-senha`, {
+    method: 'POST',
+    headers: cabecalhoAutenticado(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(dados),
+    signal
+  });
+  return lerResposta(resposta);
+}
+
 export async function listarClientesEdicaoPedido(token, busca) {
   const parametros = new URLSearchParams({ busca });
   const resposta = await requisitar(`${API_URL}/api/pedidos/clientes-edicao?${parametros}`, {

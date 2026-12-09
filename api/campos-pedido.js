@@ -1,21 +1,22 @@
+const { buscarSenhaFonteVerdade, obterMontadoraId } = require('./consulta-api-joelpires');
+
 const TIPOS = ['forma_pagamento', 'vendedor', 'senheiro'];
 const LIMITE_SKU = 2_000_000_000;
 
-async function resolverCamposPedido(connection, campos = {}, servicoId) {
+async function resolverCamposPedido(connection, campos = {}, servicoId, { pedidoSenha = false } = {}) {
   if (!campos || typeof campos !== 'object' || Array.isArray(campos)) return null;
 
   const escolhas = new Map();
+  const reaproveitar = pedidoSenha && campos.senheiro === 'REAPROVEITADA';
   for (const tipo of TIPOS) {
     const valor = campos[tipo];
-    if (valor === '' || valor == null) continue;
+    if (valor === '' || valor == null || (tipo === 'senheiro' && reaproveitar)) continue;
     if (!['string', 'number'].includes(typeof valor) || !/^\d+$/.test(String(valor))) return null;
     const id = Number(valor);
     if (!Number.isSafeInteger(id) || id <= 0 || id > 4_294_967_295) return null;
     escolhas.set(tipo, id);
   }
-  if (!escolhas.size) return {};
-
-  const nomes = {};
+  const nomes = reaproveitar ? { senheiro: { nome: 'Reaproveitada' }, reaproveitar_senha: true } : {};
   for (const [tipo, id] of escolhas) {
     let opcao;
     if (tipo === 'senheiro') {
@@ -25,8 +26,9 @@ async function resolverCamposPedido(connection, campos = {}, servicoId) {
            JOIN fornecedor_servicos fs ON fs.fornecedor_id = f.id AND fs.ativo = 1
            JOIN servicos s ON s.codigo = fs.codigo_servico
           WHERE f.id = ? AND f.ativo = 1 AND f.categoria_fornecedor = 'SERVICOS'
-            AND s.id = ? AND s.ativo = 1 LIMIT 1 FOR SHARE`,
-        [id, servicoId]
+            AND s.ativo = 1 AND (s.id = ? OR (? = 1 AND s.categoria = 'SENHA'))
+          LIMIT 1 FOR SHARE`,
+        [id, servicoId, Number(pedidoSenha)]
       );
     } else {
       [[opcao]] = await connection.query(
@@ -50,8 +52,50 @@ function validarDadosObrigatoriosSenha(servico, chassi, campos) {
   if (servico.codigo === 'GM_SENHA' && !/^(?:[A-Z0-9]{8}|[A-Z0-9]{17})$/i.test(chassi)) {
     return 'Para senha GM, informe o chassi completo (17 caracteres) ou os 8 últimos.';
   }
-  if (!campos?.senheiro?.id) return 'Selecione um senheiro vinculado ao serviço.';
+  if (!campos?.senheiro?.id && campos?.reaproveitar_senha !== true) return 'Selecione um senheiro vinculado ao serviço.';
   return null;
+}
+
+function marcaNormalizada(marca) {
+  const nome = String(marca || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  return nome === 'CHEVROLET' ? 'GM' : nome;
+}
+
+async function existeSenhaReaproveitavel(connection, servico, chassi, marca) {
+  const consulta = await buscarSenhaFonteVerdade(connection, {
+    chassi, codigoServico: servico.codigo, marca: servico.codigo === 'GM_SENHA' ? 'GM' : (servico.marca || marca)
+  }, { somenteCache: true });
+  return consulta.status === 'ENCONTRADO';
+}
+
+async function verificarMarcaSenha(connection, servico, chassi, marcaInformada, campos) {
+  if (servico.categoria !== 'SENHA' && servico.codigo !== 'GM_SENHA') return null;
+  const marcaCatalogo = servico.codigo === 'GM_SENHA' ? 'GM' : servico.marca;
+  const marca = String(marcaInformada || '').trim() || marcaCatalogo;
+  const marcaPedido = marcaNormalizada(marca);
+  const marcaServico = marcaNormalizada(marcaCatalogo);
+  if (marcaServico && marcaPedido !== marcaServico &&
+      (!obterMontadoraId({ marca: marcaCatalogo }) ||
+       obterMontadoraId({ marca: marcaCatalogo }) !== obterMontadoraId({ marca }))) {
+    return 'A marca informada não corresponde ao serviço de senha selecionado.';
+  }
+
+  const emBanco = await existeSenhaReaproveitavel(connection, servico, chassi, marca);
+  if (emBanco) {
+    return campos.reaproveitar_senha ? null : 'Senha em banco de dados. Selecione Reaproveitada.';
+  }
+  if (campos.reaproveitar_senha) {
+    return 'A senha para reaproveitamento não está mais disponível. Selecione um senheiro compatível.';
+  }
+
+  const [regras] = await connection.query(
+    `SELECT COALESCE(NULLIF(TRIM(fs.marca), ''), NULLIF(TRIM(s.marca), '')) AS marca
+       FROM fornecedor_servicos fs JOIN servicos s ON s.codigo = fs.codigo_servico
+      WHERE fs.fornecedor_id = ? AND fs.codigo_servico = ? AND fs.ativo = 1 AND s.ativo = 1 FOR SHARE`,
+    [campos.senheiro.id, servico.codigo]
+  );
+  if (regras.some(regra => !regra.marca || marcaNormalizada(regra.marca) === marcaPedido)) return null;
+  return 'O senheiro selecionado não atende à marca deste pedido. Selecione um senheiro compatível.';
 }
 
 async function gravarCamposPedido(connection, id, campos) {
@@ -89,7 +133,8 @@ function registrarRotasCamposPedido(app, pool) {
       ORDER BY nome
     `);
     const [vinculos] = await pool.query(`
-      SELECT DISTINCT fs.fornecedor_id, s.id AS servico_id
+      SELECT DISTINCT fs.fornecedor_id, s.id AS servico_id, s.categoria,
+             COALESCE(NULLIF(TRIM(fs.marca), ''), NULLIF(TRIM(s.marca), '')) AS marca
       FROM fornecedor_servicos fs JOIN servicos s ON s.codigo = fs.codigo_servico AND s.ativo = 1
       JOIN fornecedores f ON f.id = fs.fornecedor_id AND f.ativo = 1 AND f.categoria_fornecedor = 'SERVICOS'
       WHERE fs.ativo = 1
@@ -185,4 +230,4 @@ function registrarRotasCamposPedido(app, pool) {
   });
 }
 
-module.exports = { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha };
+module.exports = { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha, verificarMarcaSenha, existeSenhaReaproveitavel };
