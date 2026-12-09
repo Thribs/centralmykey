@@ -914,10 +914,12 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
               onClick={() => setLote(elegiveisSelecionados.slice(0, LIMITE_LOTE))}>
               Confirmar em lote ({quantidadeNoLote})
             </button>
-            <button type="button" disabled={!quantidadeSelecionada} onClick={() => setSelecionados({})}>
-              Limpar seleção
-            </button>
-            <small aria-live="polite">{quantidadeSelecionada} selecionados · {elegiveisSelecionados.length} aguardam pagamento</small>
+            <div className="order-selection-controls">
+              <small aria-live="polite">{quantidadeSelecionada} selecionados · {elegiveisSelecionados.length} aguardam pagamento</small>
+              <button type="button" disabled={!quantidadeSelecionada} onClick={() => setSelecionados({})}>
+                Limpar toda a seleção
+              </button>
+            </div>
           </div>
         )}
 

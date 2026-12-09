@@ -5828,3 +5828,59 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 .order-reuse-confirmation label { margin: 4px 0; }
 .order-reuse-confirmation .order-reuse-check { display: flex; align-items: center; gap: 6px; }
 .order-reuse-confirmation .order-reuse-check input { width: auto; min-height: 0; }
+
+.sidebar { overflow: visible; }
+
+.sidebar-tools {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  background: rgb(8 6 91 / 18%);
+}
+
+.sidebar-tools .seletor-tema { align-self: center; }
+.sidebar-tools .seletor-tema select {
+  min-height: 32px;
+  background: light-dark(#fff, #1b2033);
+  color: light-dark(#272c42, #eef0ff);
+}
+.sidebar-tools .icon-button { width: 34px; height: 34px; }
+.sidebar-tools .notification-wrap { position: static; }
+.sidebar-tools .notification-panel {
+  top: auto;
+  right: auto;
+  bottom: 0;
+  left: calc(100% + 8px);
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  color: light-dark(#272c42, #eef0ff);
+}
+
+.topbar.topbar-pedidos { display: none; }
+
+.order-selection-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+@media (max-width: 860px) {
+  .topbar.topbar-pedidos { display: flex; min-height: 48px; }
+  .topbar-pedidos .topbar-actions { display: none; }
+  .sidebar-tools .notification-panel {
+    position: absolute;
+    right: 8px;
+    bottom: calc(100% + 6px);
+    left: 8px;
+    width: auto;
+    max-height: calc(100dvh - 126px);
+  }
+}

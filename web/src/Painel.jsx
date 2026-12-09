@@ -507,6 +507,14 @@ export default function Painel({
           })}
         </nav>
 
+        <div className="sidebar-tools">
+          {seletorTema}
+          <CaixaNotificacoes
+            resolverModulo={resolverModulo}
+            aoAbrirModulo={abrirModulo}
+          />
+        </div>
+
         <div className="sidebar-user">
           <div className="user-avatar">{iniciais(usuario.nome)}</div>
           <div>
@@ -529,7 +537,7 @@ export default function Painel({
       )}
 
       <div className="main-area">
-        <header className="topbar">
+        <header className={`topbar${atual?.codigo === 'PEDIDOS_SENHAS' ? ' topbar-pedidos' : ''}`}>
           <div className="topbar-title">
             <button
               type="button"
@@ -539,17 +547,18 @@ export default function Painel({
             >
               <Menu size={22} />
             </button>
-            <span className="topbar-icon">
-              <IconeAtual size={20} />
-            </span>
-            <div>
-              <h1>{atual?.nome || 'Central MyKey'}</h1>
-              <p>Central de operação MyKey</p>
-            </div>
+            {atual?.codigo !== 'PEDIDOS_SENHAS' && <>
+              <span className="topbar-icon">
+                <IconeAtual size={20} />
+              </span>
+              <div>
+                <h1>{atual?.nome || 'Central MyKey'}</h1>
+                <p>Central de operação MyKey</p>
+              </div>
+            </>}
           </div>
 
           <div className="topbar-actions">
-            {seletorTema}
             {atual?.codigo !== 'PEDIDOS_SENHAS' && (
               <div className="global-search-wrap">
                 <label className="global-search">
@@ -596,11 +605,6 @@ export default function Painel({
                 )}
               </div>
             )}
-
-            <CaixaNotificacoes
-              resolverModulo={resolverModulo}
-              aoAbrirModulo={abrirModulo}
-            />
 
             <div className="topbar-profile">
               <div className="user-avatar">
