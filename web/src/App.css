@@ -5793,3 +5793,16 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   color: inherit;
   background: light-dark(#fff, #242b40);
 }
+
+.order-chassi-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.order-chassi-count {
+  color: light-dark(#1754c5, #8bb8ff);
+  font-size: calc(1em - 1pt);
+  font-style: italic;
+  font-weight: 700;
+}

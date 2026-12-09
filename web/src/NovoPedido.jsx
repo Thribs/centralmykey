@@ -695,7 +695,8 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
 
               {servicoSelecionado && <>
                 {exigeChassi && <label>
-                  Chassi<input name="chassi" value={formulario.chassi} onChange={alterar} minLength="8" maxLength="30" required />
+                  <span className="order-chassi-label">Chassi <span className="order-chassi-count" aria-hidden="true">{chassi.length}</span></span>
+                  <input name="chassi" aria-label="Chassi" value={formulario.chassi} onChange={alterar} minLength="8" maxLength="30" required />
                 </label>}
                 {Boolean(Number(servicoSelecionado.exige_placa)) && <label>
                   Placa para consulta<input name="placa" value={formulario.placa} onChange={alterar} maxLength="10" autoComplete="off" required />

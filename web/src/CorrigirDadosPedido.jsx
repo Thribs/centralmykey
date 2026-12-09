@@ -96,9 +96,10 @@ export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }
           </div>
           <div className="vault-form-grid">
             <label className="wide">
-              Chassi
+              <span className="order-chassi-label">Chassi <span className="order-chassi-count" aria-hidden="true">{formulario.chassi.replace(/[^a-z0-9]/gi, '').length}</span></span>
               <input
                 name="chassi"
+                aria-label="Chassi"
                 value={formulario.chassi}
                 onChange={alterar}
                 minLength="8"
