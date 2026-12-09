@@ -833,8 +833,8 @@ export function Integracoes({ permissoes: permissoesSessao = [] }) {
     <section className="admin-page">
       <div className="admin-heading">
         <div>
-          <span>CONEXÕES EXTERNAS</span>
           <h1>Integrações</h1>
+          <span>Conexões externas</span>
           <p>WhatsApp, bancos, pagamentos e comércio eletrônico.</p>
         </div>
         <div><button type="button" onClick={carregar}><RefreshCw size={16} /> Atualizar</button></div>

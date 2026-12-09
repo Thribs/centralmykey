@@ -758,8 +758,8 @@ export default function Atendimento({ usuario, permissoes }) {
       <section className="attendance-list-panel">
         <div className="attendance-toolbar">
           <div>
-            <span>Central de conversas</span>
             <h2>Atendimentos</h2>
+            <span>Central de conversas</span>
           </div>
 
           <button

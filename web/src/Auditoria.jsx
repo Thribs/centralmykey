@@ -65,8 +65,8 @@ export default function Auditoria() {
     <section className="admin-page">
       <div className="admin-heading">
         <div>
-          <span>RASTREABILIDADE</span>
           <h1>Auditoria</h1>
+          <span>Rastreabilidade</span>
           <p>Ações administrativas e operacionais, sem conteúdo sensível.</p>
         </div>
         <div>
