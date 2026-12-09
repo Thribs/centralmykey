@@ -5690,3 +5690,35 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   flex-wrap: wrap; gap: 8px; padding: 10px; max-width: calc(100vw - 40px); border-radius: 6px;
   border: 1px solid light-dark(#b8cfbf, #678778); background: light-dark(#edf8f1, #253b32);
 }
+
+.order-batch-filters,
+.order-batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.order-batch-filters label {
+  display: grid;
+  flex: 1 1 175px;
+  gap: 4px;
+}
+
+.order-batch-filters input,
+.order-batch-actions button {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid #aeb7c5;
+  border-radius: 4px;
+  font: inherit;
+}
+
+.batch-payment-modal .vault-modal-body {
+  overflow-y: auto;
+}
+
+.batch-payment-modal fieldset {
+  margin: 0 0 12px;
+}

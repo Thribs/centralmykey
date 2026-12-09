@@ -253,7 +253,8 @@ module.exports = function (app, pool) {
           meio_pagamento,
           referencia_externa,
           comprovante_url,
-          observacao
+          observacao,
+          lote
         } = req.body;
 
         const meioPagamento = String(meio_pagamento || '')
@@ -505,13 +506,15 @@ module.exports = function (app, pool) {
           [
             pedido.id,
             req.usuario.id,
-            'Pagamento confirmado manualmente',
+            lote === true ? 'Pagamento confirmado manualmente em lote' : 'Pagamento confirmado manualmente',
             JSON.stringify({
               pagamento_id: pagamento.insertId,
               valor,
               moeda: pedido.moeda,
               meio_pagamento: meioPagamento,
-              referencia_externa: referenciaExterna
+              referencia_externa: referenciaExterna,
+              usuario_login: req.usuario.login ?? null,
+              em_lote: lote === true
             })
           ]
         );

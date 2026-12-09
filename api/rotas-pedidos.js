@@ -2017,6 +2017,9 @@ if (bancoProprio.length) {
            ph.id,
            ph.usuario_id,
            u.nome AS usuario,
+           CASE WHEN ph.tipo = 'PAGAMENTO_CONFIRMADO' THEN
+             COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(ph.dados, '$.usuario_login')), 'null'), u.login)
+           END AS usuario_login,
            ph.tipo,
            ph.descricao,
            ph.dados,
@@ -2300,6 +2303,20 @@ if (bancoProprio.length) {
         parametros.push(clienteId);
       }
 
+      const filtrosTextuais = {
+        cliente: ['c.nome'],
+        tipo_senha: ['s.nome', 's.codigo'],
+        forma_pagamento: ["p.campos_operacionais->>'$.forma_pagamento.nome'"],
+        vendedor: ["p.campos_operacionais->>'$.vendedor.nome'"]
+      };
+      for (const [campo, colunas] of Object.entries(filtrosTextuais)) {
+        const valor = String(req.query[campo] || '').trim().slice(0, 120);
+        if (!valor) continue;
+        const termo = '%' + valor.replace(/[!%_]/g, '!$&') + '%';
+        filtros.push('(' + colunas.map(coluna => coluna + " LIKE ? ESCAPE '!'").join(' OR ') + ')');
+        parametros.push(...colunas.map(() => termo));
+      }
+
       if (busca) {
         const skuBusca = /^(?:SKU\s*)?(\d{1,10})$/i.exec(busca);
         filtros.push(`(
@@ -2344,6 +2361,8 @@ if (bancoProprio.length) {
            p.protocolo,
            p.sku,
            p.campos_operacionais,
+           p.campos_operacionais->>'$.forma_pagamento.nome' AS forma_pagamento,
+           p.campos_operacionais->>'$.vendedor.nome' AS vendedor,
            p.status,
            p.placa,
            p.chassi,

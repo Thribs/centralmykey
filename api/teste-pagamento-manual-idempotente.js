@@ -136,6 +136,7 @@ async function executar() {
     protocolo: `TESTE-PAG-IDEM-${process.pid}-${sufixo}`.slice(0, 30),
     referencia: `REF-IDEM-${process.pid}-${sufixo}`
   };
+  const emLote = process.argv.includes('--lote');
   let pedidoId = null;
   let servidor = null;
   let erro = null;
@@ -168,7 +169,8 @@ async function executar() {
     );
     pedidoId = pedido.insertId;
 
-    const api = await iniciarApi(connection, usuario);
+    const loginTeste = 'operador-sintetico';
+    const api = await iniciarApi(connection, { ...usuario, login: loginTeste });
     servidor = api.servidor;
 
     global.fetch = async (url, opcoes) => {
@@ -189,7 +191,8 @@ async function executar() {
     const dadosPagamento = {
       meio_pagamento: 'PIX',
       referencia_externa: contexto.referencia,
-      observacao: 'Teste automatizado transacional'
+      observacao: 'Teste automatizado transacional',
+      ...(emLote ? { lote: true } : {})
     };
 
     const primeira = await postPagamento(
@@ -202,6 +205,16 @@ async function executar() {
     assert.strictEqual(primeira.corpo.ok, true);
     assert.strictEqual(primeira.corpo.idempotente, undefined);
     assert.strictEqual(primeira.corpo.pedido.status, 'CONCLUIDO');
+
+    const [[registro]] = await connection.query(
+      `SELECT dados->>'$.usuario_login' AS login,
+              dados->>'$.em_lote' AS em_lote, criado_em
+         FROM pedido_historico WHERE pedido_id = ? AND tipo = 'PAGAMENTO_CONFIRMADO'`,
+      [pedidoId]
+    );
+    assert.strictEqual(registro.login, loginTeste);
+    assert.strictEqual(registro.em_lote, String(emLote));
+    assert.ok(registro.criado_em instanceof Date && Number.isFinite(+registro.criado_em));
 
     const totaisPrimeira = await contarRegistros(
       connection,
