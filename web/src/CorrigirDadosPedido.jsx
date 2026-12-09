@@ -13,6 +13,7 @@ export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
 
+  const quantidadeChassi = formulario.chassi.replace(/[^a-z0-9]/gi, '').length;
   const [senheiros, setSenheiros] = useState([]);
   const [carregando, setCarregando] = useState(true);
 
@@ -96,7 +97,7 @@ export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }
           </div>
           <div className="vault-form-grid">
             <label className="wide">
-              <span className="order-chassi-label">Chassi <span className="order-chassi-count" aria-hidden="true">{formulario.chassi.replace(/[^a-z0-9]/gi, '').length}</span></span>
+              <span className="order-chassi-label">Chassi <span className={`order-chassi-count${[8, 17].includes(quantidadeChassi) ? ' is-valid' : ''}`} aria-hidden="true">{quantidadeChassi}</span></span>
               <input
                 name="chassi"
                 aria-label="Chassi"

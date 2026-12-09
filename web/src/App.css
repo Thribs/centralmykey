@@ -5806,3 +5806,7 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   font-style: italic;
   font-weight: 700;
 }
+
+.order-chassi-count.is-valid {
+  color: light-dark(#137549, #70dda4);
+}
