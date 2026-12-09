@@ -275,6 +275,7 @@ export async function buscarResumoPedidos(token, { dataInicio, dataFim } = {}) {
   const resposta = await requisitar(
     `${API_URL}/api/fila-pedidos/resumo?${parametros}`,
     {
+      cache: 'no-store',
       headers: cabecalhoAutenticado(token)
     }
   );
@@ -304,7 +305,7 @@ export async function listarFilaPedidos(token, filtros = {}) {
   if (filtros.dataInicio) parametros.set('data_inicio', filtros.dataInicio);
   if (filtros.dataFim) parametros.set('data_fim', filtros.dataFim);
 
-  for (const campo of ['cliente', 'tipo_senha', 'forma_pagamento', 'vendedor']) {
+  for (const campo of ['cliente', 'tipo_senha', 'forma_pagamento', 'usuario']) {
     const valor = filtros[campo]?.trim();
     if (valor) parametros.set(campo, valor);
   }
@@ -315,6 +316,7 @@ export async function listarFilaPedidos(token, filtros = {}) {
   const resposta = await requisitar(
     `${API_URL}/api/fila-pedidos?${parametros.toString()}`,
     {
+      cache: 'no-store',
       headers: cabecalhoAutenticado(token)
     }
   );

@@ -241,7 +241,7 @@ function DetalhePedido({
         </header>
 
         <div className="order-detail-scroll">
-          {Object.entries({ forma_pagamento: 'Forma de pagamento', vendedor: 'Vendedor', senheiro: 'Senheiro' })
+          {Object.entries({ forma_pagamento: 'Forma de pagamento', vendedor: 'Usuário', senheiro: 'Senheiro' })
             .map(([campo, rotulo]) => pedido.campos_operacionais?.[campo]?.nome && (
               <div key={campo}><strong>{rotulo}</strong> {pedido.campos_operacionais[campo].nome}</div>
             ))}
@@ -784,11 +784,16 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
         </button>}
         <button
           type="button"
-          onClick={() => setAtualizacao(valor => valor + 1)}
+          onClick={() => {
+            if (periodoInvalido) return;
+            setCarregando(true);
+            setAtualizacao(valor => valor + 1);
+          }}
+          disabled={carregando && !periodoInvalido}
           title="Atualizar pedidos"
         >
           <RefreshCw size={18} />
-          Atualizar
+          {carregando && !periodoInvalido ? 'Atualizando…' : 'Atualizar'}
         </button>
       </section>
 
@@ -828,8 +833,12 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
               <input type="date" min="1000-01-01" max="9999-12-30" value={dataFim}
                 onChange={evento => mudarFiltro(() => setDataFim(evento.target.value))} />
             </label>
-            <button className="order-filter-reset" type="button" disabled={!dataInicio && !dataFim}
-              onClick={() => mudarFiltro(() => { setDataInicio(''); setDataFim(''); })}>Todos os dias</button>
+            <button className="order-filter-reset" type="button"
+              onClick={() => mudarFiltro(() => {
+                setDataInicio('');
+                setDataFim('');
+                setAtualizacao(valor => valor + 1);
+              })}>Todos os dias</button>
           </div>
           {periodoInvalido && <p className="orders-error" role="alert">
             A data final deve ser igual ou posterior à inicial.
@@ -838,7 +847,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
             <div className="order-filter-grid order-filter-extra">
               {Object.entries({
                 cliente: 'Nome do cliente', forma_pagamento: 'Forma de pagamento',
-                tipo_senha: 'Tipo de senha ou serviço', vendedor: 'Vendedor'
+                tipo_senha: 'Tipo de senha ou serviço', usuario: 'Usuário'
               }).map(([campo, rotulo]) => (
                 <label key={campo}>{rotulo}
                   <input type="search" maxLength={120} value={filtrosPedido[campo] || ''}
@@ -892,6 +901,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                   <th>Data e hora</th>
                   <th>Pedido</th>
                   <th>Cliente</th>
+                  <th>Usuário</th>
                   <th>Veículo</th>
                   <th>Serviço</th>
                   <th>Origem</th>
@@ -919,13 +929,13 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                     </td>
                     <td><strong>{pedido.sku ?? pedido.protocolo}</strong></td>
                     <td>{pedido.cliente}</td>
+                    <td>{pedido.usuario || pedido.vendedor || pedido.atendente || '—'}</td>
                     <td>
                       <strong>{[pedido.marca, pedido.modelo].filter(Boolean).join(' ') || 'Não informado'}</strong>
                       <small>{pedido.chassi || 'Sem identificação'}</small>
                     </td>
                     <td>{pedido.servico}
                       {pedido.forma_pagamento && <small>{pedido.forma_pagamento}</small>}
-                      {pedido.vendedor && <small>{pedido.vendedor}</small>}
                     </td>
                     <td>
                       {pedido.origem_codigo === 'FORNECEDOR' ? (

@@ -200,7 +200,7 @@ function registrarRotasCamposPedido(app, pool) {
             "UPDATE opcoes_pedido SET ativo = 0 WHERE id = ? AND tipo = 'vendedor' AND usuario_id IS NULL",
             [req.params.id]
           );
-          if (!resultado.affectedRows) return res.status(404).json({ error: 'Vendedor não encontrado.' });
+          if (!resultado.affectedRows) return res.status(404).json({ error: 'Vínculo de usuário não encontrado.' });
           return res.json({ ok: true });
         }
         const [[usuario]] = await pool.query(
@@ -224,7 +224,7 @@ function registrarRotasCamposPedido(app, pool) {
         res.status(alterar ? 200 : 201).json({ ok: true });
       } catch (erro) {
         if (erro.code !== 'ER_DUP_ENTRY') throw erro;
-        res.status(409).json({ error: tipo === 'vendedor' ? 'Este usuário já está vinculado a um vendedor.' : 'Já existe uma opção com esse nome.' });
+        res.status(409).json({ error: tipo === 'vendedor' ? 'Este usuário já está vinculado aos pedidos.' : 'Já existe uma opção com esse nome.' });
       }
     };
   }

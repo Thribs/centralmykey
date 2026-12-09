@@ -2608,14 +2608,20 @@ if (bancoProprio.length) {
         parametros.push(...datas);
       }
 
+      const nomeUsuario = `COALESCE(NULLIF(NULLIF(p.campos_operacionais->>'$.vendedor.nome', 'null'), ''), u.nome)`;
+      const loginUsuario = `CASE WHEN NULLIF(NULLIF(p.campos_operacionais->>'$.vendedor.nome', 'null'), '') IS NULL
+        THEN u.login ELSE uv.login END`;
+      const vinculosUsuario = `LEFT JOIN usuarios u ON u.id = p.atendente_id
+         LEFT JOIN usuarios uv ON uv.id = CAST(NULLIF(p.campos_operacionais->>'$.vendedor.usuario_id', 'null') AS UNSIGNED)`;
+
       const filtrosTextuais = {
         cliente: ['c.nome'],
         tipo_senha: ['s.nome', 's.codigo'],
         forma_pagamento: ["p.campos_operacionais->>'$.forma_pagamento.nome'"],
-        vendedor: ["p.campos_operacionais->>'$.vendedor.nome'"]
+        usuario: [nomeUsuario, loginUsuario]
       };
       for (const [campo, colunas] of Object.entries(filtrosTextuais)) {
-        const valor = String(req.query[campo] || '').trim().slice(0, 120);
+        const valor = String(req.query[campo] || (campo === 'usuario' ? req.query.vendedor : '') || '').trim().slice(0, 120);
         if (!valor) continue;
         const termo = '%' + valor.replace(/[!%_]/g, '!$&') + '%';
         filtros.push('(' + colunas.map(coluna => coluna + " LIKE ? ESCAPE '!'").join(' OR ') + ')');
@@ -2656,6 +2662,7 @@ if (bancoProprio.length) {
            ON c.id = p.cliente_id
          INNER JOIN servicos s
            ON s.id = p.servico_id
+         ${vinculosUsuario}
          ${where}`,
         parametros
       );
@@ -2668,6 +2675,8 @@ if (bancoProprio.length) {
            p.campos_operacionais,
            p.campos_operacionais->>'$.forma_pagamento.nome' AS forma_pagamento,
            p.campos_operacionais->>'$.vendedor.nome' AS vendedor,
+           ${nomeUsuario} AS usuario,
+           ${loginUsuario} AS usuario_login,
            p.status,
            p.placa,
            p.chassi,
@@ -2724,8 +2733,7 @@ if (bancoProprio.length) {
            ON os.id = p.origem_id
          LEFT JOIN fornecedores f
            ON f.id = p.fornecedor_id
-         LEFT JOIN usuarios u
-           ON u.id = p.atendente_id
+         ${vinculosUsuario}
          LEFT JOIN pedido_resultados pr
            ON pr.id = (
              SELECT MAX(pr2.id)

@@ -5,7 +5,7 @@ import { CadastroServicos, ModalCadastro, ModalServicosFornecedor } from './Cada
 
 const CAMPOS_PEDIDO = {
   forma_pagamento: 'Formas de pagamento',
-  vendedor: 'Vendedores',
+  vendedor: 'Usuários do pedido',
   senheiro: 'Senheiros'
 };
 

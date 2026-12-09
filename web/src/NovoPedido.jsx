@@ -685,7 +685,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
 
               {erroOpcoes && <div className="wide vault-error" role="alert">{erroOpcoes}</div>}
               {seletorOperacional('forma_pagamento', 'Forma de pagamento')}
-              {seletorOperacional('vendedor', 'Vendedor')}
+              {seletorOperacional('vendedor', 'Usuário')}
 
               <div className="wide order-party-toggle">
                 <label><input type="checkbox" checked={compradorEhCliente}
