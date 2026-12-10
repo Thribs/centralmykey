@@ -12,16 +12,18 @@ export default function EscolherOrigemSenha({
   return (
     <fieldset className="order-reuse-confirmation">
       <legend className="order-senha-em-banco">Senha em banco de dados</legend>
-      <label className="order-reuse-check">
-        <input type="radio" name="origem_senha" checked={modo === 'REAPROVEITAR'}
-          onChange={() => aoEscolherModo('REAPROVEITAR')} />
-        Quero seguir com a senha reaproveitada
-      </label>
-      <label className="order-reuse-check">
-        <input type="radio" name="origem_senha" checked={modo === 'COMPRAR'}
-          onChange={() => aoEscolherModo('COMPRAR')} />
-        Comprar com o senheiro
-      </label>
+      <div className="novo-pedido-origem-opcoes">
+        <label className="order-reuse-check">
+          <input type="radio" name="origem_senha" checked={modo === 'REAPROVEITAR'}
+            onChange={() => aoEscolherModo('REAPROVEITAR')} />
+          <span>Reaproveitar senha do banco</span>
+        </label>
+        <label className="order-reuse-check">
+          <input type="radio" name="origem_senha" checked={modo === 'COMPRAR'}
+            onChange={() => aoEscolherModo('COMPRAR')} />
+          <span>Comprar com o senheiro</span>
+        </label>
+      </div>
       {modo === 'REAPROVEITAR' && muitosResultados && (
         <p>Informe o chassi completo para restringir os resultados.</p>
       )}
@@ -44,7 +46,7 @@ export default function EscolherOrigemSenha({
         </a>
       )}
       {modo === 'COMPRAR' && (
-        <>
+        <div className="novo-pedido-motivo">
           <label>Motivo da solicitação
             <select value={justificativa.motivo} required
               onChange={evento => aoJustificar({ motivo: evento.target.value, detalhe: '' })}>
@@ -52,14 +54,14 @@ export default function EscolherOrigemSenha({
               {Object.entries(MOTIVOS_COMPRA).map(([codigo, descricao]) => <option key={codigo} value={codigo}>{descricao}</option>)}
             </select>
           </label>
+          {campoSenheiro}
           {justificativa.motivo && (
-            <label>{justificativa.motivo === 'OUTRO' ? 'Descreva o motivo' : 'O que precisa ser corrigido? (opcional)'}
+            <label className="wide">{justificativa.motivo === 'OUTRO' ? 'Descreva o motivo' : 'O que precisa ser corrigido? (opcional)'}
               <textarea value={justificativa.detalhe} maxLength={500} rows={3} required={justificativa.motivo === 'OUTRO'}
                 onChange={evento => aoJustificar({ ...justificativa, detalhe: evento.target.value })} />
             </label>
           )}
-          {campoSenheiro}
-        </>
+        </div>
       )}
     </fieldset>
   );

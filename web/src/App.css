@@ -5829,3 +5829,177 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 .orders-period > label {
   flex: 0 1 170px;
 }
+
+.orders-page .novo-pedido-overlay {
+  padding: clamp(6px, 1.4vw, 20px);
+}
+
+.orders-page .novo-pedido-modal {
+  width: min(1180px, 100%);
+  max-height: calc(100dvh - clamp(12px, 2.8vw, 40px));
+  border-radius: 14px;
+}
+
+.orders-page .novo-pedido-modal > header {
+  padding: 14px clamp(12px, 2vw, 24px);
+}
+
+.novo-pedido-modal h2 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.orders-page .novo-pedido-modal form {
+  padding: 14px clamp(12px, 2vw, 24px) 0;
+}
+
+.orders-page .novo-pedido-modal .novo-pedido-form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.novo-pedido-principal,
+.novo-pedido-partes,
+.novo-pedido-origem-opcoes,
+.novo-pedido-motivo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  min-width: 0;
+}
+
+.novo-pedido-principal {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
+.novo-pedido-principal.cadastro-aberto {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.novo-pedido-servico,
+.novo-pedido-veiculo {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.novo-pedido-parte {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.novo-pedido-parte .order-party-toggle {
+  grid-column: 1 / -1;
+}
+
+.novo-pedido-veiculo {
+  padding: 12px;
+  border: 1px solid var(--grade-borda);
+  border-radius: 8px;
+}
+
+.novo-pedido-veiculo h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.novo-pedido-veiculo-campos {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, .9fr) minmax(0, 1.35fr) minmax(70px, .48fr);
+  gap: 8px;
+}
+
+.novo-pedido-modal .novo-pedido-form label {
+  font-size: 13px;
+  min-width: 0;
+}
+
+.orders-page .novo-pedido-modal .novo-pedido-form :is(input:not([type='checkbox'], [type='radio']), select) {
+  min-height: 38px;
+  width: 100%;
+  min-width: 0;
+}
+
+.novo-pedido-modal .order-reuse-confirmation {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px 10px;
+  background: var(--grade-alternada);
+}
+
+.novo-pedido-modal .order-reuse-confirmation > legend {
+  padding-inline: 4px;
+}
+
+.novo-pedido-modal .order-reuse-confirmation .order-reuse-check {
+  flex-direction: row;
+  min-height: 40px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--grade-borda);
+  border-radius: 6px;
+  background: light-dark(#fff, #1b2033);
+  cursor: pointer;
+}
+
+.novo-pedido-modal .order-reuse-check:has(input:checked) {
+  border-color: light-dark(#6256e3, #a9b4ff);
+  background: light-dark(#eeecff, #302b58);
+}
+
+.novo-pedido-modal .order-reuse-check input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  margin: 0 4px 0 0;
+  flex: none;
+  accent-color: light-dark(#4c3bce, #a9b4ff);
+}
+
+.novo-pedido-modal .order-reuse-confirmation > a {
+  width: fit-content;
+  color: light-dark(#4033bb, #c2c8ff);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.orders-page .novo-pedido-modal footer {
+  margin: 12px calc(-1 * clamp(12px, 2vw, 24px)) 0;
+  padding: 10px clamp(12px, 2vw, 24px);
+}
+
+@media (min-width: 900px) {
+  .novo-pedido-principal:not(.cadastro-aberto, :has(select[name='vendedor'])) {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, .85fr);
+    align-items: start;
+  }
+
+  .novo-pedido-principal:not(:has(select[name='vendedor'])) .novo-pedido-servico {
+    display: contents;
+  }
+}
+
+@media (max-width: 690px) {
+  .novo-pedido-principal,
+  .novo-pedido-partes,
+  .novo-pedido-origem-opcoes,
+  .novo-pedido-motivo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .novo-pedido-veiculo-campos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 380px) {
+  .novo-pedido-parte,
+  .novo-pedido-veiculo-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

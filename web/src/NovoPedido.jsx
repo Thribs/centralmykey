@@ -605,16 +605,15 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
   }
 
   return (
-    <div className="vault-overlay">
+    <div className="vault-overlay novo-pedido-overlay">
       {salvando && <ProgressoOperacao mensagem={edicao ? 'Salvando o pedido…' : 'Criando o pedido…'} />}
-      <section className="vault-modal" role="dialog" aria-modal="true" aria-labelledby="new-order-title">
+      <section className="vault-modal novo-pedido-modal" role="dialog" aria-modal="true" aria-labelledby="new-order-title">
         <header>
           <div>
-            <span>CENTRAL OPERACIONAL</span>
             <h2 id="new-order-title">{edicao ? 'Editar pedido' : 'Novo pedido'}</h2>
             <div className="order-sku-preview">
               <strong>{edicao ? (edicao.pedido.sku ?? edicao.pedido.protocolo) : (proximoSku ?? 'Número automático')}</strong>
-              {!edicao && <small>{proximoSku ? 'Estimativa. Confirmado ao criar.' : 'Definido ao criar o pedido.'}</small>}
+              {!edicao && <small>{proximoSku ? 'Número previsto' : 'Definido ao criar o pedido'}</small>}
             </div>
           </div>
           <button type="button" onClick={aoFechar} aria-label="Fechar"><X size={20} /></button>
@@ -623,168 +622,183 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
         <form autoComplete="off" onSubmit={enviar}>
           {erro && <div className="vault-error">{erro}</div>}
           {carregando ? <p>Carregando serviços...</p> : (
-            <div className="vault-form-grid">
-              <div className="wide client-search-field">
-                <div className="order-client-heading">
-                  <span className="vault-field-label">Cliente</span>
-                  {!cadastroRapido && <div className="order-client-actions">
-                    {podeCadastrar && <button type="button" className="vault-primary"
-                      disabled={carregandoFicha || salvando} onClick={abrirCadastroRapido}>
-                      <Plus size={14} /> Cadastrar cliente
-                    </button>}
-                    {clienteSelecionado && podeEditar && <button type="button" className="vault-secondary"
-                      disabled={carregandoFicha || salvando} onClick={abrirEdicaoCliente}>
-                      <Pencil size={14} /> {carregandoFicha ? 'Carregando…' : 'Editar cadastro'}
-                    </button>}
-                  </div>}
-                </div>
-                {!cadastroRapido && erroCliente && <div className="vault-error" role="alert">{erroCliente}</div>}
-                {cadastroRapido ? (
-                  <CadastroRapidoCliente
-                    busca={buscaCliente}
-                    ficha={ficha}
-                    erro={erroCliente}
-                    duplicado={clienteDuplicado}
-                    salvando={salvandoCliente}
-                    aoCancelar={fecharFicha}
-                    aoSelecionarDuplicado={selecionarCliente}
-                    aoSalvar={salvarCliente}
-                  />
-                ) : clienteSelecionado ? (
-                  <div className="selected-client">
-                    <span><Check size={18} /></span>
-                    <div>
-                      <strong>{clienteSelecionado.nome}</strong>
-                      {clienteSelecionado.nome_fantasia && <span>{clienteSelecionado.nome_fantasia}</span>}
-                      <small>{identificacaoCliente(clienteSelecionado)}</small>
-                    </div>
-                    <button type="button" onClick={trocarCliente} disabled={carregandoFicha}>Trocar</button>
+            <div className="vault-form-grid novo-pedido-form">
+              <div className={`novo-pedido-principal${cadastroRapido ? ' cadastro-aberto' : ''}`}>
+                <div className="client-search-field">
+                  <div className="order-client-heading">
+                    <span className="vault-field-label">Cliente</span>
+                    {!cadastroRapido && <div className="order-client-actions">
+                      {podeCadastrar && <button type="button" className="vault-primary"
+                        disabled={carregandoFicha || salvando} onClick={abrirCadastroRapido}>
+                        <Plus size={14} /> Cadastrar cliente
+                      </button>}
+                      {clienteSelecionado && podeEditar && <button type="button" className="vault-secondary"
+                        disabled={carregandoFicha || salvando} onClick={abrirEdicaoCliente}>
+                        <Pencil size={14} /> {carregandoFicha ? 'Carregando…' : 'Editar cadastro'}
+                      </button>}
+                    </div>}
                   </div>
-                ) : (
-                  <div
-                    className="client-search-control"
-                    onBlur={evento => {
-                      if (!evento.currentTarget.contains(evento.relatedTarget)) {
-                        setListaAberta(false);
-                      }
-                    }}
-                  >
-                    <div className="client-search-input">
-                      <Search size={18} />
-                      <input
-                        autoFocus
-                        aria-label="Buscar cliente"
-                        value={buscaCliente}
-                        onChange={alterarBuscaCliente}
-                        onFocus={() => setListaAberta(true)}
-                        placeholder="Nome, fantasia, telefone, WhatsApp, CPF ou CNPJ"
-                        autoComplete="off"
-                      />
-                      {buscandoCliente && <small>Buscando...</small>}
-                    </div>
-                    {buscaCliente.trim().length > 0 && buscaCliente.trim().length < 3 && (
-                      <small className="client-search-hint">Digite pelo menos 3 caracteres.</small>
-                    )}
-
-                    {listaAberta && buscaCliente.trim().length >= 3 && (
-                      <div className="client-search-results">
-                        {resultadosCliente.map(cliente => (
-                          <button
-                            type="button"
-                            key={cliente.id}
-                            onMouseDown={evento => evento.preventDefault()}
-                            onClick={() => selecionarCliente(cliente)}
-                          >
-                            <div>
-                              <strong>{cliente.nome}</strong>
-                              <small>{cliente.nome_fantasia || cliente.telefone || cliente.whatsapp}</small>
-                            </div>
-                            <span>{identificacaoCliente(cliente)}</span>
-                          </button>
-                        ))}
-
-                        {buscaConcluida && !buscandoCliente && resultadosCliente.length === 0 && (
-                          <div className="client-not-found">
-                            <strong>Cliente não encontrado</strong>
-                            <small>Confira os dados digitados ou use o botão Cadastrar cliente.</small>
-                          </div>
-                        )}
-
+                  {!cadastroRapido && erroCliente && <div className="vault-error" role="alert">{erroCliente}</div>}
+                  {cadastroRapido ? (
+                    <CadastroRapidoCliente
+                      busca={buscaCliente}
+                      ficha={ficha}
+                      erro={erroCliente}
+                      duplicado={clienteDuplicado}
+                      salvando={salvandoCliente}
+                      aoCancelar={fecharFicha}
+                      aoSelecionarDuplicado={selecionarCliente}
+                      aoSalvar={salvarCliente}
+                    />
+                  ) : clienteSelecionado ? (
+                    <div className="selected-client">
+                      <span><Check size={18} /></span>
+                      <div>
+                        <strong>{clienteSelecionado.nome}</strong>
+                        {clienteSelecionado.nome_fantasia && <span>{clienteSelecionado.nome_fantasia}</span>}
+                        <small>{identificacaoCliente(clienteSelecionado)}</small>
                       </div>
-                    )}
+                      <button type="button" onClick={trocarCliente} disabled={carregandoFicha}>Trocar</button>
+                    </div>
+                  ) : (
+                    <div
+                      className="client-search-control"
+                      onBlur={evento => {
+                        if (!evento.currentTarget.contains(evento.relatedTarget)) {
+                          setListaAberta(false);
+                        }
+                      }}
+                    >
+                      <div className="client-search-input">
+                        <Search size={18} />
+                        <input
+                          autoFocus
+                          aria-label="Buscar cliente"
+                          value={buscaCliente}
+                          onChange={alterarBuscaCliente}
+                          onFocus={() => setListaAberta(true)}
+                          placeholder="Nome, fantasia, telefone, WhatsApp, CPF ou CNPJ"
+                          autoComplete="off"
+                        />
+                        {buscandoCliente && <small>Buscando...</small>}
+                      </div>
+                      {buscaCliente.trim().length > 0 && buscaCliente.trim().length < 3 && (
+                        <small className="client-search-hint">Digite pelo menos 3 caracteres.</small>
+                      )}
+
+                      {listaAberta && buscaCliente.trim().length >= 3 && (
+                        <div className="client-search-results">
+                          {resultadosCliente.map(cliente => (
+                            <button
+                              type="button"
+                              key={cliente.id}
+                              onMouseDown={evento => evento.preventDefault()}
+                              onClick={() => selecionarCliente(cliente)}
+                            >
+                              <div>
+                                <strong>{cliente.nome}</strong>
+                                <small>{cliente.nome_fantasia || cliente.telefone || cliente.whatsapp}</small>
+                              </div>
+                              <span>{identificacaoCliente(cliente)}</span>
+                            </button>
+                          ))}
+
+                          {buscaConcluida && !buscandoCliente && resultadosCliente.length === 0 && (
+                            <div className="client-not-found">
+                              <strong>Cliente não encontrado</strong>
+                              <small>Confira os dados digitados ou use o botão Cadastrar cliente.</small>
+                            </div>
+                          )}
+
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {!cadastroRapido && <div className="novo-pedido-servico">
+                  <label>
+                    Serviço
+                    <select name="servico_id" value={formulario.servico_id} onChange={alterar} required>
+                      <option value="">Selecione o serviço</option>
+                      {servicos.map(servico => {
+                        const preco = precoParaCliente(servico, clienteSelecionado);
+                        return <option key={servico.id} value={servico.id}>
+                          {servico.nome} — {preco.tabela === 'VIP' ? 'VIP ' : ''}
+                          {servico.moeda || 'BRL'} {preco.valor}
+                        </option>;
+                      })}
+                    </select>
+                  </label>
+
+                  {seletorOperacional('forma_pagamento', 'Forma de pagamento')}
+                  {edicao && seletorOperacional('vendedor', 'Usuário')}
+                  {erroOpcoes && <div className="wide vault-error" role="alert">{erroOpcoes}</div>}
+                </div>}
+              </div>
+              {!cadastroRapido && <>
+                {documentoClienteAusente && <div className="wide vault-error">
+                  O cliente selecionado não possui CPF/CNPJ, obrigatório para este serviço.
+                </div>}
+
+                <div className="novo-pedido-partes">
+                  <div className="novo-pedido-parte">
+                    <div className="wide order-party-toggle">
+                      <label><input type="checkbox" checked={compradorEhCliente}
+                        onChange={evento => setCompradorEhCliente(evento.target.checked)} />
+                        O comprador é o próprio cliente</label>
+                    </div>
+
+                    {!compradorEhCliente && <>
+                      <label>Nome do comprador<input name="comprador_nome" value={formulario.comprador_nome} onChange={alterar} required /></label>
+                      <label>Documento do comprador<input name="comprador_documento" value={formulario.comprador_documento} onChange={alterar} maxLength="30" required={exigeDocumento} /></label>
+                      <label>Telefone do comprador<input name="comprador_telefone" value={formulario.comprador_telefone} onChange={alterar} maxLength="25" /></label>
+                      <label>E-mail do comprador<input type="email" name="comprador_email" value={formulario.comprador_email} onChange={alterar} maxLength="180" /></label>
+                    </>}
+
                   </div>
-                )}
-              </div>
+                  <div className="novo-pedido-parte">
+                    <div className="wide order-party-toggle">
+                      <label><input type="checkbox" checked={pagadorEhComprador}
+                        onChange={evento => setPagadorEhComprador(evento.target.checked)} />
+                        O pagador é o próprio comprador</label>
+                    </div>
 
-              <label className="wide">
-                Serviço
-                <select name="servico_id" value={formulario.servico_id} onChange={alterar} required>
-                  <option value="">Selecione o serviço</option>
-                  {servicos.map(servico => {
-                    const preco = precoParaCliente(servico, clienteSelecionado);
-                    return <option key={servico.id} value={servico.id}>
-                      {servico.nome} — {preco.tabela === 'VIP' ? 'VIP ' : ''}
-                      {servico.moeda || 'BRL'} {preco.valor}
-                    </option>;
-                  })}
-                </select>
-              </label>
+                    {!pagadorEhComprador && <>
+                      <label>Nome do pagador<input name="pagador_nome" value={formulario.pagador_nome} onChange={alterar} required /></label>
+                      <label>Documento do pagador<input name="pagador_documento" value={formulario.pagador_documento} onChange={alterar} maxLength="30" /></label>
+                      <label>Telefone do pagador<input name="pagador_telefone" value={formulario.pagador_telefone} onChange={alterar} maxLength="25" /></label>
+                      <label>E-mail do pagador<input type="email" name="pagador_email" value={formulario.pagador_email} onChange={alterar} maxLength="180" /></label>
+                    </>}
 
-              {erroOpcoes && <div className="wide vault-error" role="alert">{erroOpcoes}</div>}
-              {seletorOperacional('forma_pagamento', 'Forma de pagamento')}
-              {edicao && seletorOperacional('vendedor', 'Usuário')}
+                  </div>
+                </div>
 
-              <div className="wide order-party-toggle">
-                <label><input type="checkbox" checked={compradorEhCliente}
-                  onChange={evento => setCompradorEhCliente(evento.target.checked)} />
-                  O comprador é o próprio cliente</label>
-              </div>
-
-              {!compradorEhCliente && <>
-                <label>Nome do comprador<input name="comprador_nome" value={formulario.comprador_nome} onChange={alterar} required /></label>
-                <label>Documento do comprador<input name="comprador_documento" value={formulario.comprador_documento} onChange={alterar} maxLength="30" required={exigeDocumento} /></label>
-                <label>Telefone do comprador<input name="comprador_telefone" value={formulario.comprador_telefone} onChange={alterar} maxLength="25" /></label>
-                <label>E-mail do comprador<input type="email" name="comprador_email" value={formulario.comprador_email} onChange={alterar} maxLength="180" /></label>
-              </>}
-
-              <div className="wide order-party-toggle">
-                <label><input type="checkbox" checked={pagadorEhComprador}
-                  onChange={evento => setPagadorEhComprador(evento.target.checked)} />
-                  O pagador é o próprio comprador</label>
-              </div>
-
-              {!pagadorEhComprador && <>
-                <label>Nome do pagador<input name="pagador_nome" value={formulario.pagador_nome} onChange={alterar} required /></label>
-                <label>Documento do pagador<input name="pagador_documento" value={formulario.pagador_documento} onChange={alterar} maxLength="30" /></label>
-                <label>Telefone do pagador<input name="pagador_telefone" value={formulario.pagador_telefone} onChange={alterar} maxLength="25" /></label>
-                <label>E-mail do pagador<input type="email" name="pagador_email" value={formulario.pagador_email} onChange={alterar} maxLength="180" /></label>
-              </>}
-
-              {documentoClienteAusente && <div className="wide vault-error">
-                O cliente selecionado não possui CPF/CNPJ, obrigatório para este serviço.
-              </div>}
-
-              {servicoSelecionado && <>
-                {exigeChassi && <label>
-                  <span className="order-chassi-label">Chassi <span className={`order-chassi-count${servicoSelecionado.codigo === 'GM_SENHA' && comprimentoGmValido ? ' is-valid' : ''}`} aria-hidden="true">{chassi.length}</span></span>
-                  <input name="chassi" aria-label="Chassi" value={formulario.chassi} onChange={alterar} minLength="8" maxLength="30" required />
-                </label>}
-                {(emBanco || comprarEmBanco) && (
-                  <EscolherOrigemSenha modo={modoSenha} aoEscolherModo={escolherModoSenha}
-                    opcoes={opcoes} muitosResultados={muitosResultados} senhaId={senhaId} aoEscolherSenha={escolherSenha}
-                    justificativa={reaproveitamento} aoJustificar={setReaproveitamento}
-                    campoSenheiro={seletorOperacional('senheiro', 'Senheiro', true)}
-                    podeEditarBanco={permissoes.some(item => item.codigo === 'BANCO_SENHAS' && Number(item.editar) === 1 && Number(item.aprovar) === 1)} />
-                )}
-                {erroConsulta && <small className="vault-error" role="alert">A consulta ao banco falhou. {erroConsulta}</small>}
-                {Boolean(Number(servicoSelecionado.exige_placa)) && <label>Placa
-                  <input name="placa" value={formulario.placa} onChange={alterar} maxLength={10}
-                    autoComplete="off" required />
-                </label>}
-                <label>Marca<input name="marca" value={formulario.marca} onChange={alterar} /></label>
-                <label>Modelo<input name="modelo" value={formulario.modelo} onChange={alterar} /></label>
-                <label>Ano<input type="number" name="ano" value={formulario.ano} onChange={alterar} min="1900" max="2100" /></label>
-                {!emBanco && !comprarEmBanco && seletorOperacional('senheiro', pedidoDeSenha ? 'Senheiro *' : 'Senheiro', pedidoDeSenha)}
+                {servicoSelecionado && <section className="novo-pedido-veiculo" aria-labelledby="novo-pedido-veiculo">
+                  <h3 id="novo-pedido-veiculo">Veículo</h3>
+                  <div className="novo-pedido-veiculo-campos">
+                    {exigeChassi && <label>
+                      <span className="order-chassi-label">Chassi <span className={`order-chassi-count${servicoSelecionado.codigo === 'GM_SENHA' && comprimentoGmValido ? ' is-valid' : ''}`} aria-hidden="true">{chassi.length}</span></span>
+                      <input name="chassi" aria-label="Chassi" value={formulario.chassi} onChange={alterar} minLength="8" maxLength="30" required />
+                    </label>}
+                    {erroConsulta && <small className="wide vault-error" role="alert">A consulta ao banco falhou. {erroConsulta}</small>}
+                    {Boolean(Number(servicoSelecionado.exige_placa)) && <label>Placa
+                      <input name="placa" value={formulario.placa} onChange={alterar} maxLength={10}
+                        autoComplete="off" required />
+                    </label>}
+                    <label>Marca<input name="marca" value={formulario.marca} onChange={alterar} /></label>
+                    <label>Modelo<input name="modelo" value={formulario.modelo} onChange={alterar} /></label>
+                    <label>Ano<input type="number" name="ano" value={formulario.ano} onChange={alterar} min="1900" max="2100" /></label>
+                  </div>
+                  {(emBanco || comprarEmBanco) && (
+                    <EscolherOrigemSenha modo={modoSenha} aoEscolherModo={escolherModoSenha}
+                      opcoes={opcoes} muitosResultados={muitosResultados} senhaId={senhaId} aoEscolherSenha={escolherSenha}
+                      justificativa={reaproveitamento} aoJustificar={setReaproveitamento}
+                      campoSenheiro={seletorOperacional('senheiro', 'Senheiro', true)}
+                      podeEditarBanco={permissoes.some(item => item.codigo === 'BANCO_SENHAS' && Number(item.editar) === 1 && Number(item.aprovar) === 1)} />
+                  )}
+                  {!emBanco && !comprarEmBanco && seletorOperacional('senheiro', pedidoDeSenha ? 'Senheiro *' : 'Senheiro', pedidoDeSenha)}
+                </section>}
               </>}
             </div>
           )}
