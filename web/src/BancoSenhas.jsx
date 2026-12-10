@@ -331,7 +331,8 @@ function ModalSenha({
   );
 }
 
-export default function BancoSenhas({ permissoes = [] }) {
+export default function BancoSenhas({ usuario, permissoes = [] }) {
+  const chavePagina = `central_mykey_banco_senhas_pagina:${usuario?.id ?? 'sessao'}`;
   const token = useMemo(() => obterToken(), []);
   const permissao = permissoes.find(
     item => item.codigo === 'BANCO_SENHAS'
@@ -348,7 +349,11 @@ export default function BancoSenhas({ permissoes = [] }) {
   const [origemId, setOrigemId] = useState('');
   const [confiabilidade, setConfiabilidade] = useState('');
   const [ativo, setAtivo] = useState('1');
-  const [pagina, setPagina] = useState(1);
+  const [pagina, setPagina] = useState(() => {
+    if (!acessoCompleto) return 1;
+    const armazenada = Number(sessionStorage.getItem(chavePagina));
+    return Number.isSafeInteger(armazenada) && armazenada > 0 ? armazenada : 1;
+  });
   const [totalPaginas, setTotalPaginas] = useState(1);
   const [total, setTotal] = useState(0);
   const [carregando, setCarregando] = useState(true);
@@ -382,9 +387,15 @@ export default function BancoSenhas({ permissoes = [] }) {
         listarOrigensSenha(token)
       ]);
 
-      setDados(lista.dados || []);
+      const paginasDisponiveis = Math.max(Number(lista.total_paginas || 1), 1);
       setTotal(Number(lista.total || 0));
-      setTotalPaginas(Math.max(Number(lista.total_paginas || 1), 1));
+      setTotalPaginas(paginasDisponiveis);
+      if (pagina > paginasDisponiveis) {
+        setDados([]);
+        setPagina(paginasDisponiveis);
+      } else {
+        setDados(lista.dados || []);
+      }
       setResumo(indicadores.resumo || {});
       setOrigens(listaOrigens.dados || []);
     } catch (falha) {
@@ -401,6 +412,10 @@ export default function BancoSenhas({ permissoes = [] }) {
     ativo,
     pagina
   ]);
+
+  useEffect(() => {
+    if (acessoCompleto) sessionStorage.setItem(chavePagina, String(pagina));
+  }, [acessoCompleto, chavePagina, pagina]);
 
   useEffect(() => {
     // A carga inicial sincroniza o componente com a API.
