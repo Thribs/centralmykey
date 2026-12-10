@@ -812,7 +812,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
     <div className="orders-page">
       <section className="orders-heading">
         <div className="page-heading-copy">
-          <h2>Pedidos e senhas</h2>
+          <h2>Pedido</h2>
           <p>Acompanhe consultas, fornecedores e resultados em tempo real.</p>
         </div>
         {podeCriar && <button

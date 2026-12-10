@@ -3029,6 +3029,44 @@
   font-size: 11px;
 }
 
+.vault-copy-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.vault-copy {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.vault-copy:hover {
+  background: light-dark(#e9e8ff, #414966);
+}
+
+.vault-copy-notice {
+  position: fixed;
+  z-index: 20;
+  right: 20px;
+  bottom: 20px;
+  max-width: calc(100vw - 40px);
+  padding: 10px 14px;
+  border: 1px solid light-dark(#dedff0, #414966);
+  border-radius: 6px;
+  background: light-dark(#fff, #1b2033);
+  color: light-dark(#1b2033, #fff);
+}
+
 .vault-trust,
 .vault-active,
 .vault-blocked {

@@ -52,8 +52,7 @@ const MODULOS = [
   },
   {
     codigo: 'PEDIDOS_SENHAS',
-    nome: 'Pedidos e senhas',
-    nomeMenu: 'Pedido',
+    nome: 'Pedido',
     icone: MessageCircleMore
   },
   {

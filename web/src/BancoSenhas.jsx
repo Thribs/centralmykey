@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Ban,
   CheckCircle2,
+  Copy,
   Database,
   KeyRound,
   Pencil,
@@ -75,7 +76,32 @@ const CAMPOS_CODIGO = [
   ['pin', 'PIN']
 ];
 
-function CodigosRegistro({ registro }) {
+const CAMPOS_COPIA = [
+  ['chassi', 'Chassi'],
+  ['codigo_mecanico', 'Mecânico original'],
+  ['codigo_imobilizador', 'Imobilizador original'],
+  ['codigo_alarme', 'Alarme original']
+];
+
+function BotaoCopiar({ titulo, texto, aoCopiar }) {
+  if (texto == null || String(texto).trim() === '') return null;
+
+  return (
+    <button type="button" className="vault-copy" title={titulo} aria-label={titulo}
+      onClick={() => aoCopiar(String(texto))}>
+      <Copy size={14} aria-hidden="true" />
+    </button>
+  );
+}
+
+function textoDadosVeiculo(registro) {
+  return CAMPOS_COPIA
+    .filter(([campo]) => registro[campo] != null && String(registro[campo]).trim() !== '')
+    .map(([campo, titulo]) => `${titulo}: ${registro[campo]}`)
+    .join('\n');
+}
+
+function CodigosRegistro({ registro, aoCopiar }) {
   const codigos = CAMPOS_CODIGO.flatMap(([campo, titulo]) => [
     { campo, titulo: `${titulo} original`, valor: registro[campo] },
     { campo: `${campo}_alterado`, titulo: `${titulo} alterado`, valor: registro[`${campo}_alterado`] }
@@ -88,7 +114,12 @@ function CodigosRegistro({ registro }) {
       {codigos.map(({ campo, titulo, valor }) => (
         <div className="vault-code" key={campo}>
           <span>{titulo}</span>
-          <strong>{valor}</strong>
+          <div className="vault-copy-value">
+            <strong>{valor}</strong>
+            {/^(codigo_mecanico|codigo_imobilizador|codigo_alarme)(?:_alterado)?$/.test(campo) && (
+              <BotaoCopiar titulo={`Copiar ${titulo.toLowerCase()}`} texto={valor} aoCopiar={aoCopiar} />
+            )}
+          </div>
         </div>
       ))}
     </div>
@@ -363,6 +394,23 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
   const [salvando, setSalvando] = useState(false);
   const [consultaRealizada, setConsultaRealizada] = useState(false);
 
+  const [avisoCopia, setAvisoCopia] = useState(null);
+
+  useEffect(() => {
+    if (!avisoCopia) return undefined;
+    const temporizador = window.setTimeout(() => setAvisoCopia(null), 3500);
+    return () => window.clearTimeout(temporizador);
+  }, [avisoCopia]);
+
+  async function copiar(texto) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setAvisoCopia({ mensagem: 'Copiado.' });
+    } catch {
+      setAvisoCopia({ mensagem: 'Não foi possível copiar. Verifique a permissão do navegador.', erro: true });
+    }
+  }
+
   const carregar = useCallback(async () => {
     setCarregando(true);
     setErro('');
@@ -528,6 +576,11 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
 
   return (
     <section className="vault-page">
+      {avisoCopia && (
+        <div className="vault-copy-notice" role={avisoCopia.erro ? 'alert' : 'status'}>
+          {avisoCopia.mensagem}
+        </div>
+      )}
       {carregando && <ProgressoOperacao mensagem="Consultando o Banco de senhas…" />}
       <div className="vault-heading">
         <div className="page-heading-copy">
@@ -678,7 +731,12 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
                 <tr key={registro.id}>
                   <td>
                     <strong>{registro.marca || 'Sem marca'} {registro.modelo || ''}</strong>
-                    <span>{registro.chassi}</span>
+                    <span>
+                      <span className="vault-copy-value">
+                        {registro.chassi}
+                        <BotaoCopiar titulo="Copiar chassi" texto={registro.chassi} aoCopiar={copiar} />
+                      </span>
+                    </span>
                     {(registro.ano_inicio || registro.ano_fim) && (
                       <small>
                         {registro.ano_inicio || registro.ano_fim}
@@ -689,7 +747,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
                     )}
                   </td>
                   <td>
-                    <CodigosRegistro registro={registro} />
+                    <CodigosRegistro registro={registro} aoCopiar={copiar} />
                   </td>
                   <td>{registro.origem || 'Não definida'}</td>
                   <td>
@@ -711,6 +769,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
                   </td>
                   <td>
                     <div className="vault-row-actions">
+                        <BotaoCopiar titulo="Copiar dados da linha" texto={textoDadosVeiculo(registro)} aoCopiar={copiar} />
                         {podeEditar && (
                           <>
 
