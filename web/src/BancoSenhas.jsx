@@ -79,7 +79,9 @@ const CAMPOS_CODIGO = [
 
 const ALTERACOES_REGISTRO = {
   DADOS_ATUALIZADOS: 'Dados alterados manualmente',
-  BLOQUEADO_PELO_PEDIDO: 'Registro bloqueado pelo pedido',
+  BLOQUEAR_PELO_PEDIDO: 'Registro bloqueado pelo pedido',
+  ATUALIZAR_PELO_PEDIDO: 'Dados atualizados pelo pedido',
+  ACERTO_PELO_PEDIDO: 'Acerto confirmado no pedido',
   BLOQUEADO: 'Registro bloqueado manualmente',
   REATIVADO: 'Registro reativado manualmente'
 };
@@ -88,13 +90,23 @@ function ObservacaoRegistro({ registro }) {
   const ativos = Number(registro.registros_mesmo_chassi);
   const duplicado = ativos > 1;
   const tratado = ativos === 1 && Number(registro.ativo) === 1 && Number(registro.tem_registro_bloqueado) === 1;
-  const alteracao = ALTERACOES_REGISTRO[registro.ultima_alteracao];
+  const dadosAlteracao = registro.ultima_alteracao;
+  const alteracao = ALTERACOES_REGISTRO[dadosAlteracao?.tipo];
 
   return (
     <div className="vault-record-notes">
       {duplicado && <strong>Chassi duplicado · {ativos} registros ativos</strong>}
       {tratado && <span>Duplicidade tratada · 1 registro ativo</span>}
-      {alteracao && <span>{alteracao}</span>}
+      {alteracao && (
+        <>
+          <span>{alteracao}</span>
+          <small>
+            {[dadosAlteracao.data_hora,
+              dadosAlteracao.pedido && `Pedido ${dadosAlteracao.pedido}`,
+              dadosAlteracao.pedido && dadosAlteracao.usuario].filter(Boolean).join(' · ')}
+          </small>
+        </>
+      )}
       {!duplicado && !tratado && !alteracao && '—'}
     </div>
   );

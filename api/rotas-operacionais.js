@@ -162,17 +162,25 @@ module.exports = function(app, pool) {
       SELECT 1 FROM banco_senhas bloqueado
        WHERE bloqueado.chassi = bs.chassi AND bloqueado.ativo = 0 AND bs.chassi <> ''
     ) AS tem_registro_bloqueado,
-    (SELECT CASE
-              WHEN a.acao = 'ATUALIZAR' THEN 'DADOS_ATUALIZADOS'
-              WHEN a.acao = 'BLOQUEAR_PELO_PEDIDO' THEN 'BLOQUEADO_PELO_PEDIDO'
-              WHEN a.dados_depois->>'$.ativo' = '1' THEN 'REATIVADO'
-              ELSE 'BLOQUEADO'
-            END
+    (SELECT JSON_OBJECT(
+              'tipo', CASE
+                WHEN a.acao = 'ATUALIZAR' THEN 'DADOS_ATUALIZADOS'
+                WHEN a.acao IN ('BLOQUEAR_PELO_PEDIDO', 'ATUALIZAR_PELO_PEDIDO', 'ACERTO_PELO_PEDIDO') THEN a.acao
+                WHEN a.dados_depois->>'$.ativo' = '1' THEN 'REATIVADO'
+                ELSE 'BLOQUEADO'
+              END,
+              'data_hora', DATE_FORMAT(a.criado_em, '%d/%m/%Y %H:%i'),
+              'pedido', COALESCE(CAST(p.sku AS CHAR), p.protocolo, a.dados_depois->>'$.pedido_id'),
+              'usuario', COALESCE(NULLIF(u.nome, ''), CONCAT('Usuário #', a.usuario_id))
+            )
        FROM auditoria a
+       LEFT JOIN usuarios u ON u.id = a.usuario_id
+       LEFT JOIN pedidos_senha p ON p.id = CAST(a.dados_depois->>'$.pedido_id' AS UNSIGNED)
       WHERE a.modulo = 'BANCO_SENHAS'
         AND a.entidade = 'BANCO_SENHA'
         AND a.entidade_id = CAST(bs.id AS CHAR)
-        AND a.acao IN ('ATUALIZAR', 'ALTERAR_STATUS', 'BLOQUEAR_PELO_PEDIDO')
+        AND a.acao IN ('ATUALIZAR', 'ALTERAR_STATUS', 'BLOQUEAR_PELO_PEDIDO',
+                       'ATUALIZAR_PELO_PEDIDO', 'ACERTO_PELO_PEDIDO')
         AND a.usuario_id IS NOT NULL
       ORDER BY a.id DESC
       LIMIT 1

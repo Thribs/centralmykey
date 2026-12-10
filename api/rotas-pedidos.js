@@ -1749,6 +1749,17 @@ if (bancoProprio.length) {
         }
       }
 
+      if (['ATUALIZADO', 'CORRIGIDO_MANUALMENTE'].includes(acaoBase)) {
+        const acaoBanco = acaoBase === 'ATUALIZADO' ? 'ATUALIZAR_PELO_PEDIDO' : 'ACERTO_PELO_PEDIDO';
+        await connection.query(
+          `INSERT INTO auditoria (usuario_id, modulo, acao, entidade, entidade_id, descricao, dados_depois, ip)
+           VALUES (?, 'BANCO_SENHAS', ?, 'BANCO_SENHA', ?, ?, ?, ?)`,
+          [usuarioId, acaoBanco, String(bancoSenhaId),
+            acaoBase === 'ATUALIZADO' ? 'Registro atualizado pelo resultado do pedido' : 'Acerto do registro confirmado no pedido',
+            JSON.stringify({ pedido_id: pedido.id }), req.ip || null]
+        );
+      }
+
       const entrega = await agendarEntregaCliente(connection, {
         pedido,
         cliente: {
