@@ -83,12 +83,12 @@ const CAMPOS_COPIA = [
   ['codigo_alarme', 'Alarme original']
 ];
 
-function BotaoCopiar({ titulo, texto, aoCopiar }) {
+function BotaoCopiar({ titulo, texto, aoCopiar, compacto = false }) {
   if (texto == null || String(texto).trim() === '') return null;
 
   return (
     <button type="button" className="vault-copy" title={titulo} aria-label={titulo}
-      onClick={() => aoCopiar(String(texto))}>
+      onClick={() => aoCopiar(String(texto), compacto)}>
       <Copy size={14} aria-hidden="true" />
     </button>
   );
@@ -97,7 +97,7 @@ function BotaoCopiar({ titulo, texto, aoCopiar }) {
 function textoDadosVeiculo(registro) {
   return CAMPOS_COPIA
     .filter(([campo]) => registro[campo] != null && String(registro[campo]).trim() !== '')
-    .map(([campo, titulo]) => `${titulo}: ${registro[campo]}`)
+    .map(([campo, titulo]) => `${titulo}: ${String(registro[campo]).trim().replace(/\s+/g, ' ')}`)
     .join('\n');
 }
 
@@ -406,9 +406,26 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
     return () => window.clearTimeout(temporizador);
   }, [avisoCopia]);
 
-  async function copiar(texto) {
+  async function copiar(texto, compacto) {
     try {
-      await navigator.clipboard.writeText(texto);
+      if (compacto && typeof ClipboardItem === 'function' && navigator.clipboard.write) {
+        const bloco = document.createElement('div');
+        for (const [indice, linha] of texto.split('\n').entries()) {
+          if (indice > 0) bloco.append(document.createElement('br'));
+          bloco.append(linha);
+        }
+
+        try {
+          await navigator.clipboard.write([new ClipboardItem({
+            'text/plain': new Blob([texto], { type: 'text/plain' }),
+            'text/html': new Blob([bloco.outerHTML], { type: 'text/html' })
+          })]);
+        } catch {
+          await navigator.clipboard.writeText(texto);
+        }
+      } else {
+        await navigator.clipboard.writeText(texto);
+      }
       setAvisoCopia({ mensagem: 'Copiado.' });
     } catch {
       setAvisoCopia({ mensagem: 'Não foi possível copiar. Verifique a permissão do navegador.', erro: true });
@@ -789,7 +806,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
                   </td>
                   <td>
                     <div className="vault-row-actions">
-                        <BotaoCopiar titulo="Copiar dados da linha" texto={textoDadosVeiculo(registro)} aoCopiar={copiar} />
+                        <BotaoCopiar titulo="Copiar dados da linha" texto={textoDadosVeiculo(registro)} aoCopiar={copiar} compacto />
                         {podeEditar && (
                           <>
 
