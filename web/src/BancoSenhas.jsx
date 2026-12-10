@@ -456,6 +456,22 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
     window.history.replaceState(window.history.state, '', url);
   }
 
+  function limparPesquisa() {
+    limparRegistro();
+    setBusca('');
+    setFiltroBusca('');
+    setOrigemId('');
+    setConfiabilidade('');
+    setAtivo('1');
+    setPagina(1);
+    setErro('');
+    setConsultaRealizada(false);
+    if (!acessoCompleto) {
+      setDados([]);
+      setTotal(0);
+    }
+  }
+
   async function pesquisar(evento) {
     evento.preventDefault();
     limparRegistro();
@@ -686,6 +702,11 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
 
             <button type="submit" disabled={carregando}>
               {carregando ? 'Consultando...' : 'Pesquisar'}
+            </button>
+            <button type="button" className="vault-clear-search" onClick={limparPesquisa}
+              disabled={carregando || !(busca || filtroBusca || origemId || confiabilidade ||
+                ativo !== '1' || pagina > 1 || consultaRealizada || registroId)}>
+              Limpar pesquisa
             </button>
         </form>
 

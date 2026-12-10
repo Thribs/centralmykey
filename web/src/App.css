@@ -2965,6 +2965,16 @@
   color: white;
 }
 
+.vault-filters .vault-clear-search {
+  border: 1px solid light-dark(#d8deeb, #414966);
+  background: light-dark(#fff, #1b2033);
+  color: light-dark(#303852, #eef0ff);
+}
+
+.vault-clear-search:disabled {
+  opacity: .5;
+}
+
 .vault-table-wrap {
   overflow-x: auto;
 }
