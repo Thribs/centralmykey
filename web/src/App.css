@@ -2965,11 +2965,17 @@
   color: white;
 }
 
-.vault-list-tabs {
-  margin-top: 8px;
-  border: 1px solid var(--grade-borda);
-  border-radius: 6px;
-  background: light-dark(#fff, #1b2033);
+.vault-section-heading {
+  margin: 0;
+}
+
+.vault-section-heading h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.vault-section-heading .vault-actions {
+  margin-inline-start: auto;
 }
 
 .vault-search-group {

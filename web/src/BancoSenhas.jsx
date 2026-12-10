@@ -642,17 +642,32 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
     <section className="vault-page">
       <AvisoCopia aviso={avisoCopia} />
       {carregando && <ProgressoOperacao mensagem="Consultando o Banco de senhas…" />}
-      <div className="vault-heading">
-        <div className="page-heading-copy">
-          <h1>Banco de senhas</h1>
-          <p>
-              {acessoCompleto
-                ? 'Consulte, valide e administre os códigos da base MyKey.'
-                : 'Consulte uma senha pelos últimos 8 a 17 caracteres do chassi.'}
-            </p>
-        </div>
+      <div className="page-heading-copy">
+        <h1>Banco de senhas</h1>
+        <p>{acessoCompleto
+          ? 'Consulte, valide e administre os códigos da base MyKey.'
+          : 'Consulte uma senha pelos últimos 8 a 17 caracteres do chassi.'}</p>
+      </div>
 
-        <div className="vault-actions">
+      {acessoCompleto && (
+        <nav className="settings-tabs" aria-label="Seções do Banco de senhas">
+          {[
+            ['todos', 'Todos os registros'],
+            ['duplicados', 'Chassis duplicados'],
+            ['tamanho', 'Chassis fora do padrão']
+          ].map(([lista, titulo]) => (
+            <button key={lista} type="button"
+              aria-pressed={listaAtiva === lista} onClick={() => escolherLista(lista)}>{titulo}</button>
+          ))}
+        </nav>
+      )}
+      {(acessoCompleto || podeCriar) && (
+        <div className="vault-heading vault-section-heading">
+          {acessoCompleto && (
+            <h2>{somenteDuplicados ? 'Chassis duplicados'
+              : somenteTamanhoInvalido ? 'Chassis fora do padrão' : 'Todos os registros'}</h2>
+          )}
+          <div className="vault-actions">
             {acessoCompleto && (
               <button type="button" onClick={carregar} className="vault-refresh">
                 <RefreshCw size={16} />
@@ -666,9 +681,10 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
               </button>
             )}
           </div>
-      </div>
+        </div>
+      )}
 
-      {acessoCompleto && (
+      {acessoCompleto && !listaTratamento && (
         <div className="vault-metrics">
         <article>
           <span><Database size={18} /></span>
@@ -692,18 +708,6 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
       </div>
         )}
 
-        {acessoCompleto && (
-          <div className="finance-tabs vault-list-tabs" role="group" aria-label="Exibição do Banco de senhas">
-            {[
-              ['todos', 'Todos os registros'],
-              ['duplicados', 'Chassis duplicados'],
-              ['tamanho', 'Chassis fora do padrão']
-            ].map(([lista, titulo]) => (
-              <button key={lista} type="button" className={listaAtiva === lista ? 'active' : ''}
-                aria-pressed={listaAtiva === lista} onClick={() => escolherLista(lista)}>{titulo}</button>
-            ))}
-          </div>
-        )}
         <div className="vault-panel">
         {registroId && acessoCompleto && (
           <button type="button" className="vault-secondary" onClick={limparRegistro}>
