@@ -1,3 +1,5 @@
+import { AvisoCopia, BotaoCopiar } from './Copia';
+import { formatarCopia, useCopia } from './useCopia';
 import ProgressoOperacao from './ProgressoOperacao';
 import { Fragment, useEffect, useState } from 'react';
 import {
@@ -202,6 +204,7 @@ function DetalhePedido({
   aoCancelar,
   aoReprocessarComunicacao
 }) {
+  const { avisoCopia, copiar } = useCopia();
   const pedido = dados.pedido;
   const resultados = dados.resultados || [];
   const historico = dados.historico || [];
@@ -249,6 +252,7 @@ function DetalhePedido({
           </button>
         </header>
 
+        <AvisoCopia aviso={avisoCopia} />
         <div className="order-detail-scroll">
           {pedido.observacao && (
             <section className="order-detail-section">
@@ -416,7 +420,16 @@ function DetalhePedido({
                   <article key={resultado.id}>
                     <div>
                       <strong>{nomeOrigem(resultado.origem, resultado.origem_codigo)}</strong>
-                      <span>{dataHora(resultado.criado_em)}</span>
+                      <span className="vault-copy-value">
+                        {dataHora(resultado.criado_em)}
+                        <BotaoCopiar compacto titulo="Copiar dados do resultado" aoCopiar={copiar}
+                          texto={formatarCopia([
+                            ['Chassi', resultado.chassi || pedido.chassi],
+                            ['Código mecânico', resultado.codigo_mecanico],
+                            ['Imobilizador', resultado.codigo_imobilizador],
+                            ['Alarme', resultado.codigo_alarme ?? resultado.resultado?.codigo_alarme]
+                          ])} />
+                      </span>
                     </div>
                     <span className={`order-status status-result-${resultado.status}`}>
                       {resultado.status}

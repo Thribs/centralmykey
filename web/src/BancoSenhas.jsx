@@ -1,10 +1,11 @@
+import { AvisoCopia, BotaoCopiar } from './Copia';
+import { formatarCopia, useCopia } from './useCopia';
 import ProgressoOperacao from './ProgressoOperacao';
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Ban,
   CheckCircle2,
-  Copy,
   Database,
   KeyRound,
   Pencil,
@@ -83,22 +84,8 @@ const CAMPOS_COPIA = [
   ['codigo_alarme', 'Alarme original']
 ];
 
-function BotaoCopiar({ titulo, texto, aoCopiar, compacto = false }) {
-  if (texto == null || String(texto).trim() === '') return null;
-
-  return (
-    <button type="button" className="vault-copy" title={titulo} aria-label={titulo}
-      onClick={() => aoCopiar(String(texto), compacto)}>
-      <Copy size={14} aria-hidden="true" />
-    </button>
-  );
-}
-
 function textoDadosVeiculo(registro) {
-  return CAMPOS_COPIA
-    .filter(([campo]) => registro[campo] != null && String(registro[campo]).trim() !== '')
-    .map(([campo, titulo]) => `${titulo}: ${String(registro[campo]).trim().replace(/\s+/g, ' ')}`)
-    .join('\n');
+  return formatarCopia(CAMPOS_COPIA.map(([campo, titulo]) => [titulo, registro[campo]]));
 }
 
 function CodigosRegistro({ registro, aoCopiar }) {
@@ -398,39 +385,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
   const [salvando, setSalvando] = useState(false);
   const [consultaRealizada, setConsultaRealizada] = useState(false);
 
-  const [avisoCopia, setAvisoCopia] = useState(null);
-
-  useEffect(() => {
-    if (!avisoCopia) return undefined;
-    const temporizador = window.setTimeout(() => setAvisoCopia(null), 3500);
-    return () => window.clearTimeout(temporizador);
-  }, [avisoCopia]);
-
-  async function copiar(texto, compacto) {
-    try {
-      if (compacto && typeof ClipboardItem === 'function' && navigator.clipboard.write) {
-        const bloco = document.createElement('div');
-        for (const [indice, linha] of texto.split('\n').entries()) {
-          if (indice > 0) bloco.append(document.createElement('br'));
-          bloco.append(linha);
-        }
-
-        try {
-          await navigator.clipboard.write([new ClipboardItem({
-            'text/plain': new Blob([texto], { type: 'text/plain' }),
-            'text/html': new Blob([bloco.outerHTML], { type: 'text/html' })
-          })]);
-        } catch {
-          await navigator.clipboard.writeText(texto);
-        }
-      } else {
-        await navigator.clipboard.writeText(texto);
-      }
-      setAvisoCopia({ mensagem: 'Copiado.' });
-    } catch {
-      setAvisoCopia({ mensagem: 'Não foi possível copiar. Verifique a permissão do navegador.', erro: true });
-    }
-  }
+  const { avisoCopia, copiar } = useCopia();
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -608,11 +563,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
 
   return (
     <section className="vault-page">
-      {avisoCopia && (
-        <div className="vault-copy-notice" role={avisoCopia.erro ? 'alert' : 'status'}>
-          {avisoCopia.mensagem}
-        </div>
-      )}
+      <AvisoCopia aviso={avisoCopia} />
       {carregando && <ProgressoOperacao mensagem="Consultando o Banco de senhas…" />}
       <div className="vault-heading">
         <div className="page-heading-copy">
