@@ -569,6 +569,7 @@ export default function BancoSenhas({ permissoes = [] }) {
           <div className="vault-search">
             <Search size={17} />
             <input
+              aria-label="Busca na lista"
               value={busca}
               onChange={evento => setBusca(evento.target.value)}
               placeholder={
@@ -584,6 +585,7 @@ export default function BancoSenhas({ permissoes = [] }) {
           {acessoCompleto && (
               <>
                 <select
+            aria-label="Origem"
             value={origemId}
             onChange={evento => {
               setOrigemId(evento.target.value);
@@ -597,6 +599,7 @@ export default function BancoSenhas({ permissoes = [] }) {
           </select>
 
           <select
+            aria-label="Confiabilidade"
             value={confiabilidade}
             onChange={evento => {
               setConfiabilidade(evento.target.value);
@@ -642,7 +645,7 @@ export default function BancoSenhas({ permissoes = [] }) {
                 <th>Confiabilidade</th>
                 <th>Uso</th>
                 <th>Status</th>
-                <th />
+                <th scope="col">Ações</th>
               </tr>
             </thead>
             <tbody>

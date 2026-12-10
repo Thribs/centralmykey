@@ -26,6 +26,11 @@ para o commit efetivamente publicado. Não criar branches por tarefa.
 - Atualizações automáticas, monitoramento em segundo plano, sugestões enquanto se digita e filtros que só operam sobre dados já exibidos não devem interromper o uso da interface.
 - Valide pelo navegador que a película aparece durante uma resposta lenta, que os controles atrás dela não recebem interação e que a tela volta a responder mesmo quando a operação falha. Esta regra se aplica às alterações de qualquer pessoa ou assistente no projeto.
 
+## Acesso ao ambiente de teste pelo robô do Thiago
+
+- Use `ssh central-mykey-vps` no robô. O arquivo privado `/root/central-mykey-acesso.md` no robô registra os dados da conexão e os caminhos no servidor.
+- O domínio de teste é `https://teste-central.aiepires.com.br`. Seus arquivos publicados ficam em `/var/www/central-mykey-test`. Confira o diretório anunciado pelo servidor web antes de publicar.
+
 ## Segurança e configuração
 
 - Nunca exibir, registrar, copiar para documentação ou versionar valores de `.env`, chaves, senhas ou tokens.

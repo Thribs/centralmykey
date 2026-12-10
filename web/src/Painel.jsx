@@ -353,7 +353,10 @@ export default function Painel({
   aoSair,
   seletorTema
 }) {
-  const [moduloAtivo, setModuloAtivo] = useState('DASHBOARD');
+  const chaveModulo = `central_mykey_modulo:${usuario.id}`;
+  const [moduloAtivo, setModuloAtivo] = useState(
+    () => sessionStorage.getItem(chaveModulo) || 'DASHBOARD'
+  );
   const [menuAberto, setMenuAberto] = useState(false);
   const [chaveCadastro, setChaveCadastro] = useState(0);
   const token = useMemo(
@@ -390,6 +393,10 @@ export default function Painel({
   const atual =
     modulosPermitidos.find(item => item.codigo === moduloAtivo) ||
     modulosPermitidos[0];
+
+  useEffect(() => {
+    if (atual) sessionStorage.setItem(chaveModulo, atual.codigo);
+  }, [atual, chaveModulo]);
 
   const IconeAtual = atual?.icone || LayoutDashboard;
 
