@@ -2965,6 +2965,13 @@
   color: white;
 }
 
+.vault-list-tabs {
+  margin-top: 8px;
+  border: 1px solid var(--grade-borda);
+  border-radius: 6px;
+  background: light-dark(#fff, #1b2033);
+}
+
 .vault-search-group {
   display: flex;
   flex: 1 1 270px;

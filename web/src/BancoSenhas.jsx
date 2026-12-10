@@ -92,11 +92,14 @@ function ObservacaoRegistro({ registro }) {
   const tratado = ativos === 1 && Number(registro.ativo) === 1 && Number(registro.tem_registro_bloqueado) === 1;
   const dadosAlteracao = registro.ultima_alteracao;
   const alteracao = ALTERACOES_REGISTRO[dadosAlteracao?.tipo];
+  const tamanhoChassi = Array.from(String(registro.chassi ?? '').trim()).length;
+  const tamanhoInvalido = tamanhoChassi !== 8 && tamanhoChassi !== 17;
 
   return (
     <div className="vault-record-notes">
       {duplicado && <strong>Chassi duplicado · {ativos} registros ativos</strong>}
       {tratado && <span>Duplicidade tratada · 1 registro ativo</span>}
+      {tamanhoInvalido && <strong>Chassi fora do padrão · {tamanhoChassi} caracteres</strong>}
       {alteracao && (
         <>
           <span>{alteracao}</span>
@@ -107,7 +110,7 @@ function ObservacaoRegistro({ registro }) {
           </small>
         </>
       )}
-      {!duplicado && !tratado && !alteracao && '—'}
+      {!duplicado && !tratado && !alteracao && !tamanhoInvalido && '—'}
     </div>
   );
 }
@@ -405,10 +408,19 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
     const id = Number(new URLSearchParams(window.location.search).get('registro'));
     return Number.isSafeInteger(id) && id > 0 ? id : null;
   });
+  const chaveLista = `central_mykey_banco_senhas_lista:${usuario?.id ?? 'sessao'}`;
+  const [listaAtiva, setListaAtiva] = useState(() => {
+    const salva = acessoCompleto && !registroId ? sessionStorage.getItem(chaveLista) : null;
+    return ['duplicados', 'tamanho'].includes(salva) ? salva : 'todos';
+  });
+  const somenteDuplicados = listaAtiva === 'duplicados';
+  const somenteTamanhoInvalido = listaAtiva === 'tamanho';
+  const listaTratamento = listaAtiva !== 'todos';
+  const chavePaginaLista = listaTratamento ? `${chavePagina}:${listaAtiva}` : chavePagina;
   const [ativo, setAtivo] = useState('1');
   const [pagina, setPagina] = useState(() => {
     if (!acessoCompleto || registroId) return 1;
-    const armazenada = Number(sessionStorage.getItem(chavePagina));
+    const armazenada = Number(sessionStorage.getItem(chavePaginaLista));
     return Number.isSafeInteger(armazenada) && armazenada > 0 ? armazenada : 1;
   });
   const [totalPaginas, setTotalPaginas] = useState(1);
@@ -435,6 +447,8 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
 
       const [lista, indicadores, listaOrigens] = await Promise.all([
         listarBancoSenhas(token, {
+          duplicados: somenteDuplicados,
+          tamanhoInvalido: somenteTamanhoInvalido,
           registroId,
           busca: filtroBusca,
           origemId,
@@ -466,6 +480,8 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
   }, [
     token,
     acessoCompleto,
+    somenteDuplicados,
+    somenteTamanhoInvalido,
     registroId,
     filtroBusca,
     origemId,
@@ -475,8 +491,11 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
   ]);
 
   useEffect(() => {
-    if (acessoCompleto) sessionStorage.setItem(chavePagina, String(pagina));
-  }, [acessoCompleto, chavePagina, pagina]);
+    if (acessoCompleto) {
+      sessionStorage.setItem(chavePaginaLista, String(pagina));
+      sessionStorage.setItem(chaveLista, listaAtiva);
+    }
+  }, [acessoCompleto, chavePaginaLista, chaveLista, listaAtiva, pagina]);
 
   useEffect(() => {
     // A carga inicial sincroniza o componente com a API.
@@ -505,6 +524,12 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
       setDados([]);
       setTotal(0);
     }
+  }
+
+  function escolherLista(lista) {
+    if (lista === listaAtiva) return;
+    limparPesquisa();
+    setListaAtiva(lista);
   }
 
   async function pesquisar(evento) {
@@ -667,6 +692,18 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
       </div>
         )}
 
+        {acessoCompleto && (
+          <div className="finance-tabs vault-list-tabs" role="group" aria-label="Exibição do Banco de senhas">
+            {[
+              ['todos', 'Todos os registros'],
+              ['duplicados', 'Chassis duplicados'],
+              ['tamanho', 'Chassis fora do padrão']
+            ].map(([lista, titulo]) => (
+              <button key={lista} type="button" className={listaAtiva === lista ? 'active' : ''}
+                aria-pressed={listaAtiva === lista} onClick={() => escolherLista(lista)}>{titulo}</button>
+            ))}
+          </div>
+        )}
         <div className="vault-panel">
         {registroId && acessoCompleto && (
           <button type="button" className="vault-secondary" onClick={limparRegistro}>
@@ -682,7 +719,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
                 value={busca}
                 onChange={evento => setBusca(evento.target.value)}
                 placeholder={
-                    acessoCompleto
+                    listaTratamento ? 'Pesquisar chassi' : acessoCompleto
                       ? 'Chassi, mecânico, rádio, imobilizador ou alarme'
                       : 'Últimos 8 a 17 caracteres do chassi'
                   }
@@ -695,7 +732,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
             </button>
           </div>
 
-          {acessoCompleto && (
+          {acessoCompleto && !listaTratamento && (
               <>
                 <select
             aria-label="Origem"
@@ -766,7 +803,9 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
               {!carregando && dados.length === 0 && (
                 <tr>
                   <td colSpan="6" className="vault-empty">
-                    {!acessoCompleto && !consultaRealizada
+                    {somenteDuplicados ? 'Nenhum chassi com mais de um registro ativo.'
+                      : somenteTamanhoInvalido ? 'Nenhum registro ativo com tamanho de chassi fora do padrão.'
+                      : !acessoCompleto && !consultaRealizada
                         ? 'Digite os últimos 8 a 17 caracteres do chassi para consultar.'
                         : 'Nenhuma senha encontrada.'}
                   </td>
@@ -839,7 +878,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
 
         {acessoCompleto && (
           <footer className="vault-pagination">
-          <span>{total} registro(s)</span>
+          <span>{total} {somenteDuplicados ? 'chassi(s) duplicado(s)' : 'registro(s)'}</span>
           <div>
             <button
               type="button"

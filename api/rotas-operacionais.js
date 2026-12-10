@@ -289,6 +289,8 @@ module.exports = function(app, pool) {
     async (req, res) => {
       try {
         const busca = normalizarTexto(req.query.busca, true);
+        const somenteDuplicados = req.query.duplicados === '1';
+        const somenteTamanhoInvalido = req.query.tamanho_invalido === '1';
         const chassi = normalizarTexto(req.query.chassi, true);
         const codigo = normalizarTexto(req.query.codigo, true);
         const marca = normalizarTexto(req.query.marca, true);
@@ -318,7 +320,21 @@ module.exports = function(app, pool) {
           parametros.push(registroId);
         }
 
-        if (busca) {
+        if (somenteDuplicados) {
+          filtros.push(`bs.ativo = 1 AND bs.chassi <> '' AND EXISTS (
+            SELECT 1 FROM banco_senhas outro
+             WHERE outro.chassi = bs.chassi AND outro.ativo = 1 AND outro.id <> bs.id
+          )`);
+        }
+
+        if (somenteTamanhoInvalido) {
+          filtros.push("bs.ativo = 1 AND CHAR_LENGTH(TRIM(COALESCE(bs.chassi, ''))) NOT IN (8, 17)");
+        }
+
+        if (busca && (somenteDuplicados || somenteTamanhoInvalido)) {
+          filtros.push(`${buscaTextualSql('bs.chassi')} LIKE ? ESCAPE '!'`);
+          parametros.push(padraoBuscaTextual(busca));
+        } else if (busca) {
           const termo = `%${busca}%`;
           filtros.push(`(
             ${buscaTextualSql('UPPER(bs.chassi)')} LIKE ?
@@ -376,7 +392,7 @@ module.exports = function(app, pool) {
           parametros.push(confiabilidade);
         }
 
-        if (ativo !== null) {
+        if (!somenteDuplicados && !somenteTamanhoInvalido && ativo !== null) {
           filtros.push('bs.ativo = ?');
           parametros.push(ativo);
         }
@@ -386,23 +402,31 @@ module.exports = function(app, pool) {
           : '';
 
         const [contagem] = await pool.query(
-          `SELECT COUNT(*) AS total
+          `SELECT ${somenteDuplicados ? 'COUNT(DISTINCT bs.chassi)' : 'COUNT(*)'} AS total
            FROM banco_senhas bs
            ${where}`,
           parametros
         );
 
+        const grupos = somenteDuplicados ? `
+           INNER JOIN (
+             SELECT bs.chassi FROM banco_senhas bs
+             ${where}
+             GROUP BY bs.chassi
+             ORDER BY bs.chassi
+             LIMIT ${limite} OFFSET ${offset}
+           ) duplicados ON duplicados.chassi = bs.chassi
+        ` : '';
+        const lista = somenteDuplicados
+          ? 'WHERE bs.ativo = 1 ORDER BY bs.chassi, bs.id DESC'
+          : `${where} ORDER BY bs.id DESC LIMIT ${limite} OFFSET ${offset}`;
         const [dados] = await pool.query(
           `SELECT ${camposBancoSenha}, ${camposObservacaoBancoSenha}
            FROM banco_senhas bs
-           LEFT JOIN origens_senha os
-             ON os.id = bs.origem_id
-           LEFT JOIN fornecedores f
-             ON f.id = bs.fornecedor_id
-           ${where}
-           ORDER BY bs.id DESC
-           LIMIT ${limite}
-           OFFSET ${offset}`,
+           ${grupos}
+           LEFT JOIN origens_senha os ON os.id = bs.origem_id
+           LEFT JOIN fornecedores f ON f.id = bs.fornecedor_id
+           ${lista}`,
           parametros
         );
 
