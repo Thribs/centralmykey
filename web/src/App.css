@@ -3093,9 +3093,7 @@
   color: light-dark(#1b2033, #fff);
 }
 
-.vault-trust,
-.vault-active,
-.vault-blocked {
+.vault-trust {
   display: inline-flex !important;
   width: max-content;
   padding: 4px 7px;
@@ -3104,8 +3102,7 @@
   font-weight: 850;
 }
 
-.trust-BAIXA,
-.vault-blocked {
+.trust-BAIXA {
   background: light-dark(#fff0ee, #402c27);
   color: light-dark(#c33424, #ffab72) !important;
 }
@@ -3120,14 +3117,19 @@
   color: light-dark(#14854b, #7ad9a7) !important;
 }
 
-.trust-CONFIRMADA,
-.vault-active {
+.trust-CONFIRMADA {
   background: light-dark(#e9e8ff, #292c53);
   color: light-dark(#3024d9, #a9b4ff) !important;
 }
 
-.vault-use {
-  white-space: nowrap;
+.vault-record-notes {
+  display: grid;
+  gap: 3px;
+  min-width: 120px;
+}
+
+.vault-record-notes strong {
+  color: light-dark(#8a4e09, #ffbf79);
 }
 
 .vault-row-actions {

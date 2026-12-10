@@ -154,6 +154,31 @@ module.exports = function(app, pool) {
     return consultas.length > 0;
   };
 
+  const camposObservacaoBancoSenha = `
+    (SELECT COUNT(*)
+       FROM banco_senhas duplicado
+      WHERE duplicado.chassi = bs.chassi AND duplicado.ativo = 1 AND bs.chassi <> '') AS registros_mesmo_chassi,
+    EXISTS (
+      SELECT 1 FROM banco_senhas bloqueado
+       WHERE bloqueado.chassi = bs.chassi AND bloqueado.ativo = 0 AND bs.chassi <> ''
+    ) AS tem_registro_bloqueado,
+    (SELECT CASE
+              WHEN a.acao = 'ATUALIZAR' THEN 'DADOS_ATUALIZADOS'
+              WHEN a.acao = 'BLOQUEAR_PELO_PEDIDO' THEN 'BLOQUEADO_PELO_PEDIDO'
+              WHEN a.dados_depois->>'$.ativo' = '1' THEN 'REATIVADO'
+              ELSE 'BLOQUEADO'
+            END
+       FROM auditoria a
+      WHERE a.modulo = 'BANCO_SENHAS'
+        AND a.entidade = 'BANCO_SENHA'
+        AND a.entidade_id = CAST(bs.id AS CHAR)
+        AND a.acao IN ('ATUALIZAR', 'ALTERAR_STATUS', 'BLOQUEAR_PELO_PEDIDO')
+        AND a.usuario_id IS NOT NULL
+      ORDER BY a.id DESC
+      LIMIT 1
+    ) AS ultima_alteracao
+  `;
+
   const camposBancoSenha = `
     bs.id,
     bs.tipo,
@@ -360,7 +385,7 @@ module.exports = function(app, pool) {
         );
 
         const [dados] = await pool.query(
-          `SELECT ${camposBancoSenha}
+          `SELECT ${camposBancoSenha}, ${camposObservacaoBancoSenha}
            FROM banco_senhas bs
            LEFT JOIN origens_senha os
              ON os.id = bs.origem_id
@@ -459,7 +484,8 @@ module.exports = function(app, pool) {
           bs.quantidade_usos,
           bs.quantidade_sucessos,
           bs.quantidade_erros,
-          bs.ativo
+          bs.ativo,
+          ${camposObservacaoBancoSenha}
         `;
 
         let consulta;
@@ -473,7 +499,7 @@ module.exports = function(app, pool) {
               ON os.id = bs.origem_id
             LEFT JOIN fornecedores f
               ON f.id = bs.fornecedor_id
-            WHERE bs.chassi = ?
+            WHERE bs.chassi = ? AND bs.ativo = 1
             LIMIT 2
           `;
           parametros = [chassiInformado];
@@ -491,7 +517,7 @@ module.exports = function(app, pool) {
               ON os.id = bs.origem_id
             LEFT JOIN fornecedores f
               ON f.id = bs.fornecedor_id
-            WHERE bs.chassi_invertido LIKE ?
+            WHERE bs.chassi_invertido LIKE ? AND bs.ativo = 1
             ORDER BY bs.id DESC
             LIMIT 2
           `;
@@ -539,8 +565,9 @@ module.exports = function(app, pool) {
             ok: true,
             encontrada: false,
             ambiguo: true,
-            mensagem:
-              'Mais de um veículo encontrado. Informe mais caracteres do chassi.'
+            mensagem: chassiInformado.length === 17
+              ? 'Chassi duplicado. A consulta individual não pode escolher um registro.'
+              : 'Mais de um veículo encontrado. Informe o chassi completo.'
           });
         }
 

@@ -77,6 +77,29 @@ const CAMPOS_CODIGO = [
   ['pin', 'PIN']
 ];
 
+const ALTERACOES_REGISTRO = {
+  DADOS_ATUALIZADOS: 'Dados alterados manualmente',
+  BLOQUEADO_PELO_PEDIDO: 'Registro bloqueado pelo pedido',
+  BLOQUEADO: 'Registro bloqueado manualmente',
+  REATIVADO: 'Registro reativado manualmente'
+};
+
+function ObservacaoRegistro({ registro }) {
+  const ativos = Number(registro.registros_mesmo_chassi);
+  const duplicado = ativos > 1;
+  const tratado = ativos === 1 && Number(registro.ativo) === 1 && Number(registro.tem_registro_bloqueado) === 1;
+  const alteracao = ALTERACOES_REGISTRO[registro.ultima_alteracao];
+
+  return (
+    <div className="vault-record-notes">
+      {duplicado && <strong>Chassi duplicado · {ativos} registros ativos</strong>}
+      {tratado && <span>Duplicidade tratada · 1 registro ativo</span>}
+      {alteracao && <span>{alteracao}</span>}
+      {!duplicado && !tratado && !alteracao && '—'}
+    </div>
+  );
+}
+
 const CAMPOS_COPIA = [
   ['chassi', 'Chassi'],
   ['codigo_mecanico', 'Mecânico original'],
@@ -502,6 +525,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
 
     try {
       const resposta = await consultarBancoSenhaExato(token, termo);
+      if (resposta.ambiguo) setErro(resposta.mensagem);
       setDados(resposta.senha ? [resposta.senha] : []);
       setTotal(resposta.senha ? 1 : 0);
     } catch (falha) {
@@ -722,15 +746,14 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
                 <th>Códigos</th>
                 <th>Origem</th>
                 <th>Confiabilidade</th>
-                <th>Uso</th>
-                <th>Status</th>
+                <th scope="col">Observação</th>
                 <th scope="col">Ações</th>
               </tr>
             </thead>
             <tbody>
               {!carregando && dados.length === 0 && (
                 <tr>
-                  <td colSpan="7" className="vault-empty">
+                  <td colSpan="6" className="vault-empty">
                     {!acessoCompleto && !consultaRealizada
                         ? 'Digite os últimos 8 a 17 caracteres do chassi para consultar.'
                         : 'Nenhuma senha encontrada.'}
@@ -766,18 +789,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
                       {registro.confiabilidade}
                     </span>
                   </td>
-                  <td>
-                    <strong>{Number(registro.quantidade_usos || 0)}</strong>
-                    <small className="vault-use">
-                      {Number(registro.quantidade_sucessos || 0)} acertos ·{' '}
-                      {Number(registro.quantidade_erros || 0)} erros
-                    </small>
-                  </td>
-                  <td>
-                    <span className={registro.ativo ? 'vault-active' : 'vault-blocked'}>
-                      {registro.ativo ? 'Ativo' : 'Bloqueado'}
-                    </span>
-                  </td>
+                  <td><ObservacaoRegistro registro={registro} /></td>
                   <td>
                     <div className="vault-row-actions">
                         <BotaoCopiar titulo="Copiar dados da linha" texto={textoDadosVeiculo(registro)} aoCopiar={copiar} compacto />

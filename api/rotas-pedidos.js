@@ -1933,6 +1933,13 @@ if (bancoProprio.length) {
           [resultadoIncorreto.banco_senha_id]
         );
 
+        await connection.query(
+          `INSERT INTO auditoria (usuario_id, modulo, acao, entidade, entidade_id, descricao, dados_depois, ip)
+           VALUES (?, 'BANCO_SENHAS', 'BLOQUEAR_PELO_PEDIDO', 'BANCO_SENHA', ?, ?, ?, ?)`,
+          [usuarioId, String(resultadoIncorreto.banco_senha_id), 'Senha bloqueada após resultado incorreto no pedido',
+            JSON.stringify({ ativo: 0, pedido_id: pedido.id }), req.ip || null]
+        );
+
         bancoBloqueado = true;
       }
 
