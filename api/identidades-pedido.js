@@ -41,7 +41,9 @@ function prepararPartes(cliente, comprador, pagador) {
   };
   const parteCliente = normalizarParte(base, base, 'CLIENTE');
   const parteComprador = normalizarParte(comprador, base, 'COMPRADOR');
-  const partePagador = normalizarParte(pagador, parteComprador, 'PAGADOR');
+  const partePagador = pagador?.mesmo_cliente === true
+    ? normalizarParte(null, base, 'PAGADOR')
+    : normalizarParte(pagador, parteComprador, 'PAGADOR');
   return [parteCliente, parteComprador, partePagador];
 }
 

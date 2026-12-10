@@ -5859,7 +5859,6 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 }
 
 .novo-pedido-principal,
-.novo-pedido-partes,
 .novo-pedido-origem-opcoes,
 .novo-pedido-motivo {
   display: grid;
@@ -5882,18 +5881,6 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   align-content: start;
   gap: 9px;
   min-width: 0;
-}
-
-.novo-pedido-parte {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-content: start;
-  gap: 8px;
-  min-width: 0;
-}
-
-.novo-pedido-parte .order-party-toggle {
-  grid-column: 1 / -1;
 }
 
 .novo-pedido-veiculo {
@@ -5974,20 +5961,19 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 }
 
 @media (min-width: 900px) {
-  .novo-pedido-principal:not(.cadastro-aberto, :has(select[name='vendedor'])) {
+  .novo-pedido-principal:not(.cadastro-aberto) {
     grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, .85fr);
     align-items: start;
   }
 
-  .novo-pedido-principal:not(:has(select[name='vendedor'])) .novo-pedido-servico {
+  .novo-pedido-principal .novo-pedido-servico {
     display: contents;
   }
 }
 
 @media (max-width: 690px) {
   .novo-pedido-principal,
-  .novo-pedido-partes,
-  .novo-pedido-origem-opcoes,
+    .novo-pedido-origem-opcoes,
   .novo-pedido-motivo {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -5998,8 +5984,65 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 }
 
 @media (max-width: 380px) {
-  .novo-pedido-parte,
   .novo-pedido-veiculo-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.novo-pedido-pagador {
+  min-width: 0;
+  margin: 0;
+  padding: 6px 12px 10px;
+  border: 1px solid var(--grade-borda);
+  border-radius: 8px;
+}
+
+.novo-pedido-pagador legend {
+  padding-inline: 4px;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.novo-pedido-modal .novo-pedido-pagador-opcoes,
+.novo-pedido-modal .novo-pedido-pagador-opcoes label,
+.novo-pedido-campo-com-acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.novo-pedido-modal .novo-pedido-pagador-opcoes label {
+  flex-direction: row;
+  min-height: 28px;
+  cursor: pointer;
+}
+
+.novo-pedido-pagador-opcoes label + label {
+  margin-inline-start: 10px;
+}
+
+.orders-page .novo-pedido-modal .novo-pedido-pagador-opcoes input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  accent-color: light-dark(#4c3bce, #a9b4ff);
+}
+
+.novo-pedido-pagador-campos {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 8px 14px;
+  margin-top: 8px;
+}
+
+.novo-pedido-campo-com-acoes .vault-copy {
+  width: 30px;
+  height: 30px;
+}
+
+@media (max-width: 690px) {
+  .novo-pedido-pagador-campos {
     grid-template-columns: minmax(0, 1fr);
   }
 }

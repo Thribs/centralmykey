@@ -1,3 +1,6 @@
+import { ClipboardPaste } from 'lucide-react';
+import { AvisoCopia, BotaoCopiar } from './Copia';
+import { useCopia } from './useCopia';
 import ProgressoOperacao from './ProgressoOperacao';
 import EscolherOrigemSenha from './EscolherOrigemSenha';
 import { REAPROVEITAMENTO_INICIAL } from './reaproveitamento-pedido';
@@ -27,7 +30,6 @@ const INICIAL = {
   modelo: '',
   ano: '',
   forma_pagamento: '',
-  vendedor: '',
   senheiro: '',
   comprador_nome: '',
   comprador_documento: '',
@@ -249,7 +251,7 @@ function formularioInicial(edicao) {
   for (const campo of ['cliente_id', 'servico_id', 'placa', 'chassi', 'marca', 'modelo', 'ano']) {
     inicial[campo] = String(pedido[campo] ?? '');
   }
-  for (const campo of ['forma_pagamento', 'vendedor', 'senheiro']) {
+  for (const campo of ['forma_pagamento', 'senheiro']) {
     inicial[campo] = campo === 'senheiro' && campos.reaproveitar_senha
       ? 'REAPROVEITADA' : String(campos[campo]?.id ?? '');
   }
@@ -309,10 +311,30 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
-  const [compradorEhCliente, setCompradorEhCliente] = useState(() => !edicao ||
-    mesmaParte(edicao.partes?.comprador, edicao.partes?.cliente));
-  const [pagadorEhComprador, setPagadorEhComprador] = useState(() => !edicao ||
-    mesmaParte(edicao.partes?.pagador, edicao.partes?.comprador));
+  const compradorEhCliente = !edicao || mesmaParte(edicao.partes?.comprador, edicao.partes?.cliente);
+  const [clienteEhPagador, setClienteEhPagador] = useState(() => !edicao ||
+    mesmaParte(edicao.partes?.pagador, edicao.partes?.cliente));
+  const { avisoCopia, copiar } = useCopia();
+  const cpfPagador = formulario.pagador_documento.replace(/\D/g, '');
+  const documentoPagadorLegado = edicao?.partes?.pagador?.documento === formulario.pagador_documento &&
+    cpfPagador.length === 14;
+  const podeUsarDocumentoPagador = cpfPagador.length === 11 || documentoPagadorLegado;
+
+  async function colarPagador(campo) {
+    try {
+      const texto = (await navigator.clipboard.readText()).trim();
+      if (!texto) return;
+      const valor = campo === 'pagador_documento' ? texto.replace(/\D/g, '') : texto.replace(/\s+/g, ' ');
+      if ((campo === 'pagador_documento' && valor.length !== 11) || (campo === 'pagador_nome' && valor.length > 180)) {
+        setErro(campo === 'pagador_documento' ? 'Copie um CPF com 11 dígitos.' : 'O nome do pagador deve ter até 180 caracteres.');
+        return;
+      }
+      setErro('');
+      setFormulario(atual => ({ ...atual, [campo]: valor }));
+    } catch {
+      setErro('Não foi possível colar. Cole diretamente no campo ou permita o acesso à área de transferência.');
+    }
+  }
   const buscaAtual = useRef(0);
 
   const servicoSelecionado = servicos.find(
@@ -335,11 +357,16 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
   const [reaproveitamento, setReaproveitamento] = useState(
     () => edicao?.pedido?.campos_operacionais?.acerto_senha || REAPROVEITAMENTO_INICIAL
   );
-  const [modoSenha, setModoSenha] = useState(() => edicao?.pedido?.campos_operacionais?.acerto_senha?.pendente ? 'COMPRAR' : '');
-  const [senhaId, setSenhaId] = useState('');
+  const [modoSenha, setModoSenha] = useState(() => {
+    const campos = edicao?.pedido?.campos_operacionais;
+    if (campos?.acerto_senha?.pendente) return 'COMPRAR';
+    return campos?.banco_senha_id && campos.reaproveitar_senha ? 'REAPROVEITAR' : '';
+  });
+  const [senhaId, setSenhaId] = useState(() => String(edicao?.pedido?.campos_operacionais?.banco_senha_id ?? ''));
   const senhaEscolhida = opcoes.find(opcao => String(opcao.id) === senhaId);
   const comprarEmBanco = modoSenha === 'COMPRAR' && (emBanco || edicao?.pedido?.campos_operacionais?.acerto_senha?.pendente);
-  const senheiroSelecionado = emBanco && modoSenha === 'REAPROVEITAR'
+  const mostraEscolhaSenha = emBanco || comprarEmBanco || Boolean(modoSenha);
+  const senheiroSelecionado = modoSenha === 'REAPROVEITAR'
     ? 'REAPROVEITADA'
     : (formulario.senheiro === 'REAPROVEITADA' ? '' : formulario.senheiro);
 
@@ -356,9 +383,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
 
   function escolherModoSenha(modo) {
     setModoSenha(modo);
-    setSenhaId('');
-    setReaproveitamento(REAPROVEITAMENTO_INICIAL);
-    if (modo === 'REAPROVEITAR' && opcoes.length === 1) escolherSenha(String(opcoes[0].id));
+    if (modo === 'REAPROVEITAR' && !senhaEscolhida && opcoes.length === 1) escolherSenha(String(opcoes[0].id));
   }
 
   const exigeDocumento = Boolean(Number(servicoSelecionado?.exige_documento));
@@ -371,12 +396,13 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
     : documentoClienteAusente ? 'Informe o CPF ou CNPJ do cliente para este serviço.'
     : !compradorEhCliente && !formulario.comprador_nome.trim() ? 'Informe o nome do comprador.'
     : !compradorEhCliente && exigeDocumento && !formulario.comprador_documento.trim() ? 'Informe o documento do comprador.'
-    : !pagadorEhComprador && !formulario.pagador_nome.trim() ? 'Informe o nome do pagador.'
+    : !clienteEhPagador && !formulario.pagador_nome.trim() ? 'Informe o nome do pagador.'
+    : !clienteEhPagador && !podeUsarDocumentoPagador ? 'Informe o CPF do pagador com 11 dígitos.'
     : exigeChassi && chassi.length < 8 ? 'Informe o chassi (pelo menos 8 caracteres).'
     : servicoSelecionado.codigo === 'GM_SENHA' && !comprimentoGmValido ? 'Para senha GM, informe o chassi completo ou os 8 últimos caracteres.'
     : consultando ? 'Verificando a disponibilidade da senha…'
     : emBanco && !modoSenha ? 'Escolha reaproveitar a senha ou comprar com o senheiro.'
-    : emBanco && modoSenha === 'REAPROVEITAR' && (muitosResultados || !senhaEscolhida) ? 'Selecione o registro que será reaproveitado.'
+    : modoSenha === 'REAPROVEITAR' && (muitosResultados || !senhaEscolhida) ? 'Selecione um registro disponível para reaproveitar ou escolha comprar com o senheiro.'
     : comprarEmBanco && (!reaproveitamento.motivo ||
         (reaproveitamento.motivo === 'OUTRO' && !reaproveitamento.detalhe.trim())) ? 'Informe o motivo da compra com o senheiro.'
     : pedidoDeSenha && !senheiroSelecionado ? 'Selecione um senheiro para o serviço de senha.'
@@ -551,11 +577,10 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
         pagador_documento,
         pagador_telefone,
         pagador_email,
-        forma_pagamento, vendedor, senheiro,
+        forma_pagamento, senheiro,
         ...pedido
       } = formulario;
       pedido.campos_operacionais = { forma_pagamento, senheiro: pedidoDeSenha ? senheiroSelecionado : senheiro };
-      if (edicao) pedido.campos_operacionais.vendedor = vendedor;
       if (senheiroSelecionado === 'REAPROVEITADA') {
         pedido.campos_operacionais.banco_senha_id = senhaEscolhida.id;
         pedido.campos_operacionais.justificativa_reaproveitamento = { confirmado: true };
@@ -572,14 +597,12 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
           email: comprador_email
         };
       }
-      if (!pagadorEhComprador) {
-        pedido.pagador = {
-          nome: pagador_nome,
-          documento: pagador_documento,
-          telefone: pagador_telefone,
-          email: pagador_email
-        };
-      }
+      pedido.pagador = clienteEhPagador ? { mesmo_cliente: true } : {
+        nome: pagador_nome,
+        documento: documentoPagadorLegado ? pagador_documento : cpfPagador,
+        telefone: pagador_telefone,
+        email: pagador_email
+      };
       const resposta = edicao
         ? await editarPedido(token, edicao.pedido.id, pedido)
         : await criarPedido(token, pedido);
@@ -619,6 +642,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
           <button type="button" onClick={aoFechar} aria-label="Fechar"><X size={20} /></button>
         </header>
 
+        <AvisoCopia aviso={avisoCopia} />
         <form autoComplete="off" onSubmit={enviar}>
           {erro && <div className="vault-error">{erro}</div>}
           {carregando ? <p>Carregando serviços...</p> : (
@@ -732,7 +756,6 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
                   </label>
 
                   {seletorOperacional('forma_pagamento', 'Forma de pagamento')}
-                  {edicao && seletorOperacional('vendedor', 'Usuário')}
                   {erroOpcoes && <div className="wide vault-error" role="alert">{erroOpcoes}</div>}
                 </div>}
               </div>
@@ -741,38 +764,40 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
                   O cliente selecionado não possui CPF/CNPJ, obrigatório para este serviço.
                 </div>}
 
-                <div className="novo-pedido-partes">
-                  <div className="novo-pedido-parte">
-                    <div className="wide order-party-toggle">
-                      <label><input type="checkbox" checked={compradorEhCliente}
-                        onChange={evento => setCompradorEhCliente(evento.target.checked)} />
-                        O comprador é o próprio cliente</label>
-                    </div>
-
-                    {!compradorEhCliente && <>
-                      <label>Nome do comprador<input name="comprador_nome" value={formulario.comprador_nome} onChange={alterar} required /></label>
-                      <label>Documento do comprador<input name="comprador_documento" value={formulario.comprador_documento} onChange={alterar} maxLength="30" required={exigeDocumento} /></label>
-                      <label>Telefone do comprador<input name="comprador_telefone" value={formulario.comprador_telefone} onChange={alterar} maxLength="25" /></label>
-                      <label>E-mail do comprador<input type="email" name="comprador_email" value={formulario.comprador_email} onChange={alterar} maxLength="180" /></label>
-                    </>}
-
+                <fieldset className="novo-pedido-pagador">
+                  <legend>O cliente é o pagador?</legend>
+                  <div className="novo-pedido-pagador-opcoes">
+                    <label><input type="radio" name="cliente_pagador" checked={clienteEhPagador}
+                      onChange={() => setClienteEhPagador(true)} /> Sim</label>
+                    <label><input type="radio" name="cliente_pagador" checked={!clienteEhPagador}
+                      onChange={() => setClienteEhPagador(false)} /> Não</label>
                   </div>
-                  <div className="novo-pedido-parte">
-                    <div className="wide order-party-toggle">
-                      <label><input type="checkbox" checked={pagadorEhComprador}
-                        onChange={evento => setPagadorEhComprador(evento.target.checked)} />
-                        O pagador é o próprio comprador</label>
+                  {!clienteEhPagador && (
+                    <div className="novo-pedido-pagador-campos">
+                      <label>Nome do pagador
+                        <span className="novo-pedido-campo-com-acoes">
+                          <input name="pagador_nome" value={formulario.pagador_nome} onChange={alterar} required maxLength={180} />
+                          <BotaoCopiar titulo="Copiar nome do pagador" texto={formulario.pagador_nome} aoCopiar={copiar} />
+                          <button type="button" className="vault-copy" title="Colar nome do pagador"
+                            aria-label="Colar nome do pagador" onClick={() => colarPagador('pagador_nome')}>
+                            <ClipboardPaste size={16} aria-hidden="true" />
+                          </button>
+                        </span>
+                      </label>
+                      <label>{documentoPagadorLegado ? 'Documento do pagador' : 'CPF do pagador'}
+                        <span className="novo-pedido-campo-com-acoes">
+                          <input name="pagador_documento" value={formulario.pagador_documento} onChange={alterar}
+                            inputMode="numeric" maxLength={18} required />
+                          <BotaoCopiar titulo="Copiar CPF do pagador" texto={formulario.pagador_documento} aoCopiar={copiar} />
+                          <button type="button" className="vault-copy" title="Colar CPF do pagador"
+                            aria-label="Colar CPF do pagador" onClick={() => colarPagador('pagador_documento')}>
+                            <ClipboardPaste size={16} aria-hidden="true" />
+                          </button>
+                        </span>
+                      </label>
                     </div>
-
-                    {!pagadorEhComprador && <>
-                      <label>Nome do pagador<input name="pagador_nome" value={formulario.pagador_nome} onChange={alterar} required /></label>
-                      <label>Documento do pagador<input name="pagador_documento" value={formulario.pagador_documento} onChange={alterar} maxLength="30" /></label>
-                      <label>Telefone do pagador<input name="pagador_telefone" value={formulario.pagador_telefone} onChange={alterar} maxLength="25" /></label>
-                      <label>E-mail do pagador<input type="email" name="pagador_email" value={formulario.pagador_email} onChange={alterar} maxLength="180" /></label>
-                    </>}
-
-                  </div>
-                </div>
+                  )}
+                </fieldset>
 
                 {servicoSelecionado && <section className="novo-pedido-veiculo" aria-labelledby="novo-pedido-veiculo">
                   <h3 id="novo-pedido-veiculo">Veículo</h3>
@@ -790,14 +815,14 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
                     <label>Modelo<input name="modelo" value={formulario.modelo} onChange={alterar} /></label>
                     <label>Ano<input type="number" name="ano" value={formulario.ano} onChange={alterar} min="1900" max="2100" /></label>
                   </div>
-                  {(emBanco || comprarEmBanco) && (
+                  {mostraEscolhaSenha && (
                     <EscolherOrigemSenha modo={modoSenha} aoEscolherModo={escolherModoSenha}
                       opcoes={opcoes} muitosResultados={muitosResultados} senhaId={senhaId} aoEscolherSenha={escolherSenha}
                       justificativa={reaproveitamento} aoJustificar={setReaproveitamento}
                       campoSenheiro={seletorOperacional('senheiro', 'Senheiro', true)}
                       podeEditarBanco={permissoes.some(item => item.codigo === 'BANCO_SENHAS' && Number(item.editar) === 1 && Number(item.aprovar) === 1)} />
                   )}
-                  {!emBanco && !comprarEmBanco && seletorOperacional('senheiro', pedidoDeSenha ? 'Senheiro *' : 'Senheiro', pedidoDeSenha)}
+                  {!mostraEscolhaSenha && seletorOperacional('senheiro', pedidoDeSenha ? 'Senheiro *' : 'Senheiro', pedidoDeSenha)}
                 </section>}
               </>}
             </div>

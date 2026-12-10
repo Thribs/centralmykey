@@ -2224,6 +2224,10 @@ if (bancoProprio.length) {
       const campos = await resolverCamposPedido(connection, campos_operacionais, servicoId,
         { pedidoSenha: servico.categoria === 'SENHA' || servico.codigo === 'GM_SENHA' });
       if (!campos) return res.status(409).json({ ok: false, error: 'Uma opção do pedido é inválida ou está inativa.' });
+      const vendedorAnterior = objetoResultado(pedido.campos_operacionais).vendedor;
+      if (vendedorAnterior && !Object.hasOwn(campos_operacionais ?? {}, 'vendedor')) {
+        campos.vendedor = vendedorAnterior;
+      }
       if (acertoPendente(objetoResultado(pedido.campos_operacionais)) && !acertoPendente(campos)) {
         return res.status(409).json({ ok: false, error: 'Mantenha a compra com o senheiro até acertar a senha do pedido.' });
       }
