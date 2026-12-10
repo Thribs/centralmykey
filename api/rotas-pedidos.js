@@ -2699,6 +2699,22 @@ if (bancoProprio.length) {
       const vinculosUsuario = `LEFT JOIN usuarios u ON u.id = p.atendente_id
          LEFT JOIN usuarios uv ON uv.id = CAST(NULLIF(p.campos_operacionais->>'$.vendedor.usuario_id', 'null') AS UNSIGNED)`;
 
+      const vinculoPagador = "LEFT JOIN pedido_partes pp ON pp.pedido_id = p.id AND pp.papel = 'PAGADOR'";
+      const nomePagador = "COALESCE(NULLIF(TRIM(pp.nome), ''), c.nome)";
+      const buscaPagador = String(req.query.pagador || '').trim().slice(0, 120);
+      if (buscaPagador) {
+        const digitos = buscaPagador.replace(/[^0-9]/g, '');
+        const buscaDocumento = /^[0-9. /-]+$/.test(buscaPagador) && digitos.length > 0;
+        if (buscaDocumento) {
+          const documentoPagador = "CASE WHEN pp.pedido_id IS NULL THEN COALESCE(NULLIF(c.cpf, ''), c.cnpj) ELSE pp.documento END";
+          filtros.push(`REGEXP_REPLACE(${documentoPagador}, '[^0-9]', '') LIKE ?`);
+          parametros.push(`%${digitos}%`);
+        } else {
+          filtros.push(`${buscaTextualSql(nomePagador)} LIKE ? ESCAPE '!'`);
+          parametros.push(padraoBuscaTextual(buscaPagador));
+        }
+      }
+
       const filtrosCatalogo = {
         forma_pagamento_id: "CAST(p.campos_operacionais->>'$.forma_pagamento.id' AS UNSIGNED)",
         servico_id: 'p.servico_id',
@@ -2762,6 +2778,7 @@ if (bancoProprio.length) {
          INNER JOIN servicos s
            ON s.id = p.servico_id
          ${vinculosUsuario}
+         ${vinculoPagador}
          ${where}`,
         parametros
       );
@@ -2787,6 +2804,7 @@ if (bancoProprio.length) {
            p.moeda,
            p.cliente_id,
            c.nome AS cliente,
+           ${nomePagador} AS pagador,
            p.servico_id,
            s.codigo AS codigo_servico,
            s.categoria AS categoria_servico,
@@ -2833,6 +2851,7 @@ if (bancoProprio.length) {
          LEFT JOIN fornecedores f
            ON f.id = p.fornecedor_id
          ${vinculosUsuario}
+         ${vinculoPagador}
          LEFT JOIN pedido_resultados pr
            ON pr.id = (
              SELECT MAX(pr2.id)

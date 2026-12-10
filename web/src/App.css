@@ -5619,6 +5619,12 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   gap: 8px;
 }
 
+@media (min-width: 721px) {
+  .order-filter-principal {
+    grid-template-columns: minmax(190px, 2fr) minmax(155px, 1.2fr) minmax(130px, 1fr);
+  }
+}
+
 .order-filter-grid label {
   display: grid;
   min-width: 0;

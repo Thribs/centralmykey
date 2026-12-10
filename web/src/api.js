@@ -315,7 +315,7 @@ export async function listarFilaPedidos(token, filtros = {}) {
   if (filtros.dataInicio) parametros.set('data_inicio', filtros.dataInicio);
   if (filtros.dataFim) parametros.set('data_fim', filtros.dataFim);
 
-  for (const campo of ['cliente', 'tipo_senha', 'forma_pagamento', 'usuario']) {
+  for (const campo of ['cliente', 'pagador', 'tipo_senha', 'forma_pagamento', 'usuario']) {
     const valor = filtros[campo]?.trim();
     if (valor) parametros.set(campo, valor);
   }

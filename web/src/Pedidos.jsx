@@ -904,11 +904,18 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
 
       <section className="orders-board">
         <div className="order-filter-panel">
-          <div className="order-filter-grid">
+          <div className="order-filter-grid order-filter-principal">
             <label>Busca na lista
               <input type="search" value={busca}
                 onChange={evento => mudarFiltro(() => setBusca(evento.target.value))}
                 placeholder="Pedido, cliente, placa, chassi ou serviço" />
+            </label>
+            <label>Buscar pagador
+              <input type="search" value={filtrosPedido.pagador || ''}
+                onChange={evento => mudarFiltro(() => setFiltrosPedido(atual => ({
+                  ...atual, pagador: evento.target.value
+                })))}
+                placeholder="Nome, CPF ou CNPJ" />
             </label>
             <label>Status
               <select value={status} onChange={evento => mudarFiltro(() => setStatus(evento.target.value))}>
@@ -998,6 +1005,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                   <th>Data e hora</th>
                   <th>Pedido</th>
                   <th>Cliente</th>
+                  <th>Pagador</th>
                   <th>Usuário</th>
                   <th>Veículo</th>
                   <th>Serviço</th>
@@ -1025,6 +1033,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                     </td>
                     <td><strong>{pedido.sku ?? pedido.protocolo}</strong></td>
                     <td>{pedido.cliente}</td>
+                    <td>{pedido.pagador || pedido.cliente || '—'}</td>
                     <td>{pedido.usuario || pedido.vendedor || pedido.atendente || '—'}</td>
                     <td>
                       <strong>{[pedido.marca, pedido.modelo].filter(Boolean).join(' ') || 'Não informado'}</strong>
