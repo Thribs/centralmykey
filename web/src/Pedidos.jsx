@@ -603,6 +603,13 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
     atualizar();
   }
 
+  function limparPesquisa() {
+    mudarFiltro(() => {
+      setBusca('');
+      setFiltrosPedido(atual => ({ ...atual, pagador: '' }));
+    });
+  }
+
   useEffect(() => {
     let vigente = true;
     Promise.all([acessarCamposPedido(token, 'opcoes'), listarServicos(token)])
@@ -905,11 +912,17 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
       <section className="orders-board">
         <div className="order-filter-panel">
           <div className="order-filter-grid order-filter-principal">
-            <label>Busca na lista
-              <input type="search" value={busca}
-                onChange={evento => mudarFiltro(() => setBusca(evento.target.value))}
-                placeholder="Pedido, cliente, placa, chassi ou serviço" />
-            </label>
+            <div className="order-search-actions">
+              <label>Busca na lista
+                <input type="search" value={busca}
+                  onChange={evento => mudarFiltro(() => setBusca(evento.target.value))}
+                  placeholder="Pedido, cliente, placa, chassi ou serviço" />
+              </label>
+              <button type="button" className="order-filter-reset" onClick={limparPesquisa}
+                disabled={!busca && !filtrosPedido.pagador && pagina === 1}>
+                Limpar pesquisa
+              </button>
+            </div>
             <label>Buscar pagador
               <input type="search" value={filtrosPedido.pagador || ''}
                 onChange={evento => mudarFiltro(() => setFiltrosPedido(atual => ({

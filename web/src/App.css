@@ -5631,7 +5631,21 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 
 @media (min-width: 721px) {
   .order-filter-principal {
-    grid-template-columns: minmax(190px, 2fr) minmax(155px, 1.2fr) minmax(130px, 1fr);
+    grid-template-columns: minmax(240px, 2fr) minmax(155px, 1.2fr) minmax(130px, 1fr);
+  }
+}
+
+.order-search-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .order-search-actions {
+    grid-column: 1 / -1;
   }
 }
 
