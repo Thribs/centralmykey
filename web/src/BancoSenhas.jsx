@@ -66,11 +66,30 @@ function obterToken() {
     : '';
 }
 
-function CampoCodigo({ titulo, valor }) {
+const CAMPOS_CODIGO = [
+  ['codigo_mecanico', 'Mecânico'],
+  ['codigo_radio', 'Rádio'],
+  ['codigo_imobilizador', 'Imobilizador'],
+  ['codigo_alarme', 'Alarme'],
+  ['pin', 'PIN']
+];
+
+function CodigosRegistro({ registro }) {
+  const codigos = CAMPOS_CODIGO.flatMap(([campo, titulo]) => [
+    { campo, titulo: `${titulo} original`, valor: registro[campo] },
+    { campo: `${campo}_alterado`, titulo: `${titulo} alterado`, valor: registro[`${campo}_alterado`] }
+  ]).filter(({ valor }) => valor != null && String(valor).trim() !== '');
+
+  if (!codigos.length) return '—';
+
   return (
-    <div className="vault-code">
-      <span>{titulo}</span>
-      <strong>{valor || '—'}</strong>
+    <div className="vault-codes">
+      {codigos.map(({ campo, titulo, valor }) => (
+        <div className="vault-code" key={campo}>
+          <span>{titulo}</span>
+          <strong>{valor}</strong>
+        </div>
+      ))}
     </div>
   );
 }
@@ -640,36 +659,17 @@ export default function BancoSenhas({ permissoes = [] }) {
                   <td>
                     <strong>{registro.marca || 'Sem marca'} {registro.modelo || ''}</strong>
                     <span>{registro.chassi}</span>
-                    <small>
-                      {registro.ano_inicio || '—'}
-                      {registro.ano_fim && registro.ano_fim !== registro.ano_inicio
-                        ? ` a ${registro.ano_fim}`
-                        : ''}
-                    </small>
+                    {(registro.ano_inicio || registro.ano_fim) && (
+                      <small>
+                        {registro.ano_inicio || registro.ano_fim}
+                        {registro.ano_inicio && registro.ano_fim && registro.ano_fim !== registro.ano_inicio
+                          ? ` a ${registro.ano_fim}`
+                          : ''}
+                      </small>
+                    )}
                   </td>
                   <td>
-                    <div className="vault-codes">
-                      <CampoCodigo titulo="Mecânico original" valor={registro.codigo_mecanico} />
-                      {registro.codigo_mecanico_alterado && (
-                        <CampoCodigo titulo="Mecânico alterado" valor={registro.codigo_mecanico_alterado} />
-              )}
-                      <CampoCodigo titulo="Rádio original" valor={registro.codigo_radio} />
-                      {registro.codigo_radio_alterado && (
-                        <CampoCodigo titulo="Rádio alterado" valor={registro.codigo_radio_alterado} />
-              )}
-                      <CampoCodigo titulo="Imobilizador original" valor={registro.codigo_imobilizador} />
-                      {registro.codigo_imobilizador_alterado && (
-                        <CampoCodigo titulo="Imobilizador alterado" valor={registro.codigo_imobilizador_alterado} />
-              )}
-                      <CampoCodigo titulo="Alarme original" valor={registro.codigo_alarme} />
-                      {registro.codigo_alarme_alterado && (
-                        <CampoCodigo titulo="Alarme alterado" valor={registro.codigo_alarme_alterado} />
-              )}
-                      <CampoCodigo titulo="PIN original" valor={registro.pin} />
-                      {registro.pin_alterado && (
-                        <CampoCodigo titulo="PIN alterado" valor={registro.pin_alterado} />
-              )}
-                    </div>
+                    <CodigosRegistro registro={registro} />
                   </td>
                   <td>{registro.origem || 'Não definida'}</td>
                   <td>

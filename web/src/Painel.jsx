@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Atendimento from './Atendimento';
 import Pedidos from './Pedidos';
 import BancoSenhas from './BancoSenhas';
+import ConsultaPlacas from './ConsultaPlacas';
 import { CadastroUnificado } from './Cadastros';
 import Financeiro from './Financeiro';
 import Relatorios from './Relatorios';
@@ -20,6 +21,7 @@ import {
   Activity,
   Bell,
   BookKey,
+  CarFront,
   ChevronRight,
   CircleDollarSign,
   FileChartColumn,
@@ -58,6 +60,12 @@ const MODULOS = [
     codigo: 'BANCO_SENHAS',
     nome: 'Banco de senhas',
     icone: BookKey
+  },
+  {
+    codigo: 'CONSULTA_PLACAS',
+    permissaoCodigo: 'PEDIDOS_SENHAS',
+    nome: 'Consulta de placas',
+    icone: CarFront
   },
   {
     codigo: 'FORNECEDORES',
@@ -514,6 +522,8 @@ export default function Painel({
               usuario={usuario}
               permissoes={permissoes}
             />
+          ) : atual?.codigo === 'CONSULTA_PLACAS' ? (
+            <ConsultaPlacas token={token} />
           ) : atual?.codigo === 'FORNECEDORES' ? (
             <CadastroUnificado
               key={chaveCadastro}

@@ -976,7 +976,6 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                   <th>Usuário</th>
                   <th>Veículo</th>
                   <th>Serviço</th>
-                  <th>Origem</th>
                   <th>Valor</th>
                   <th>Status</th>
                   <th>Ações</th>
@@ -1008,13 +1007,6 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                     </td>
                     <td>{pedido.servico}
                       {pedido.forma_pagamento && <small>{pedido.forma_pagamento}</small>}
-                    </td>
-                    <td>
-                      {pedido.origem_codigo === 'FORNECEDOR' ? (
-                        <span className="order-origin"><Truck size={14} />{pedido.fornecedor || pedido.origem}</span>
-                      ) : (
-                        <span className="order-origin"><Database size={14} />{nomeOrigem(pedido.origem, pedido.origem_codigo)}</span>
-                      )}
                     </td>
                     <td>{dinheiro(pedido.valor_venda, pedido.moeda)}</td>
                     <td>

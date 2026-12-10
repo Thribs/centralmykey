@@ -8,7 +8,6 @@ import {
   atualizarDadosCliente,
   buscarFichaCliente,
   cadastrarCliente,
-  consultarPlacaPedido,
   criarPedido,
   editarPedido,
   listarClientes,
@@ -267,8 +266,6 @@ function mesmaParte(a, b) {
 }
 
 export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, aoCriado }) {
-  const [consultaPlaca, setConsultaPlaca] = useState({ carregando: false, mensagem: '', erro: false });
-  const consultaPlacaVersao = useRef(0);
   const [proximoSku, setProximoSku] = useState(null);
   const [opcoesPedido, setOpcoesPedido] = useState([]);
   const [vinculosSenheiros, setVinculosSenheiros] = useState([]);
@@ -388,34 +385,8 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
     return () => window.clearTimeout(temporizador);
   }, [buscaCliente, cadastroRapido, clienteSelecionado, edicao, token]);
 
-  async function consultarVeiculo() {
-    const placa = formulario.placa.trim();
-    const versao = ++consultaPlacaVersao.current;
-    setConsultaPlaca({ carregando: true, mensagem: '', erro: false });
-    try {
-      const { veiculo } = await consultarPlacaPedido(token, placa);
-      if (consultaPlacaVersao.current !== versao) return;
-      setFormulario(atual => ({
-        ...atual,
-        chassi: atual.chassi || veiculo.chassi || '',
-        marca: atual.marca || veiculo.marca || '',
-        modelo: atual.modelo || veiculo.modelo || '',
-        ano: atual.ano || veiculo.ano || ''
-      }));
-      setConsultaPlaca({ carregando: false, mensagem: 'Consulta concluída. Confira os dados do veículo.', erro: false });
-    } catch (falha) {
-      if (consultaPlacaVersao.current === versao) {
-        setConsultaPlaca({ carregando: false, mensagem: falha.message, erro: true });
-      }
-    }
-  }
-
   function alterar(evento) {
     const { name, value } = evento.target;
-    if (name === 'placa' || name === 'servico_id') {
-      consultaPlacaVersao.current += 1;
-      setConsultaPlaca({ carregando: false, mensagem: '', erro: false });
-    }
     if (['chassi', 'servico_id', 'marca'].includes(name)) setReaproveitamento(REAPROVEITAMENTO_INICIAL);
     setFormulario(atual => {
       const proximo = { ...atual, [name]: name === 'chassi' ? value.toUpperCase() : value };
@@ -753,18 +724,10 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
                 </label>}
                 {emBanco && <ConfirmarReaproveitamento dados={reaproveitamento} aoAlterar={setReaproveitamento} />}
                 {erroConsulta && <small className="vault-error" role="alert">A consulta ao banco falhou. {erroConsulta}</small>}
-                <div className="wide">
-                  <label>Placa para consulta
-                    <input name="placa" value={formulario.placa} onChange={alterar} maxLength="10"
-                      autoComplete="off" required={Boolean(Number(servicoSelecionado.exige_placa))} />
-                  </label>
-                  <button type="button" className="vault-secondary" onClick={consultarVeiculo}
-                    disabled={!formulario.placa.trim() || consultaPlaca.carregando}>
-                    <Search size={16} /> {consultaPlaca.carregando ? 'Consultando…' : 'Consultar placa'}
-                  </button>
-                  {consultaPlaca.mensagem && <small role={consultaPlaca.erro ? 'alert' : 'status'}
-                    className={consultaPlaca.erro ? 'vault-error' : undefined}>{consultaPlaca.mensagem}</small>}
-                </div>
+                {Boolean(Number(servicoSelecionado.exige_placa)) && <label>Placa
+                  <input name="placa" value={formulario.placa} onChange={alterar} maxLength={10}
+                    autoComplete="off" required />
+                </label>}
                 <label>Marca<input name="marca" value={formulario.marca} onChange={alterar} /></label>
                 <label>Modelo<input name="modelo" value={formulario.modelo} onChange={alterar} /></label>
                 <label>Ano<input type="number" name="ano" value={formulario.ano} onChange={alterar} min="1900" max="2100" /></label>
