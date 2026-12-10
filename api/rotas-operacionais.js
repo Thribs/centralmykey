@@ -352,6 +352,11 @@ module.exports = function(app, pool) {
           );
         }
 
+        if (req.query.chassi_exato) {
+          filtros.push('bs.chassi = ?');
+          parametros.push(normalizarTexto(req.query.chassi_exato, true));
+        }
+
         if (chassi) {
           filtros.push('UPPER(bs.chassi) LIKE ?');
           parametros.push(`%${chassi}%`);

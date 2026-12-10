@@ -1,3 +1,4 @@
+import TratarChassis from './TratarChassis';
 import { AvisoCopia, BotaoCopiar } from './Copia';
 import { formatarCopia, useCopia } from './useCopia';
 import ProgressoOperacao from './ProgressoOperacao';
@@ -429,6 +430,12 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
   const [erro, setErro] = useState('');
   const [erroModal, setErroModal] = useState('');
   const [modal, setModal] = useState(null);
+  const [quantidadeCasos, setQuantidadeCasos] = useState('10');
+  const [lote, setLote] = useState(null);
+  const [processandoLote, setProcessandoLote] = useState(false);
+  const [erroLote, setErroLote] = useState('');
+  const limiteLote = Number(quantidadeCasos);
+  const quantidadeValida = Number.isInteger(limiteLote) && limiteLote >= 1 && limiteLote <= 30;
   const [salvando, setSalvando] = useState(false);
   const [consultaRealizada, setConsultaRealizada] = useState(false);
 
@@ -574,6 +581,65 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
     }
   }
 
+  async function atualizarCaso(atual) {
+    for (let indice = atual.indice; indice < atual.casos.length; indice++) {
+      const caso = atual.casos[indice];
+      const resposta = await listarBancoSenhas(token, {
+        duplicados: atual.duplicados,
+        tamanhoInvalido: !atual.duplicados,
+        chassiExato: atual.duplicados ? caso.chassi : undefined,
+        registroId: atual.duplicados ? undefined : caso.id,
+        ativo: '', limite: 1
+      });
+      if (resposta.dados?.length) {
+        setLote({ ...atual, indice, registros: resposta.dados });
+        return;
+      }
+    }
+    setLote({ ...atual, indice: atual.casos.length, registros: [] });
+  }
+
+  async function iniciarTratamento() {
+    if (!quantidadeValida || processandoLote) return;
+    setProcessandoLote(true);
+    setErro('');
+    setErroLote('');
+    try {
+      const { dados: registros = [] } = await listarBancoSenhas(token, {
+        duplicados: somenteDuplicados, tamanhoInvalido: somenteTamanhoInvalido,
+        busca: filtroBusca, ativo: '', pagina: 1, limite: limiteLote
+      });
+      const casos = somenteDuplicados
+        ? [...new Map(registros.map(registro => [registro.chassi.toUpperCase(), { chassi: registro.chassi }])).values()]
+        : registros.map(({ id, chassi }) => ({ id, chassi }));
+      if (!casos.length) {
+        await carregar();
+        return;
+      }
+      const registrosIniciais = somenteDuplicados
+        ? registros.filter(registro => registro.chassi.toUpperCase() === casos[0].chassi.toUpperCase())
+        : registros.slice(0, 1);
+      setLote({ casos, duplicados: somenteDuplicados, indice: 0, registros: registrosIniciais });
+    } catch (falha) {
+      setErro(falha.message);
+    } finally {
+      setProcessandoLote(false);
+    }
+  }
+
+  async function recarregarTratamento() {
+    if (!lote) return;
+    setErroLote('');
+    setProcessandoLote(true);
+    try {
+      await atualizarCaso(lote);
+    } catch (falha) {
+      setErroLote(falha.message);
+    } finally {
+      setProcessandoLote(false);
+    }
+  }
+
   async function salvar(formulario) {
     setSalvando(true);
     setErroModal('');
@@ -589,6 +655,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
 
       if (acessoCompleto) {
         await carregar();
+        await recarregarTratamento();
       } else {
         const resposta = await consultarBancoSenhaExato(
           token,
@@ -612,6 +679,8 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
       `Confirma ${acao} a senha do chassi ${registro.chassi}?`
     )) return;
     setErro('');
+    setErroLote('');
+    if (lote) setProcessandoLote(true);
 
     try {
       const novoStatus = registro.ativo ? 0 : 1;
@@ -624,6 +693,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
 
       if (acessoCompleto) {
         await carregar();
+        await recarregarTratamento();
       } else {
         setDados(atuais =>
           atuais.map(item =>
@@ -634,14 +704,18 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
         );
       }
     } catch (falha) {
-      setErro(falha.message);
+      if (lote) setErroLote(falha.message);
+      else setErro(falha.message);
+    } finally {
+      if (lote) setProcessandoLote(false);
     }
   }
 
   return (
     <section className="vault-page">
       <AvisoCopia aviso={avisoCopia} />
-      {carregando && <ProgressoOperacao mensagem="Consultando o Banco de senhas…" />}
+      {(carregando || processandoLote) && <ProgressoOperacao mensagem={processandoLote
+        ? 'Atualizando o tratamento de chassis…' : 'Consultando o Banco de senhas…'} />}
       <div className="page-heading-copy">
         <h1>Banco de senhas</h1>
         <p>{acessoCompleto
@@ -668,6 +742,16 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
               : somenteTamanhoInvalido ? 'Chassis fora do padrão' : 'Todos os registros'}</h2>
           )}
           <div className="vault-actions">
+            {listaTratamento && podeEditar && (
+              <div className="vault-lote-controles">
+                <label>Casos por lote
+                  <input type="number" min={1} max={30} step={1} value={quantidadeCasos}
+                    onChange={evento => setQuantidadeCasos(evento.target.value)} />
+                </label>
+                <button type="button" className="vault-primary" onClick={iniciarTratamento}
+                  disabled={!quantidadeValida || !total || carregando || processandoLote}>Tratar</button>
+              </div>
+            )}
             {acessoCompleto && (
               <button type="button" onClick={carregar} className="vault-refresh">
                 <RefreshCw size={16} />
@@ -904,6 +988,10 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
           )}
       </div>
 
+      {lote && !modal && (
+        <TratarChassis lote={lote} erro={erroLote} aoEditar={setModal}
+          aoBloquear={alternarStatus} aoAtualizar={recarregarTratamento} aoFechar={() => setLote(null)} />
+      )}
       {modal && (
         <ModalSenha
           registro={modal.id ? modal : null}

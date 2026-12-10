@@ -6107,3 +6107,91 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.vault-lote-controles, .vault-comparacao-acoes {
+  display: flex;
+  gap: 6px;
+  align-items: end;
+}
+
+.vault-lote-controles label {
+  display: grid;
+  gap: 3px;
+  font-size: 11px;
+}
+
+.vault-lote-controles input {
+  width: 84px;
+  min-height: 32px;
+  padding: 4px 7px;
+  border: 1px solid var(--grade-borda);
+  border-radius: 4px;
+  color: inherit;
+  background: light-dark(#fff, #1b2033);
+}
+
+.vault-lote-controles button:disabled {
+  opacity: .5;
+}
+
+.vault-page .vault-comparacao-modal {
+  width: min(1120px, 100%);
+}
+
+.vault-comparacao-modal header p,
+.vault-comparacao-legenda {
+  margin: 6px 0;
+  font-size: 12px;
+}
+
+.vault-comparacao-legenda {
+  padding-inline: 13px;
+}
+
+.vault-comparacao-rolagem {
+  min-height: 0;
+  overflow: auto;
+  border-bottom: 1px solid var(--grade-borda);
+}
+
+.vault-comparacao-tabela {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+}
+
+.vault-comparacao-tabela :is(th, td) {
+  padding: 7px 9px;
+  border-right: 1px solid var(--grade-borda);
+  border-bottom: 1px solid var(--grade-borda);
+  text-align: left;
+  min-width: 145px;
+  overflow-wrap: anywhere;
+}
+
+.vault-comparacao-tabela thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--grade-cabecalho);
+}
+
+.vault-comparacao-tabela tbody th {
+  background: var(--grade-alternada);
+}
+
+.vault-comparacao-diferenca {
+  background: light-dark(#e5f0ff, #263f68);
+  color: light-dark(#164890, #d0e5ff);
+  font-weight: 700;
+}
+
+.vault-comparacao-acoes {
+  flex-wrap: wrap;
+}
+
+.vault-comparacao-modal > footer {
+  margin: 0;
+  padding: 8px 13px;
+}
