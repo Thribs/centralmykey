@@ -23,6 +23,8 @@ import {
   cadastrarSenha,
     consultarBancoSenhaExato,
   listarBancoSenhas,
+  listarComprasParaTratar,
+  atualizarCompraParaTratar,
   listarOrigensSenha,
   tratarDuplicidadeChassi
 } from './api';
@@ -415,10 +417,11 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
   const chaveLista = `central_mykey_banco_senhas_lista:${usuario?.id ?? 'sessao'}`;
   const [listaAtiva, setListaAtiva] = useState(() => {
     const salva = acessoCompleto && !registroId ? sessionStorage.getItem(chaveLista) : null;
-    return ['duplicados', 'tamanho'].includes(salva) ? salva : 'todos';
+    return ['duplicados', 'tamanho', 'comprar'].includes(salva) ? salva : 'todos';
   });
   const somenteDuplicados = listaAtiva === 'duplicados';
   const somenteTamanhoInvalido = listaAtiva === 'tamanho';
+  const listaCompras = listaAtiva === 'comprar';
   const listaTratamento = listaAtiva !== 'todos';
   const chavePaginaLista = listaTratamento ? `${chavePagina}:${listaAtiva}` : chavePagina;
   const [ativo, setAtivo] = useState('1');
@@ -456,7 +459,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
       }
 
       const [lista, indicadores, listaOrigens] = await Promise.all([
-        listarBancoSenhas(token, {
+        listaCompras ? listarComprasParaTratar(token, filtroBusca, pagina) : listarBancoSenhas(token, {
           duplicados: somenteDuplicados,
           tamanhoInvalido: somenteTamanhoInvalido,
           registroId,
@@ -492,6 +495,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
     acessoCompleto,
     somenteDuplicados,
     somenteTamanhoInvalido,
+    listaCompras,
     registroId,
     filtroBusca,
     origemId,
@@ -664,6 +668,23 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
     }
   }
 
+  async function moverCompraParaTratar(registroId, pendente, motivo) {
+    if (processandoLote) return;
+    setErro('');
+    setErroLote('');
+    setProcessandoLote(true);
+    try {
+      await atualizarCompraParaTratar(token, registroId, pendente, motivo);
+      if (pendente && lote) await atualizarCaso(lote);
+      await carregar();
+    } catch (falha) {
+      if (lote) setErroLote(falha.message);
+      else setErro(falha.message);
+    } finally {
+      setProcessandoLote(false);
+    }
+  }
+
   async function salvar(formulario) {
     setSalvando(true);
     setErroModal('');
@@ -752,7 +773,8 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
           {[
             ['todos', 'Todos os registros'],
             ['duplicados', 'Chassis duplicados'],
-            ['tamanho', 'Chassis fora do padrão']
+            ['tamanho', 'Chassis fora do padrão'],
+            ['comprar', 'Comprar senha para tratar']
           ].map(([lista, titulo]) => (
             <button key={lista} type="button"
               aria-pressed={listaAtiva === lista} onClick={() => escolherLista(lista)}>{titulo}</button>
@@ -763,10 +785,11 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
         <div className="vault-heading vault-section-heading">
           {acessoCompleto && (
             <h2>{somenteDuplicados ? 'Chassis duplicados'
-              : somenteTamanhoInvalido ? 'Chassis fora do padrão' : 'Todos os registros'}</h2>
+              : somenteTamanhoInvalido ? 'Chassis fora do padrão'
+                : listaCompras ? 'Comprar senha para tratar' : 'Todos os registros'}</h2>
           )}
           <div className="vault-actions">
-            {listaTratamento && podeEditar && (
+            {listaTratamento && !listaCompras && podeEditar && (
               <div className="vault-lote-controles">
                 <label>Casos por lote
                   <input type="number" min={1} max={30} step={1} value={quantidadeCasos}
@@ -899,6 +922,34 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
 
         {erro && <div className="vault-page-error">{erro}</div>}
 
+        {listaCompras ? (
+          <div className="vault-table-wrap">
+            <table className="vault-table">
+              <thead><tr>
+                <th scope="col">Chassi</th><th scope="col">Pedido</th>
+                <th scope="col">Observação</th><th scope="col">Ações</th>
+              </tr></thead>
+              <tbody>
+                {!carregando && !dados.length && (
+                  <tr><td colSpan={4}>Nenhuma compra para tratar.</td></tr>
+                )}
+                {dados.map(registro => (
+                  <tr key={`${registro.origem}:${registro.id}`}>
+                    <td><strong>{registro.chassi || 'Sem chassi'}</strong></td>
+                    <td>{registro.pedido || '—'}</td>
+                    <td>{registro.motivo || 'Falta acerto da senha'}</td>
+                    <td>{registro.origem === 'manual'
+                      ? podeEditar && (
+                        <button type="button" className="vault-secondary"
+                          onClick={() => moverCompraParaTratar(registro.id, false)}>Retirar da fila</button>
+                      )
+                      : 'Aguardando acerto no pedido'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
         <div className="vault-table-wrap">
           <table className="vault-table">
             <thead>
@@ -988,9 +1039,11 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
           </table>
         </div>
 
+        )}
+
         {acessoCompleto && (
           <footer className="vault-pagination">
-          <span>{total} {somenteDuplicados ? 'chassi(s) duplicado(s)' : 'registro(s)'}</span>
+          <span>{total} {somenteDuplicados ? 'chassi(s) duplicado(s)' : listaCompras ? 'caso(s)' : 'registro(s)'}</span>
           <div>
             <button
               type="button"
@@ -1015,7 +1068,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
       {lote && !modal && (
         <TratarChassis key={`${lote.indice}:${lote.revisao || 0}`}
           lote={lote} erro={erroLote} aoConsolidar={consolidarCaso} aoEditar={setModal}
-          aoBloquear={alternarStatus} aoAtualizar={recarregarTratamento} aoFechar={() => setLote(null)} />
+          aoEncaminhar={moverCompraParaTratar} aoBloquear={alternarStatus} aoAtualizar={recarregarTratamento} aoFechar={() => setLote(null)} />
       )}
       {modal && (
         <ModalSenha

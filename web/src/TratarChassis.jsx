@@ -25,11 +25,13 @@ const CAMPOS_CODIGO = [
   ['pin_alterado', 'PIN alterado']
 ];
 
-export default function TratarChassis({ lote, erro, aoConsolidar, aoEditar, aoBloquear, aoAtualizar, aoFechar }) {
+export default function TratarChassis({ lote, erro, aoConsolidar, aoEditar, aoBloquear, aoEncaminhar, aoAtualizar, aoFechar }) {
   const { casos, indice, registros } = lote;
   const caso = casos[indice];
   const [manterId, setManterId] = useState(null);
   const [edicoes, setEdicoes] = useState({});
+  const [encaminhando, setEncaminhando] = useState(false);
+  const [motivoCompra, setMotivoCompra] = useState('');
   const registroMantido = registros.find(registro => registro.id === manterId);
   const valorCampo = (registro, campo) => edicoes[registro.id]?.[campo] ?? String(registro[campo] ?? '');
   const codigosMantidos = registroMantido
@@ -111,11 +113,32 @@ export default function TratarChassis({ lote, erro, aoConsolidar, aoEditar, aoBl
                 </tbody>
               </table>
             </div>
+            {encaminhando && (
+              <div className="vault-comparacao-legenda">
+                <label>Motivo da compra
+                  <input value={motivoCompra} maxLength={500}
+                    onChange={evento => setMotivoCompra(evento.target.value)} />
+                </label>
+              </div>
+            )}
             <footer>
               <button type="button" className="vault-secondary" onClick={aoAtualizar}>
                 <RefreshCw size={15} /> Atualizar caso
               </button>
-              {lote.duplicados && (
+              {encaminhando ? (
+                <>
+                  <button type="button" className="vault-secondary"
+                    onClick={() => setEncaminhando(false)}>Cancelar encaminhamento</button>
+                  <button type="button" className="vault-primary" disabled={!motivoCompra.trim()}
+                    onClick={() => aoEncaminhar(registros[0].id, true, motivoCompra)}>
+                    Confirmar encaminhamento
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="vault-secondary"
+                  onClick={() => setEncaminhando(true)}>Enviar para comprar senha</button>
+              )}
+              {lote.duplicados && !encaminhando && (
                 <button type="button" className="vault-primary"
                   disabled={!codigosMantidos || !Object.values(codigosMantidos).some(valor => valor.trim())}
                   onClick={() => aoConsolidar(caso.chassi, manterId, codigosMantidos)}>
@@ -126,7 +149,7 @@ export default function TratarChassis({ lote, erro, aoConsolidar, aoEditar, aoBl
           </>
         ) : (
           <>
-            <p className="vault-comparacao-legenda" role="status">Os {casos.length} casos do lote estão resolvidos.</p>
+            <p className="vault-comparacao-legenda" role="status">A revisão dos {casos.length} casos do lote terminou.</p>
             <footer><button type="button" className="vault-primary" onClick={aoFechar}>Concluir lote</button></footer>
           </>
         )}

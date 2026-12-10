@@ -1624,6 +1624,13 @@ if (bancoProprio.length) {
             pendente: false, usuario_id: usuarioId, banco_senha_id: senhaAjustada } }),
             observacaoAcertoSenha(camposPedido), pedido.id]
         );
+        await connection.query(
+          `UPDATE banco_senhas
+              SET dados_extras = JSON_REMOVE(dados_extras, '$.compra_para_tratar')
+            WHERE tipo = ? AND (id = ? OR chassi = ?)
+              AND dados_extras->'$.compra_para_tratar' IS NOT NULL`,
+          [pedido.tipo, senhaAjustada, normalizarChassi(pedido.chassi)]
+        );
       }
 
       await connection.query(

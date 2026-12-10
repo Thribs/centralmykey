@@ -556,6 +556,23 @@ export async function listarBancoSenhas(token, filtros = {}) {
   return lerResposta(resposta);
 }
 
+export async function listarComprasParaTratar(token, busca, pagina) {
+  const parametros = new URLSearchParams({ busca, pagina: String(pagina) });
+  const resposta = await requisitar(`${API_URL}/api/banco-senhas/compras-para-tratar?${parametros}`, {
+    headers: cabecalhoAutenticado(token)
+  });
+  return lerResposta(resposta);
+}
+
+export async function atualizarCompraParaTratar(token, senhaId, pendente, motivo) {
+  const resposta = await requisitar(`${API_URL}/api/banco-senhas/${senhaId}/compra-para-tratar`, {
+    method: 'PATCH',
+    headers: cabecalhoAutenticado(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ pendente, motivo })
+  });
+  return lerResposta(resposta);
+}
+
 export async function cadastrarSenha(token, dados) {
   const resposta = await requisitar(`${API_URL}/api/banco-senhas`, {
     method: 'POST',

@@ -284,6 +284,110 @@ module.exports = function(app, pool) {
     }
   );
 
+  const pedidoComAcertoPendente = `p.status NOT IN ('CANCELADO', 'CONCLUIDO')
+    AND JSON_UNQUOTE(JSON_EXTRACT(p.campos_operacionais, '$.acerto_senha.pendente')) = 'true'`;
+
+  app.get(
+    '/api/banco-senhas/compras-para-tratar',
+    autenticarToken,
+    exigirPermissao('BANCO_SENHAS', 'aprovar'),
+    async (req, res) => {
+      try {
+        const pagina = Math.max(Math.trunc(Number(req.query.pagina) || 1), 1);
+        const limite = 50;
+        const busca = padraoBuscaTextual(normalizarTexto(req.query.busca, true) || '');
+        const fila = `WITH fila AS (
+          SELECT 'manual' AS origem, bs.id, bs.chassi, NULL AS pedido,
+                 bs.atualizado_em AS atualizado_em,
+                 bs.dados_extras->>'$.compra_para_tratar.motivo' AS motivo
+            FROM banco_senhas bs
+           WHERE bs.ativo = 1 AND bs.dados_extras->'$.compra_para_tratar' IS NOT NULL
+             AND NOT EXISTS (
+               SELECT 1 FROM pedidos_senha p JOIN servicos s ON s.id = p.servico_id
+                WHERE p.chassi = bs.chassi AND s.codigo = bs.tipo AND ${pedidoComAcertoPendente}
+             )
+          UNION ALL
+          SELECT 'pedido', p.id, p.chassi, COALESCE(CAST(p.sku AS CHAR), p.protocolo),
+                 p.criado_em, p.campos_operacionais->>'$.acerto_senha.detalhe'
+            FROM pedidos_senha p
+           WHERE ${pedidoComAcertoPendente}
+        )`;
+        const filtro = busca ? `${buscaTextualSql('fila.chassi')} LIKE ? ESCAPE '!'` : '1 = 1';
+        const parametros = busca ? [busca] : [];
+        const [[contagem]] = await pool.query(`${fila} SELECT COUNT(*) AS total FROM fila WHERE ${filtro}`, parametros);
+        const [dados] = await pool.query(
+          `${fila} SELECT origem, id, chassi, pedido, motivo FROM fila WHERE ${filtro}
+            ORDER BY atualizado_em DESC, origem, id DESC LIMIT ? OFFSET ?`,
+          [...parametros, limite, (pagina - 1) * limite]
+        );
+        res.json({ ok: true, dados, total: contagem.total, total_paginas: Math.ceil(contagem.total / limite) });
+      } catch (erro) {
+        console.error('Erro ao listar compras para tratar:', erro);
+        res.status(500).json({ ok: false, error: 'Erro ao consultar compras para tratar' });
+      }
+    }
+  );
+
+  app.patch(
+    '/api/banco-senhas/:id/compra-para-tratar',
+    autenticarToken,
+    exigirPermissao('BANCO_SENHAS', 'aprovar'),
+    exigirPermissao('BANCO_SENHAS', 'editar'),
+    async (req, res) => {
+      const id = Number(req.params.id);
+      const { pendente } = req.body || {};
+      const motivo = typeof req.body?.motivo === 'string' ? req.body.motivo.trim() : '';
+      if (!Number.isSafeInteger(id) || id <= 0 || typeof pendente !== 'boolean' ||
+          (pendente && (!motivo || motivo.length > 500))) {
+        return res.status(400).json({ ok: false, error: 'Informe um motivo de até 500 caracteres.' });
+      }
+
+      let conexao;
+      try {
+        conexao = await pool.getConnection();
+        await conexao.beginTransaction();
+        const [[registro]] = await conexao.query(
+          'SELECT id, chassi, ativo FROM banco_senhas WHERE id = ? FOR UPDATE', [id]
+        );
+        if (!registro?.ativo) {
+          await conexao.rollback();
+          return res.status(409).json({ ok: false, error: 'O registro precisa estar ativo.' });
+        }
+        const usuarioId = usuarioDaRequisicao(req);
+        const estado = { motivo, usuario_id: usuarioId };
+        const [alteracao] = pendente
+          ? await conexao.query(
+            `UPDATE banco_senhas SET dados_extras = JSON_SET(COALESCE(dados_extras, JSON_OBJECT()),
+                '$.compra_para_tratar', CAST(? AS JSON))
+              WHERE id = ? AND dados_extras->'$.compra_para_tratar' IS NULL`,
+            [JSON.stringify(estado), id]
+          )
+          : await conexao.query(
+            `UPDATE banco_senhas SET dados_extras = JSON_REMOVE(dados_extras, '$.compra_para_tratar')
+              WHERE id = ? AND dados_extras->'$.compra_para_tratar' IS NOT NULL`, [id]
+          );
+        if (alteracao.affectedRows) {
+          await conexao.query(
+            `INSERT INTO auditoria
+               (usuario_id, modulo, acao, entidade, entidade_id, descricao, dados_depois, ip)
+             VALUES (?, 'BANCO_SENHAS', ?, 'BANCO_SENHA', ?, ?, ?, ?)`,
+            [usuarioId, pendente ? 'ENCAMINHAR_COMPRA_TRATAMENTO' : 'RETIRAR_COMPRA_TRATAMENTO', id,
+              pendente ? 'Enviado para comprar senha' : 'Retirado da fila de compra',
+              JSON.stringify({ chassi: registro.chassi, pendente, motivo }), req.ip]
+          );
+        }
+        await conexao.commit();
+        return res.json({ ok: true });
+      } catch (erro) {
+        if (conexao) await conexao.rollback();
+        console.error('Erro ao atualizar fila de compra:', erro);
+        return res.status(500).json({ ok: false, error: 'Erro ao atualizar a fila de compra' });
+      } finally {
+        conexao?.release();
+      }
+    }
+  );
+
   app.get(
     '/api/banco-senhas',
     autenticarToken,
@@ -331,6 +435,17 @@ module.exports = function(app, pool) {
 
         if (somenteTamanhoInvalido) {
           filtros.push("bs.ativo = 1 AND CHAR_LENGTH(TRIM(COALESCE(bs.chassi, ''))) NOT IN (8, 17)");
+        }
+
+        if (somenteDuplicados || somenteTamanhoInvalido) {
+          filtros.push(`bs.dados_extras->'$.compra_para_tratar' IS NULL AND NOT EXISTS (
+            SELECT 1 FROM banco_senhas fila
+             WHERE fila.ativo = 1 AND bs.chassi <> '' AND fila.chassi = bs.chassi
+               AND fila.dados_extras->'$.compra_para_tratar' IS NOT NULL
+          ) AND NOT EXISTS (
+            SELECT 1 FROM pedidos_senha p
+             WHERE bs.chassi <> '' AND p.chassi = bs.chassi AND ${pedidoComAcertoPendente}
+          )`);
         }
 
         if (busca && (somenteDuplicados || somenteTamanhoInvalido)) {
