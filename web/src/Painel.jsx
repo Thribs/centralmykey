@@ -354,7 +354,7 @@ export default function Painel({
 }) {
   const chaveModulo = `central_mykey_modulo:${usuario.id}`;
   const [moduloAtivo, setModuloAtivo] = useState(
-    () => sessionStorage.getItem(chaveModulo) || 'DASHBOARD'
+    () => new URLSearchParams(window.location.search).get('modulo') || sessionStorage.getItem(chaveModulo) || 'DASHBOARD'
   );
   const [menuAberto, setMenuAberto] = useState(false);
   const [chaveCadastro, setChaveCadastro] = useState(0);
@@ -395,6 +395,11 @@ export default function Painel({
 
   useEffect(() => {
     if (atual) sessionStorage.setItem(chaveModulo, atual.codigo);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('modulo')) {
+      url.searchParams.delete('modulo');
+      window.history.replaceState(window.history.state, '', url);
+    }
   }, [atual, chaveModulo]);
 
   const IconeAtual = atual?.icone || LayoutDashboard;

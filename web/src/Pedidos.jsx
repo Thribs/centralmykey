@@ -225,6 +225,7 @@ function DetalhePedido({
   const fornecedorGmIndisponivel =
     pedido.status === 'ABERTO' &&
     motivoReprocessamento === 'FORNECEDOR_GM_INDISPONIVEL';
+  const faltaAcertoSenha = pedido.campos_operacionais?.acerto_senha?.pendente === true;
   const resultadoPendente = resultados.find(item =>
     item.status === 'ENCONTRADO' && item.fornecedor_id
   );
@@ -249,6 +250,12 @@ function DetalhePedido({
         </header>
 
         <div className="order-detail-scroll">
+          {pedido.observacao && (
+            <section className="order-detail-section">
+              <h3>Observação</h3>
+              <p>{pedido.observacao}</p>
+            </section>
+          )}
           {Object.entries({ forma_pagamento: 'Forma de pagamento', vendedor: 'Usuário', senheiro: 'Senheiro indicado' })
             .map(([campo, rotulo]) => pedido.campos_operacionais?.[campo]?.nome && (
               <div key={campo}><strong>{rotulo}</strong> {pedido.campos_operacionais[campo].nome}</div>
@@ -257,6 +264,10 @@ function DetalhePedido({
             <span className={`order-status status-order-${pedido.status}`}>
               {STATUS[statusExibido(pedido)] || pedido.status}
             </span>
+            {faltaAcertoSenha && <small className="communication-state communication-FALHOU">Falta acerto da senha</small>}
+            {faltaAcertoSenha && resultadoPendente && (
+              <a href="?modulo=BANCO_SENHAS" target="_blank" rel="noopener noreferrer">Abrir Banco de senhas</a>
+            )}
             <small>Criado em {dataHora(pedido.criado_em)}</small>
               {podeAprovarPagamento && pedido.status === 'AGUARDANDO_PAGAMENTO' && (
                 <button
@@ -278,7 +289,7 @@ function DetalhePedido({
                   Gerar Pix Sicoob
                 </button>
               )}
-              {podeEditar && pedido.status === 'EM_CONSULTA' && (
+              {podeEditar && pedido.status === 'EM_CONSULTA' && !resultadoPendente && (
                 <button
                   type="button"
                   className="order-payment-button"
@@ -444,7 +455,7 @@ function DetalhePedido({
                   onClick={() => aoValidarResultado(pedido, 'CORRETO')}
                 >
                   <CheckCircle2 size={17} />
-                  Cliente confirmou
+                  {pedido.campos_operacionais?.acerto_senha?.pendente ? 'Concluir após acerto da senha' : 'Cliente confirmou'}
                 </button>
                 <button
                   type="button"
@@ -1014,6 +1025,9 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                       <span className={`order-status status-order-${pedido.status}`}>
                         {STATUS[statusExibido(pedido)] || pedido.status}
                       </span>
+                      {pedido.falta_acerto_senha && (
+                        <small className="communication-state communication-FALHOU">Falta acerto da senha</small>
+                      )}
                       {pedido.pendencia_dados_senha && (
                         <small className="communication-state communication-FALHOU">
                           {pedido.pendencia_dados_senha}

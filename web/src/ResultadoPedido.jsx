@@ -92,7 +92,9 @@ export default function ResultadoPedido({ token, pedido, aoFechar, aoSalvo }) {
           </div>
 
           <small className="gm-result-note">
-            Após salvar, confirme com o cliente antes de adicionar a senha ao cache.
+            {pedido.campos_operacionais?.acerto_senha?.pendente
+              ? 'O resultado fica pendente até o acerto manual no Banco de senhas.'
+              : 'Após salvar, confirme com o cliente antes de adicionar a senha ao cache.'}
           </small>
 
           <footer>

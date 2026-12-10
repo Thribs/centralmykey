@@ -279,6 +279,12 @@ module.exports = function(app, pool) {
         const filtros = [];
         const parametros = [];
 
+        const registroId = Number(req.query.registro_id);
+        if (Number.isSafeInteger(registroId) && registroId > 0) {
+          filtros.push('bs.id = ?');
+          parametros.push(registroId);
+        }
+
         if (busca) {
           const termo = `%${busca}%`;
           filtros.push(`(

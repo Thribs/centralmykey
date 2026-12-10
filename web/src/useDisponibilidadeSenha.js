@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { verificarDisponibilidadeSenha } from './api';
 
 export default function useDisponibilidadeSenha(token, { servicoId, chassi, marca, habilitado }) {
   const [resultado, setResultado] = useState(null);
-  const chave = habilitado ? JSON.stringify([servicoId, chassi, marca]) : '';
+  const [versao, setVersao] = useState(0);
+  const atualizarDisponibilidade = useCallback(() => setVersao(ultima => ultima + 1), []);
+  const chave = habilitado ? JSON.stringify([servicoId, chassi, marca, versao]) : '';
   useEffect(() => {
     if (!chave) return undefined;
 
@@ -14,7 +16,7 @@ export default function useDisponibilidadeSenha(token, { servicoId, chassi, marc
           token, { servico_id: servicoId, chassi, marca }, controlador.signal
         );
         if (!controlador.signal.aborted) {
-          setResultado({ chave, emBanco: resposta.disponivel === true, erroConsulta: '' });
+          setResultado({ chave, emBanco: resposta.disponivel === true, opcoes: resposta.opcoes || [], muitosResultados: resposta.muitos_resultados === true, erroConsulta: '' });
         }
       } catch (erro) {
         if (!controlador.signal.aborted) setResultado({ chave, emBanco: false, erroConsulta: erro.message });
@@ -28,8 +30,11 @@ export default function useDisponibilidadeSenha(token, { servicoId, chassi, marc
   }, [token, chave, servicoId, chassi, marca]);
 
   return {
+    atualizarDisponibilidade,
     consultando: Boolean(chave && resultado?.chave !== chave),
     emBanco: Boolean(chave && resultado?.chave === chave && resultado.emBanco),
+    opcoes: chave && resultado?.chave === chave ? resultado.opcoes || [] : [],
+    muitosResultados: Boolean(chave && resultado?.chave === chave && resultado.muitosResultados),
     erroConsulta: chave && resultado?.chave === chave ? resultado.erroConsulta : ''
   };
 }

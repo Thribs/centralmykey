@@ -379,9 +379,13 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
   const [filtroBusca, setFiltroBusca] = useState('');
   const [origemId, setOrigemId] = useState('');
   const [confiabilidade, setConfiabilidade] = useState('');
+  const [registroId, setRegistroId] = useState(() => {
+    const id = Number(new URLSearchParams(window.location.search).get('registro'));
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  });
   const [ativo, setAtivo] = useState('1');
   const [pagina, setPagina] = useState(() => {
-    if (!acessoCompleto) return 1;
+    if (!acessoCompleto || registroId) return 1;
     const armazenada = Number(sessionStorage.getItem(chavePagina));
     return Number.isSafeInteger(armazenada) && armazenada > 0 ? armazenada : 1;
   });
@@ -424,10 +428,11 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
 
       const [lista, indicadores, listaOrigens] = await Promise.all([
         listarBancoSenhas(token, {
+          registroId,
           busca: filtroBusca,
           origemId,
           confiabilidade,
-          ativo,
+          ativo: registroId ? '' : ativo,
           pagina,
           limite: 50
         }),
@@ -454,6 +459,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
   }, [
     token,
     acessoCompleto,
+    registroId,
     filtroBusca,
     origemId,
     confiabilidade,
@@ -470,8 +476,17 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
     carregar();
   }, [carregar]);
 
+  function limparRegistro() {
+    if (!registroId) return;
+    setRegistroId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('registro');
+    window.history.replaceState(window.history.state, '', url);
+  }
+
   async function pesquisar(evento) {
     evento.preventDefault();
+    limparRegistro();
 
     const termo = busca
       .trim()
@@ -633,6 +648,11 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
         )}
 
         <div className="vault-panel">
+        {registroId && acessoCompleto && (
+          <button type="button" className="vault-secondary" onClick={limparRegistro}>
+            Ver todos os registros
+          </button>
+        )}
         <form className="vault-filters" onSubmit={pesquisar}>
           <div className="vault-search">
             <Search size={17} />

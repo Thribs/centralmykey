@@ -5732,7 +5732,7 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 }
 
 .order-reuse-confirmation {
-  grid-column: 1 / -1;
+  grid-column: 1;
   min-width: 0;
   margin: 4px 0;
   padding: 10px;

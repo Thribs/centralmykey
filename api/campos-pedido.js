@@ -3,12 +3,13 @@ const { buscarSenhaFonteVerdade, obterMontadoraId } = require('./consulta-api-jo
 const TIPOS = ['forma_pagamento', 'vendedor', 'senheiro'];
 const LIMITE_SKU = 2_000_000_000;
 
-async function resolverCamposPedido(connection, campos = {}, servicoId, { pedidoSenha = false } = {}) {
+async function resolverCamposPedido(connection, campos = {}, servicoId, { pedidoSenha = false, usarUsuarioDaSessao = false } = {}) {
   if (!campos || typeof campos !== 'object' || Array.isArray(campos)) return null;
 
   const escolhas = new Map();
   const reaproveitar = pedidoSenha && campos.senheiro === 'REAPROVEITADA';
   for (const tipo of TIPOS) {
+    if (usarUsuarioDaSessao && tipo === 'vendedor') continue;
     const valor = campos[tipo];
     if (valor === '' || valor == null || (tipo === 'senheiro' && reaproveitar)) continue;
     if (!['string', 'number'].includes(typeof valor) || !/^\d+$/.test(String(valor))) return null;
@@ -22,11 +23,24 @@ async function resolverCamposPedido(connection, campos = {}, servicoId, { pedido
     const detalhe = typeof justificativa.detalhe === 'string' ? justificativa.detalhe.trim() : '';
     nomes.senheiro = { nome: 'Reaproveitada' };
     nomes.reaproveitar_senha = true;
+    if (campos.banco_senha_id != null) {
+      const senhaId = Number(campos.banco_senha_id);
+      if (!Number.isSafeInteger(senhaId) || senhaId <= 0) return null;
+      nomes.banco_senha_id = senhaId;
+    }
     nomes.justificativa_reaproveitamento = {
       motivo: typeof justificativa.motivo === 'string' ? justificativa.motivo : '',
       detalhe: detalhe || null,
       confirmado: justificativa.confirmado === true
     };
+  }
+  if (pedidoSenha && !reaproveitar && campos.comprar_com_senheiro === true) {
+    const justificativa = campos.justificativa_reaproveitamento ?? {};
+    const motivo = justificativa.motivo;
+    const detalhe = typeof justificativa.detalhe === 'string' ? justificativa.detalhe.trim() : '';
+    if (!MOTIVOS_COMPRA.has(motivo) ||
+        (motivo === 'OUTRO' && !detalhe) || detalhe.length > 500 || !escolhas.has('senheiro')) return null;
+    nomes.acerto_senha = { pendente: true, motivo, detalhe: detalhe || null };
   }
   for (const [tipo, id] of escolhas) {
     let opcao;
@@ -72,6 +86,8 @@ const MOTIVOS_REAPROVEITAMENTO = new Set([
   'PEDIDO_ANTES_DA_CONSULTA', 'OUTRO'
 ]);
 
+const MOTIVOS_COMPRA = new Set(['DADOS_INCORRETOS', 'SENHA_INCOMPLETA', 'SENHAS_DIVERGENTES', 'OUTRO']);
+
 function marcaNormalizada(marca) {
   const nome = String(marca || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   return nome === 'CHEVROLET' ? 'GM' : nome;
@@ -97,9 +113,16 @@ async function verificarMarcaSenha(connection, servico, chassi, marcaInformada, 
   }
 
   const emBanco = await existeSenhaReaproveitavel(connection, servico, chassi, marca);
-  if (emBanco) {
+  if (emBanco && !campos.acerto_senha?.pendente) {
     if (!campos.reaproveitar_senha) return 'Senha em banco de dados. Selecione Reaproveitada.';
     const justificativa = campos.justificativa_reaproveitamento;
+    if (campos.banco_senha_id) {
+      const selecionada = await buscarSenhaFonteVerdade(connection, {
+        chassi, codigoServico: servico.codigo, marca
+      }, { somenteCache: true, senhaId: campos.banco_senha_id });
+      return selecionada.status === 'ENCONTRADO' && justificativa?.confirmado
+        ? null : 'A senha selecionada não está mais disponível para reaproveitamento.';
+    }
     if (!MOTIVOS_REAPROVEITAMENTO.has(justificativa?.motivo) ||
         (justificativa.motivo === 'OUTRO' && !justificativa.detalhe) ||
         justificativa.detalhe?.length > 500) {

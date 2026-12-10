@@ -5,6 +5,7 @@ import { confirmarResultadoPedido, marcarResultadoIncorreto } from './api';
 
 export default function ValidarResultado({ token, pedido, modo, aoFechar, aoConcluido }) {
   const incorreto = modo === 'INCORRETO';
+  const acerto = pedido.campos_operacionais?.acerto_senha?.pendente;
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
@@ -43,7 +44,7 @@ export default function ValidarResultado({ token, pedido, modo, aoFechar, aoConc
           <div>
             <span>VALIDAÇÃO DA SENHA GM</span>
             <h2 id="gm-validation-title">
-              {incorreto ? 'Informar erro' : 'Confirmar funcionamento'}
+              {incorreto ? 'Informar erro' : acerto ? 'Concluir após acerto da senha' : 'Confirmar funcionamento'}
             </h2>
           </div>
           <button type="button" onClick={aoFechar} aria-label="Fechar" disabled={salvando}>
@@ -61,7 +62,8 @@ export default function ValidarResultado({ token, pedido, modo, aoFechar, aoConc
               <span>
                 {incorreto
                   ? 'A senha usada será bloqueada e o pedido seguirá para o próximo fornecedor disponível.'
-                  : 'A senha será marcada como confirmada e permanecerá disponível no cache.'}
+                  : acerto ? 'Corrija a senha no Banco de senhas e desative os registros indevidos antes de concluir.'
+                    : 'A senha será marcada como confirmada e permanecerá disponível no cache.'}
               </span>
             </div>
           </div>

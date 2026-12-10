@@ -1,5 +1,6 @@
 'use strict';
 
+const { acertoPendente, MENSAGEM_ACERTO } = require('./acerto-senha-pedido');
 const { buscarSenhaFonteVerdade } = require('./consulta-api-joelpires');
 const {
   agendarConsultaFornecedor
@@ -36,13 +37,15 @@ module.exports = async function processarPedidoPago(connection, pedidoId, usuari
   const campos = typeof pedido.campos_operacionais === 'string'
     ? JSON.parse(pedido.campos_operacionais) : pedido.campos_operacionais;
   const somenteCache = campos?.reaproveitar_senha === true;
-  const consulta = await buscarSenhaFonteVerdade(connection, {
+  const acerto = acertoPendente(campos);
+  if (acerto && novaConsulta) return { status: pedido.status, mensagem: MENSAGEM_ACERTO, nova_consulta: true };
+  const consulta = acerto ? { status: 'NAO_ENCONTRADO' } : await buscarSenhaFonteVerdade(connection, {
     chassi: pedido.chassi,
     codigoServico: pedido.codigo_servico,
     marca: pedido.codigo_servico === 'GM_SENHA' ? 'GM' : (pedido.marca || pedido.marca_servico),
     modelo: pedido.modelo,
     ano: pedido.ano
-  }, { somenteCache });
+  }, { somenteCache, senhaId: campos?.banco_senha_id });
 
   if (novaConsulta && consulta.status !== 'ENCONTRADO') {
     const motivos = {
@@ -177,7 +180,8 @@ module.exports = async function processarPedidoPago(connection, pedidoId, usuari
 
   const fornecedor = await selecionarFornecedor(
     connection,
-    pedido.codigo_servico
+    pedido.codigo_servico,
+    acerto ? { fornecedorId: campos.senheiro.id } : undefined
   );
   if (fornecedor) {
     const [origens] = await connection.query(

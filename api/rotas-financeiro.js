@@ -433,7 +433,7 @@ module.exports = function (app, pool) {
           const cache = await buscarSenhaFonteVerdade(connection, {
             chassi: pedido.chassi, codigoServico: pedido.codigo_servico,
             marca: pedido.codigo_servico === 'GM_SENHA' ? 'GM' : (pedido.marca || pedido.marca_servico)
-          }, { somenteCache: true });
+          }, { somenteCache: true, senhaId: campos.banco_senha_id });
           if (cache.status !== 'ENCONTRADO') {
             await connection.rollback();
             return res.status(409).json({

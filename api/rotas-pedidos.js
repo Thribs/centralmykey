@@ -1,14 +1,15 @@
+const { acertoPendente, localizarSenhaAjustada, observacaoAcertoSenha, MENSAGEM_ACERTO } = require('./acerto-senha-pedido');
 const { consultarPlaca, ErroConsultaPlaca } = require('./consulta-placas-joelpires');
 const { padraoBuscaTextual, buscaTextualSql } = require('./busca-textual');
 const { capitalizarCadastro } = require('./capitalizacao-cadastros');
 const { configuracao: configuracaoComunicacoes } = require('./processar-comunicacoes-outbox');
-const { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha, verificarMarcaSenha, existeSenhaReaproveitavel } = require('./campos-pedido');
+const { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha, verificarMarcaSenha } = require('./campos-pedido');
 const {
   buscarSenhaNoBanco,
   normalizarChassi
 } = require('./consulta-banco-senhas');
 const {
-  buscarSenhaFonteVerdade
+  buscarSenhaFonteVerdade, listarSenhasReaproveitaveis
 } = require('./consulta-api-joelpires');
 const processarPedidoPago = require('./processar-pedido-pago');
 const {
@@ -141,7 +142,6 @@ module.exports = function (app, pool) {
         marca,
         modelo,
         ano,
-        atendente_id,
         comprador,
         pagador
       } = req.body;
@@ -201,7 +201,7 @@ module.exports = function (app, pool) {
       }
 
       const campos = await resolverCamposPedido(connection, req.body.campos_operacionais, servico_id,
-        { pedidoSenha: servico.categoria === 'SENHA' || servico.codigo === 'GM_SENHA' });
+        { pedidoSenha: servico.categoria === 'SENHA' || servico.codigo === 'GM_SENHA', usarUsuarioDaSessao: true });
       if (!campos) {
         await connection.rollback();
         return res.status(409).json({
@@ -505,13 +505,14 @@ let origemNome = null;
 // 3.1 Consultar cache/API Joel Pires (fonte de verdade)
 // --------------------------------------------------------
 
-const consultaBanco = await buscarSenhaFonteVerdade(connection, {
+const acerto = acertoPendente(campos);
+const consultaBanco = acerto ? { status: 'NAO_ENCONTRADO' } : await buscarSenhaFonteVerdade(connection, {
   chassi: chassiNormalizado,
   codigoServico: servico.codigo,
   marca: servico.codigo === 'GM_SENHA' ? 'GM' : (marca || servico.marca),
   modelo,
   ano
-}, { somenteCache: campos.reaproveitar_senha === true });
+}, { somenteCache: campos.reaproveitar_senha === true, senhaId: campos.banco_senha_id });
 if (campos.reaproveitar_senha && consultaBanco.status !== 'ENCONTRADO') {
   await connection.rollback();
   return res.status(409).json({ ok: false, error: 'A senha para reaproveitamento não está mais disponível.' });
@@ -572,6 +573,7 @@ if (bancoProprio.length) {
      WHERE fs.codigo_servico = ?
        AND fs.ativo = 1
        AND f.ativo = 1
+       ${acerto ? 'AND f.id = ?' : ''}
        AND (
          f.horario_inicio IS NULL
          OR f.horario_fim IS NULL
@@ -579,7 +581,7 @@ if (bancoProprio.length) {
        )
      ORDER BY fs.custo ASC
      LIMIT 1`,
-    [servico.codigo]
+    [servico.codigo, ...(acerto ? [campos.senheiro.id] : [])]
   );
 
   if (fornecedores.length) {
@@ -1485,7 +1487,7 @@ if (bancoProprio.length) {
         idempotente: registrado.idempotente,
         message: registrado.idempotente
           ? 'Este resultado já havia sido registrado'
-          : 'Resultado registrado e pedido concluído',
+          : (registrado.pedido.status === 'CONCLUIDO' ? 'Resultado registrado e pedido concluído' : MENSAGEM_ACERTO),
         pedido: registrado.pedido,
         resultado: registrado.resultado
       });
@@ -1537,11 +1539,13 @@ if (bancoProprio.length) {
         `SELECT
            p.id,
            p.protocolo,
+           p.status,
            p.chassi,
            p.marca,
            p.modelo,
            p.ano,
            p.fornecedor_id,
+           p.campos_operacionais,
            c.telefone,
            c.telefone_normalizado,
            (SELECT ct.telefone_normalizado
@@ -1594,6 +1598,34 @@ if (bancoProprio.length) {
       const resultadoEncontrado = resultados[0];
       const dadosResultado = objetoResultado(resultadoEncontrado.resultado);
 
+      const camposPedido = objetoResultado(pedido.campos_operacionais);
+      const acerto = acertoPendente(camposPedido);
+      if (acerto && pedido.status !== 'EM_CONSULTA') {
+        await connection.rollback();
+        return res.status(409).json({ ok: false, error: 'Este pedido já não está em consulta e não pode ser concluído pelo acerto da senha.' });
+      }
+      const senhaAjustada = acerto ? await localizarSenhaAjustada(connection, pedido, {
+        ...resultadoEncontrado, codigo_alarme: dadosResultado.codigo_alarme
+      }) : null;
+      if (acerto && !senhaAjustada) {
+        await connection.rollback();
+        return res.status(409).json({
+          ok: false, codigo: 'ACERTO_SENHA_PENDENTE',
+          error: 'Falta acerto da senha. Corrija a senha no Banco de senhas e desative os registros divergentes antes de concluir.'
+        });
+      }
+      if (acerto) {
+        await connection.query(
+          `UPDATE pedidos_senha
+              SET status = 'CONCLUIDO', concluido_em = NOW(), campos_operacionais = ?,
+                  observacao = CONCAT_WS(CHAR(10), NULLIF(observacao, ''), ?)
+            WHERE id = ?`,
+          [JSON.stringify({ ...camposPedido, acerto_senha: { ...camposPedido.acerto_senha,
+            pendente: false, usuario_id: usuarioId, banco_senha_id: senhaAjustada } }),
+            observacaoAcertoSenha(camposPedido), pedido.id]
+        );
+      }
+
       await connection.query(
         `UPDATE pedido_resultados
          SET status = 'CONFIRMADO'
@@ -1604,7 +1636,10 @@ if (bancoProprio.length) {
       let bancoSenhaId = null;
       let acaoBase = 'NAO_ADICIONADO_SEM_CHASSI';
 
-      if (pedido.chassi) {
+      if (senhaAjustada) {
+        bancoSenhaId = senhaAjustada;
+        acaoBase = 'CORRIGIDO_MANUALMENTE';
+      } else if (pedido.chassi) {
         const chassiNormalizado = normalizarChassi(pedido.chassi);
         const consultaExistente = await buscarSenhaNoBanco(connection, {
           chassi: chassiNormalizado,
@@ -2066,9 +2101,18 @@ if (bancoProprio.length) {
     const [[servico]] = await pool.query(
       "SELECT codigo, marca FROM servicos WHERE id = ? AND ativo = 1 AND categoria = 'SENHA'", [servicoId]
     );
-    const disponivel = Boolean(servico && (servico.codigo !== 'GM_SENHA' || [8, 17].includes(chassi.length)) &&
-      await existeSenhaReaproveitavel(pool, servico, chassi, req.body?.marca));
-    return res.json({ ok: true, disponivel });
+    if (!servico || (servico.codigo === 'GM_SENHA' && ![8, 17].includes(chassi.length))) {
+      return res.json({ ok: true, disponivel: false });
+    }
+    const registros = await listarSenhasReaproveitaveis(pool, {
+      chassi, codigoServico: servico.codigo, marca: servico.codigo === 'GM_SENHA' ? 'GM' : (servico.marca || req.body.marca)
+    });
+    return res.json({
+      ok: true, disponivel: registros.length > 0, muitos_resultados: registros.length > 50,
+      opcoes: registros.slice(0, 50).map(({ id, chassi, marca, modelo, ano_inicio, ano_fim, atualizado_em }) => ({
+        id, chassi, marca, modelo, ano: ano_inicio === ano_fim || !ano_fim ? ano_inicio : null, atualizado_em
+      }))
+    });
   });
 
   app.post('/api/pedidos/consultar-placa', autenticarToken, exigirPermissao('PEDIDOS_SENHAS', 'visualizar'), async (req, res) => {
@@ -2180,6 +2224,9 @@ if (bancoProprio.length) {
       const campos = await resolverCamposPedido(connection, campos_operacionais, servicoId,
         { pedidoSenha: servico.categoria === 'SENHA' || servico.codigo === 'GM_SENHA' });
       if (!campos) return res.status(409).json({ ok: false, error: 'Uma opção do pedido é inválida ou está inativa.' });
+      if (acertoPendente(objetoResultado(pedido.campos_operacionais)) && !acertoPendente(campos)) {
+        return res.status(409).json({ ok: false, error: 'Mantenha a compra com o senheiro até acertar a senha do pedido.' });
+      }
 
       const erroDadosSenha = validarDadosObrigatoriosSenha(servico, chassi, campos);
       if (erroDadosSenha) return res.status(400).json({ ok: false, error: erroDadosSenha });
@@ -2252,6 +2299,7 @@ if (bancoProprio.length) {
            p.protocolo,
            p.sku,
            p.campos_operacionais,
+           p.observacao,
            p.status,
            p.placa,
            p.chassi,
@@ -2837,6 +2885,7 @@ if (bancoProprio.length) {
         },
         dados: dados.map(pedido => ({
           ...pedido,
+          falta_acerto_senha: acertoPendente(objetoResultado(pedido.campos_operacionais)),
           pendencia_dados_senha: pedido.status === 'AGUARDANDO_PAGAMENTO'
             ? validarDadosObrigatoriosSenha(
               { codigo: pedido.codigo_servico, categoria: pedido.categoria_servico },

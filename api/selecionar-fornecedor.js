@@ -17,6 +17,7 @@ async function selecionarFornecedor(
   if (horario !== null && !horarioValido(horario)) {
     throw new Error('Horário de referência inválido');
   }
+  const fornecedorId = opcoes.fornecedorId ?? null;
   const [fornecedores] = await connection.query(
     `SELECT fs.fornecedor_id, fs.custo, f.nome AS fornecedor,
             f.whatsapp, f.telefone
@@ -25,6 +26,7 @@ async function selecionarFornecedor(
       WHERE fs.codigo_servico = ?
         AND fs.ativo = 1
         AND f.ativo = 1
+        ${fornecedorId === null ? '' : 'AND f.id = ?'}
         AND f.categoria_fornecedor = 'SERVICOS'
         AND (
           f.horario_inicio IS NULL OR f.horario_fim IS NULL OR
@@ -42,7 +44,7 @@ async function selecionarFornecedor(
         )
       ORDER BY fs.custo ASC, fs.fornecedor_id ASC
       LIMIT 1`,
-    [codigo, horario, horario, horario]
+    [codigo, ...(fornecedorId === null ? [] : [fornecedorId]), horario, horario, horario]
   );
   return fornecedores[0] || null;
 }

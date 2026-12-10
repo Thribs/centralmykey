@@ -1,5 +1,6 @@
-import ConfirmarReaproveitamento from './ConfirmarReaproveitamento';
-import { podeProsseguirReaproveitamento, REAPROVEITAMENTO_INICIAL } from './reaproveitamento-pedido';
+import ProgressoOperacao from './ProgressoOperacao';
+import EscolherOrigemSenha from './EscolherOrigemSenha';
+import { REAPROVEITAMENTO_INICIAL } from './reaproveitamento-pedido';
 import useDisponibilidadeSenha from './useDisponibilidadeSenha';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Pencil, Plus, Search, X } from 'lucide-react';
@@ -321,15 +322,45 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
   const exigeChassi = pedidoDeSenha || Boolean(Number(servicoSelecionado?.exige_chassi));
   const chassi = formulario.chassi.trim().replace(/[^a-z0-9]/gi, '');
   const comprimentoGmValido = [8, 17].includes(chassi.length);
-  const { emBanco, consultando, erroConsulta } = useDisponibilidadeSenha(token, {
+  const { emBanco, consultando, erroConsulta, opcoes, muitosResultados, atualizarDisponibilidade } = useDisponibilidadeSenha(token, {
     servicoId: formulario.servico_id, chassi, marca: formulario.marca.trim(),
     habilitado: pedidoDeSenha && chassi.length >= 8 &&
       (servicoSelecionado.codigo !== 'GM_SENHA' || comprimentoGmValido)
   });
-  const [reaproveitamento, setReaproveitamento] = useState(REAPROVEITAMENTO_INICIAL);
-  const senheiroSelecionado = emBanco
-    ? (reaproveitamento.solicitado ? 'REAPROVEITADA' : '')
+  useEffect(() => {
+    if (!pedidoDeSenha) return undefined;
+    window.addEventListener('focus', atualizarDisponibilidade);
+    return () => window.removeEventListener('focus', atualizarDisponibilidade);
+  }, [pedidoDeSenha, atualizarDisponibilidade]);
+  const [reaproveitamento, setReaproveitamento] = useState(
+    () => edicao?.pedido?.campos_operacionais?.acerto_senha || REAPROVEITAMENTO_INICIAL
+  );
+  const [modoSenha, setModoSenha] = useState(() => edicao?.pedido?.campos_operacionais?.acerto_senha?.pendente ? 'COMPRAR' : '');
+  const [senhaId, setSenhaId] = useState('');
+  const senhaEscolhida = opcoes.find(opcao => String(opcao.id) === senhaId);
+  const comprarEmBanco = modoSenha === 'COMPRAR' && (emBanco || edicao?.pedido?.campos_operacionais?.acerto_senha?.pendente);
+  const senheiroSelecionado = emBanco && modoSenha === 'REAPROVEITAR'
+    ? 'REAPROVEITADA'
     : (formulario.senheiro === 'REAPROVEITADA' ? '' : formulario.senheiro);
+
+  function escolherSenha(id) {
+    setSenhaId(id);
+    const registro = opcoes.find(opcao => String(opcao.id) === id);
+    if (!registro) return;
+    setFormulario(atual => ({
+      ...atual, chassi: registro.chassi || atual.chassi,
+      marca: registro.marca || atual.marca, modelo: registro.modelo || atual.modelo,
+      ano: registro.ano ? String(registro.ano) : atual.ano
+    }));
+  }
+
+  function escolherModoSenha(modo) {
+    setModoSenha(modo);
+    setSenhaId('');
+    setReaproveitamento(REAPROVEITAMENTO_INICIAL);
+    if (modo === 'REAPROVEITAR' && opcoes.length === 1) escolherSenha(String(opcoes[0].id));
+  }
+
   const exigeDocumento = Boolean(Number(servicoSelecionado?.exige_documento));
   const documentoClienteAusente = exigeDocumento && compradorEhCliente &&
     clienteSelecionado && !clienteSelecionado.cpf && !clienteSelecionado.cnpj &&
@@ -344,7 +375,10 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
     : exigeChassi && chassi.length < 8 ? 'Informe o chassi (pelo menos 8 caracteres).'
     : servicoSelecionado.codigo === 'GM_SENHA' && !comprimentoGmValido ? 'Para senha GM, informe o chassi completo ou os 8 últimos caracteres.'
     : consultando ? 'Verificando a disponibilidade da senha…'
-    : emBanco && !podeProsseguirReaproveitamento(reaproveitamento) ? 'Informe o motivo e confirme o reaproveitamento.'
+    : emBanco && !modoSenha ? 'Escolha reaproveitar a senha ou comprar com o senheiro.'
+    : emBanco && modoSenha === 'REAPROVEITAR' && (muitosResultados || !senhaEscolhida) ? 'Selecione o registro que será reaproveitado.'
+    : comprarEmBanco && (!reaproveitamento.motivo ||
+        (reaproveitamento.motivo === 'OUTRO' && !reaproveitamento.detalhe.trim())) ? 'Informe o motivo da compra com o senheiro.'
     : pedidoDeSenha && !senheiroSelecionado ? 'Selecione um senheiro para o serviço de senha.'
     : Number(servicoSelecionado.exige_placa) && !formulario.placa.trim() ? 'Informe a placa para consulta.'
     : '';
@@ -387,7 +421,11 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
 
   function alterar(evento) {
     const { name, value } = evento.target;
-    if (['chassi', 'servico_id', 'marca'].includes(name)) setReaproveitamento(REAPROVEITAMENTO_INICIAL);
+    if (['chassi', 'servico_id', 'marca'].includes(name)) {
+      setReaproveitamento(REAPROVEITAMENTO_INICIAL);
+      setModoSenha('');
+      setSenhaId('');
+    }
     setFormulario(atual => {
       const proximo = { ...atual, [name]: name === 'chassi' ? value.toUpperCase() : value };
       if (name === 'senheiro' && value && !atual.marca.trim()) {
@@ -494,7 +532,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
 
   async function enviar(evento) {
     evento.preventDefault();
-    if (cadastroRapido || carregandoFicha || salvandoCliente) return;
+    if (salvando || cadastroRapido || carregandoFicha || salvandoCliente) return;
     setErro('');
 
     if (pendenciaPedido) {
@@ -516,8 +554,16 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
         forma_pagamento, vendedor, senheiro,
         ...pedido
       } = formulario;
-      pedido.campos_operacionais = { forma_pagamento, vendedor, senheiro: pedidoDeSenha ? senheiroSelecionado : senheiro };
-      if (emBanco) pedido.campos_operacionais.justificativa_reaproveitamento = reaproveitamento;
+      pedido.campos_operacionais = { forma_pagamento, senheiro: pedidoDeSenha ? senheiroSelecionado : senheiro };
+      if (edicao) pedido.campos_operacionais.vendedor = vendedor;
+      if (senheiroSelecionado === 'REAPROVEITADA') {
+        pedido.campos_operacionais.banco_senha_id = senhaEscolhida.id;
+        pedido.campos_operacionais.justificativa_reaproveitamento = { confirmado: true };
+      }
+      if (comprarEmBanco) {
+        pedido.campos_operacionais.comprar_com_senheiro = true;
+        pedido.campos_operacionais.justificativa_reaproveitamento = reaproveitamento;
+      }
       if (!compradorEhCliente) {
         pedido.comprador = {
           nome: comprador_nome,
@@ -549,9 +595,9 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
     return <label>{rotulo}
       <select name={tipo} value={tipo === 'senheiro' ? senheiroSelecionado : formulario[tipo]} onChange={alterar} required={obrigatorio}>
         <option value="">Selecione</option>
-        {tipo === 'senheiro' && emBanco ? <option value="REAPROVEITADA">Reaproveitada</option> : opcoesPedido.filter(item => item.tipo === tipo && (tipo !== 'senheiro' ||
+        {opcoesPedido.filter(item => item.tipo === tipo && (tipo !== 'senheiro' ||
           vinculosSenheiros.some(vinculo =>
-            (String(vinculo.servico_id) === formulario.servico_id || (pedidoDeSenha && vinculo.categoria === 'SENHA')) &&
+            (String(vinculo.servico_id) === formulario.servico_id || (!comprarEmBanco && pedidoDeSenha && vinculo.categoria === 'SENHA')) &&
             Number(vinculo.fornecedor_id) === Number(item.id)))).map(item =>
           <option key={item.id} value={item.id}>{item.nome}</option>)}
       </select>
@@ -560,6 +606,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
 
   return (
     <div className="vault-overlay">
+      {salvando && <ProgressoOperacao mensagem={edicao ? 'Salvando o pedido…' : 'Criando o pedido…'} />}
       <section className="vault-modal" role="dialog" aria-modal="true" aria-labelledby="new-order-title">
         <header>
           <div>
@@ -685,7 +732,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
 
               {erroOpcoes && <div className="wide vault-error" role="alert">{erroOpcoes}</div>}
               {seletorOperacional('forma_pagamento', 'Forma de pagamento')}
-              {seletorOperacional('vendedor', 'Usuário')}
+              {edicao && seletorOperacional('vendedor', 'Usuário')}
 
               <div className="wide order-party-toggle">
                 <label><input type="checkbox" checked={compradorEhCliente}
@@ -722,7 +769,13 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
                   <span className="order-chassi-label">Chassi <span className={`order-chassi-count${servicoSelecionado.codigo === 'GM_SENHA' && comprimentoGmValido ? ' is-valid' : ''}`} aria-hidden="true">{chassi.length}</span></span>
                   <input name="chassi" aria-label="Chassi" value={formulario.chassi} onChange={alterar} minLength="8" maxLength="30" required />
                 </label>}
-                {emBanco && <ConfirmarReaproveitamento dados={reaproveitamento} aoAlterar={setReaproveitamento} />}
+                {(emBanco || comprarEmBanco) && (
+                  <EscolherOrigemSenha modo={modoSenha} aoEscolherModo={escolherModoSenha}
+                    opcoes={opcoes} muitosResultados={muitosResultados} senhaId={senhaId} aoEscolherSenha={escolherSenha}
+                    justificativa={reaproveitamento} aoJustificar={setReaproveitamento}
+                    campoSenheiro={seletorOperacional('senheiro', 'Senheiro', true)}
+                    podeEditarBanco={permissoes.some(item => item.codigo === 'BANCO_SENHAS' && Number(item.editar) === 1 && Number(item.aprovar) === 1)} />
+                )}
                 {erroConsulta && <small className="vault-error" role="alert">A consulta ao banco falhou. {erroConsulta}</small>}
                 {Boolean(Number(servicoSelecionado.exige_placa)) && <label>Placa
                   <input name="placa" value={formulario.placa} onChange={alterar} maxLength={10}
@@ -731,7 +784,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
                 <label>Marca<input name="marca" value={formulario.marca} onChange={alterar} /></label>
                 <label>Modelo<input name="modelo" value={formulario.modelo} onChange={alterar} /></label>
                 <label>Ano<input type="number" name="ano" value={formulario.ano} onChange={alterar} min="1900" max="2100" /></label>
-                {!emBanco && seletorOperacional('senheiro', pedidoDeSenha ? 'Senheiro *' : 'Senheiro', pedidoDeSenha)}
+                {!emBanco && !comprarEmBanco && seletorOperacional('senheiro', pedidoDeSenha ? 'Senheiro *' : 'Senheiro', pedidoDeSenha)}
               </>}
             </div>
           )}

@@ -172,7 +172,7 @@ async function chamarBuscaApi({ montadoraId, chassi, fetchImpl = global.fetch })
   }
 }
 
-async function buscarCache(connection, contexto, somenteCache) {
+async function buscarCache(connection, contexto, somenteCache, { listar = false, senhaId } = {}) {
   const ttlSegundos = Math.max(0, Number(
     process.env.CACHE_SENHAS_JOELPIRES_TTL_SEGUNDOS || 3600
   ));
@@ -198,6 +198,11 @@ async function buscarCache(connection, contexto, somenteCache) {
     parametros.push(chassi, final8);
   }
 
+  if (senhaId) {
+    filtroChassi += ' AND bs.id = ?';
+    parametros.push(senhaId);
+  }
+
   const filtroValidade = somenteCache
     ? `bs.confiabilidade = 'CONFIRMADA'
        AND COALESCE(
@@ -210,10 +215,12 @@ async function buscarCache(connection, contexto, somenteCache) {
 
   const [linhas] = await connection.query(
     `SELECT
-       bs.id, bs.tipo, bs.marca, bs.modelo, bs.chassi, bs.origem_id,
+       bs.id, bs.tipo, bs.marca, bs.modelo, bs.chassi, bs.origem_id, bs.ano_inicio, bs.ano_fim,
        bs.fornecedor_id, bs.confiabilidade, bs.codigo_mecanico,
        bs.codigo_imobilizador, bs.codigo_radio, bs.codigo_alarme,
-       bs.pin, bs.dados_extras, bs.atualizado_em
+       bs.pin, bs.dados_extras, bs.atualizado_em,
+       bs.codigo_mecanico_alterado, bs.codigo_imobilizador_alterado,
+       bs.codigo_radio_alterado, bs.codigo_alarme_alterado, bs.pin_alterado
      FROM banco_senhas bs
      WHERE JSON_UNQUOTE(JSON_EXTRACT(bs.dados_extras, '$.fonte')) = ?
        AND bs.tipo = ?
@@ -222,11 +229,18 @@ async function buscarCache(connection, contexto, somenteCache) {
        AND bs.ativo = 1
        AND ${filtroValidade}
      ORDER BY bs.atualizado_em DESC, bs.id DESC
-     LIMIT 1`,
+     LIMIT ${listar ? 51 : 1}`,
     parametros
   );
 
-  return linhas[0] || null;
+  if (listar) return linhas;
+  const senha = linhas[0];
+  if (senha && senhaId) {
+    for (const campo of ['codigo_mecanico', 'codigo_imobilizador', 'codigo_radio', 'codigo_alarme', 'pin']) {
+      senha[campo] = senha[`${campo}_alterado`] || senha[campo];
+    }
+  }
+  return senha || null;
 }
 
 async function salvarCache(connection, senha) {
@@ -293,6 +307,12 @@ function formatarCache(cache, origemCache) {
   };
 }
 
+async function listarSenhasReaproveitaveis(connection, entrada) {
+  const montadoraId = obterMontadoraId(entrada);
+  if (!montadoraId) return [];
+  return buscarCache(connection, { ...entrada, montadoraId }, true, { listar: true });
+}
+
 async function buscarSenhaFonteVerdade(connection, entrada, opcoes = {}) {
   const chassi = normalizarChassi(entrada.chassi);
   const codigoServico = normalizarTexto(entrada.codigoServico).replace(/ /g, '_');
@@ -309,7 +329,7 @@ async function buscarSenhaFonteVerdade(connection, entrada, opcoes = {}) {
   };
   const cache = opcoes.ignorarCache
     ? null
-    : await buscarCache(connection, contexto, opcoes.somenteCache === true);
+    : await buscarCache(connection, contexto, opcoes.somenteCache === true, { senhaId: opcoes.senhaId });
   if (cache) return formatarCache(cache, 'CACHE_JOELPIRES');
   if (opcoes.somenteCache) return { status: 'NAO_ENCONTRADO', montadoraId };
 
@@ -377,6 +397,7 @@ async function buscarSenhaFonteVerdade(connection, entrada, opcoes = {}) {
 module.exports = {
   FONTE_CACHE,
   buscarSenhaFonteVerdade,
+  listarSenhasReaproveitaveis,
   chamarBuscaApi,
   mapearSenhaApi,
   obterMontadoraId

@@ -1,3 +1,4 @@
+const { acertoPendente, MENSAGEM_ACERTO } = require('./acerto-senha-pedido');
 'use strict';
 
 function objetoResultado(valor) {
@@ -78,7 +79,7 @@ function respostaResultado(pedido, resultado, dados, idempotente) {
     pedido: {
       id: pedido.id,
       protocolo: pedido.protocolo,
-      status: 'CONCLUIDO',
+      status: acertoPendente(pedido.campos_operacionais) ? 'EM_CONSULTA' : 'CONCLUIDO',
       fornecedor_id: pedido.fornecedor_id,
       custo: Number(pedido.custo || 0)
     },
@@ -111,7 +112,7 @@ async function registrarResultadoFornecedor(connection, {
   }
 
   const [pedidos] = await connection.query(
-    `SELECT id, protocolo, status, origem_id, fornecedor_id, custo
+    `SELECT id, protocolo, status, origem_id, fornecedor_id, custo, campos_operacionais
        FROM pedidos_senha
       WHERE id = ?
       LIMIT 1
@@ -194,6 +195,17 @@ async function registrarResultadoFornecedor(connection, {
     );
   }
 
+  const acerto = acertoPendente(pedido.campos_operacionais);
+  if (acerto) {
+    const [[anterior]] = await connection.query(
+      `SELECT id, codigo_mecanico, codigo_imobilizador, codigo_radio, pin, resultado
+         FROM pedido_resultados WHERE pedido_id = ? AND status = 'ENCONTRADO'
+         ORDER BY id DESC LIMIT 1 FOR UPDATE`, [pedido.id]
+    );
+    if (mesmoResultadoFornecedor(anterior, dados)) return respostaResultado(pedido, anterior, dados, true);
+    if (anterior) throw erroNegocio('ACERTO_SENHA_PENDENTE', MENSAGEM_ACERTO, 409);
+  }
+
   const [registro] = await connection.query(
     `INSERT INTO pedido_resultados (
        pedido_id, banco_senha_id, origem_id, fornecedor_id,
@@ -213,7 +225,7 @@ async function registrarResultadoFornecedor(connection, {
     ]
   );
 
-  await connection.query(
+  if (!acerto) await connection.query(
     `UPDATE pedidos_senha
         SET status = 'CONCLUIDO', concluido_em = NOW()
       WHERE id = ?`,
@@ -240,12 +252,12 @@ async function registrarResultadoFornecedor(connection, {
       usuarioId,
       canal === 'WHATSAPP'
         ? 'Resultado do fornecedor recebido automaticamente pelo WhatsApp'
-        : 'Resultado do fornecedor registrado e pedido concluído',
+        : (acerto ? MENSAGEM_ACERTO : 'Resultado do fornecedor registrado e pedido concluído'),
       JSON.stringify({
         resultado_id: registro.insertId,
         fornecedor_id: pedido.fornecedor_id,
         status_anterior: pedido.status,
-        status_novo: 'CONCLUIDO',
+        status_novo: acerto ? pedido.status : 'CONCLUIDO',
         canal_retorno: canal,
         referencia_externa: referenciaExterna || undefined
       })

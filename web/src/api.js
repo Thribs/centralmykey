@@ -533,6 +533,7 @@ export async function listarOrigensSenha(token) {
 export async function listarBancoSenhas(token, filtros = {}) {
   const parametros = new URLSearchParams();
 
+  if (filtros.registroId) parametros.set('registro_id', filtros.registroId);
   if (filtros.busca) parametros.set('busca', filtros.busca);
   if (filtros.marca) parametros.set('marca', filtros.marca);
   if (filtros.origemId) parametros.set('origem_id', filtros.origemId);
