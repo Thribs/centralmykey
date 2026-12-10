@@ -6195,3 +6195,38 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   margin: 0;
   padding: 8px 13px;
 }
+
+.vault-comparacao-tabela :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+.vault-comparacao-tabela thead th:first-child {
+  z-index: 2;
+}
+
+.vault-comparacao-escolha {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+.vault-comparacao-tabela td input {
+  width: 100%;
+  min-width: 100px;
+  min-height: 26px;
+  padding: 3px 6px;
+  border: 1px solid var(--grade-borda);
+  border-radius: 4px;
+  background: light-dark(#ffffffb3, #111827a8);
+  color: inherit;
+  font: inherit;
+}
+
+.vault-comparacao-modal > footer button:disabled {
+  opacity: .5;
+}

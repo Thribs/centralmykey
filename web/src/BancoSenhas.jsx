@@ -23,7 +23,8 @@ import {
   cadastrarSenha,
     consultarBancoSenhaExato,
   listarBancoSenhas,
-  listarOrigensSenha
+  listarOrigensSenha,
+  tratarDuplicidadeChassi
 } from './api';
 
 const FORMULARIO_INICIAL = {
@@ -83,6 +84,8 @@ const ALTERACOES_REGISTRO = {
   BLOQUEAR_PELO_PEDIDO: 'Registro bloqueado pelo pedido',
   ATUALIZAR_PELO_PEDIDO: 'Dados atualizados pelo pedido',
   ACERTO_PELO_PEDIDO: 'Acerto confirmado no pedido',
+  CONSOLIDAR_DUPLICIDADE: 'Registro mantido após tratar a duplicidade',
+  EXCLUIR_DUPLICIDADE: 'Excluído da lista ativa no tratamento da duplicidade',
   BLOQUEADO: 'Registro bloqueado manualmente',
   REATIVADO: 'Registro reativado manualmente'
 };
@@ -592,7 +595,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
         ativo: '', limite: 1
       });
       if (resposta.dados?.length) {
-        setLote({ ...atual, indice, registros: resposta.dados });
+        setLote({ ...atual, indice, registros: resposta.dados, revisao: (atual.revisao || 0) + 1 });
         return;
       }
     }
@@ -633,6 +636,27 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
     setProcessandoLote(true);
     try {
       await atualizarCaso(lote);
+    } catch (falha) {
+      setErroLote(falha.message);
+    } finally {
+      setProcessandoLote(false);
+    }
+  }
+
+  async function consolidarCaso(chassi, manterId, codigos) {
+    if (!lote || processandoLote) return;
+    const resto = lote.registros.length - 1;
+    if (!window.confirm(`Manter o registro ${manterId} e excluir os outros ${resto} da lista ativa? O histórico será preservado.`)) return;
+
+    setErroLote('');
+    setProcessandoLote(true);
+    try {
+      await tratarDuplicidadeChassi(token, {
+        chassi, manter_id: manterId, codigos,
+        registros: lote.registros.map(({ id, atualizado_em }) => ({ id, atualizado_em }))
+      });
+      await atualizarCaso(lote);
+      await carregar();
     } catch (falha) {
       setErroLote(falha.message);
     } finally {
@@ -989,7 +1013,8 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
       </div>
 
       {lote && !modal && (
-        <TratarChassis lote={lote} erro={erroLote} aoEditar={setModal}
+        <TratarChassis key={`${lote.indice}:${lote.revisao || 0}`}
+          lote={lote} erro={erroLote} aoConsolidar={consolidarCaso} aoEditar={setModal}
           aoBloquear={alternarStatus} aoAtualizar={recarregarTratamento} aoFechar={() => setLote(null)} />
       )}
       {modal && (

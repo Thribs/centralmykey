@@ -583,6 +583,15 @@ export async function atualizarSenha(token, senhaId, dados) {
   return lerResposta(resposta);
 }
 
+export async function tratarDuplicidadeChassi(token, dados) {
+  const resposta = await requisitar(`${API_URL}/api/banco-senhas/tratar-duplicidade`, {
+    method: 'POST',
+    headers: cabecalhoAutenticado(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(dados)
+  });
+  return lerResposta(resposta);
+}
+
 export async function alterarStatusSenha(token, senhaId, ativo) {
   const resposta = await requisitar(
     `${API_URL}/api/banco-senhas/${senhaId}/status`,

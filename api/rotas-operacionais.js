@@ -165,7 +165,8 @@ module.exports = function(app, pool) {
     (SELECT JSON_OBJECT(
               'tipo', CASE
                 WHEN a.acao = 'ATUALIZAR' THEN 'DADOS_ATUALIZADOS'
-                WHEN a.acao IN ('BLOQUEAR_PELO_PEDIDO', 'ATUALIZAR_PELO_PEDIDO', 'ACERTO_PELO_PEDIDO') THEN a.acao
+                WHEN a.acao IN ('BLOQUEAR_PELO_PEDIDO', 'ATUALIZAR_PELO_PEDIDO', 'ACERTO_PELO_PEDIDO',
+                                'CONSOLIDAR_DUPLICIDADE', 'EXCLUIR_DUPLICIDADE') THEN a.acao
                 WHEN a.dados_depois->>'$.ativo' = '1' THEN 'REATIVADO'
                 ELSE 'BLOQUEADO'
               END,
@@ -180,7 +181,8 @@ module.exports = function(app, pool) {
         AND a.entidade = 'BANCO_SENHA'
         AND a.entidade_id = CAST(bs.id AS CHAR)
         AND a.acao IN ('ATUALIZAR', 'ALTERAR_STATUS', 'BLOQUEAR_PELO_PEDIDO',
-                       'ATUALIZAR_PELO_PEDIDO', 'ACERTO_PELO_PEDIDO')
+                       'ATUALIZAR_PELO_PEDIDO', 'ACERTO_PELO_PEDIDO',
+                       'CONSOLIDAR_DUPLICIDADE', 'EXCLUIR_DUPLICIDADE')
         AND a.usuario_id IS NOT NULL
       ORDER BY a.id DESC
       LIMIT 1
@@ -451,6 +453,89 @@ module.exports = function(app, pool) {
           ok: false,
           error: 'Erro ao consultar banco de senhas'
         });
+      }
+    }
+  );
+
+  app.post(
+    '/api/banco-senhas/tratar-duplicidade',
+    autenticarToken,
+    exigirPermissao('BANCO_SENHAS', 'editar'),
+    exigirPermissao('BANCO_SENHAS', 'aprovar'),
+    async (req, res) => {
+      const campos = [
+        'codigo_mecanico', 'codigo_mecanico_alterado',
+        'codigo_imobilizador', 'codigo_imobilizador_alterado',
+        'codigo_alarme', 'codigo_alarme_alterado',
+        'codigo_radio', 'codigo_radio_alterado', 'pin', 'pin_alterado'
+      ];
+      const chassi = normalizarTexto(req.body?.chassi, true);
+      const manterId = Number(req.body?.manter_id);
+      const grupo = req.body?.registros;
+      const entrada = req.body?.codigos;
+      if (!chassi || chassi.length > 30 || !Number.isSafeInteger(manterId) || manterId < 1 ||
+          !Array.isArray(grupo) || grupo.length < 2 || !entrada ||
+          campos.some(campo => typeof entrada[campo] !== 'string' || entrada[campo].length > 100)) {
+        return res.status(400).json({ ok: false, error: 'Selecione o registro que será mantido e confira os códigos.' });
+      }
+
+      const versoes = new Map(grupo.map(registro => [
+        Number(registro?.id), Date.parse(registro?.atualizado_em)
+      ]));
+      if (versoes.size !== grupo.length || !versoes.has(manterId) ||
+          [...versoes].some(([id, data]) => !Number.isSafeInteger(id) || id <= 0 || !Number.isFinite(data))) {
+        return res.status(400).json({ ok: false, error: 'Atualize o caso antes de tratar a duplicidade.' });
+      }
+      const codigos = Object.fromEntries(campos.map(campo => [campo, normalizarTexto(entrada[campo])]));
+      if (!Object.values(codigos).some(Boolean)) {
+        return res.status(400).json({ ok: false, error: 'Informe ao menos um código no registro que será mantido.' });
+      }
+
+      let conexao;
+      try {
+        conexao = await pool.getConnection();
+        await conexao.beginTransaction();
+        const [registros] = await conexao.query(
+          `SELECT * FROM banco_senhas WHERE chassi = ? AND ativo = 1 ORDER BY id FOR UPDATE`, [chassi]
+        );
+        if (registros.length !== versoes.size ||
+            registros.some(registro => versoes.get(Number(registro.id)) !== Date.parse(registro.atualizado_em))) {
+          await conexao.rollback();
+          return res.status(409).json({ ok: false, error: 'O grupo foi alterado. Clique em Atualizar caso para conferir os registros.' });
+        }
+
+        const mantido = registros.find(registro => Number(registro.id) === manterId);
+        const excluidos = registros.filter(registro => Number(registro.id) !== manterId);
+        await conexao.query(
+          `UPDATE banco_senhas SET ${campos.map(campo => `${campo} = ?`).join(', ')} WHERE id = ?`,
+          [...Object.values(codigos), manterId]
+        );
+        await conexao.query(
+          'UPDATE banco_senhas SET ativo = 0 WHERE id IN (?)', [excluidos.map(registro => registro.id)]
+        );
+        const usuarioId = usuarioDaRequisicao(req);
+        const auditoria = registros.map(registro => {
+          const fica = Number(registro.id) === manterId;
+          return [usuarioId, 'BANCO_SENHAS', fica ? 'CONSOLIDAR_DUPLICIDADE' : 'EXCLUIR_DUPLICIDADE',
+            'BANCO_SENHA', String(registro.id),
+            fica ? 'Registro mantido após tratamento de duplicidade' : 'Registro removido da lista ativa no tratamento de duplicidade',
+            JSON.stringify(resumoAuditoriaSenha(registro)),
+            JSON.stringify({ ...resumoAuditoriaSenha(fica ? { ...mantido, ...codigos } : { ...registro, ativo: 0 }),
+              registro_mantido_id: manterId }),
+            req.ip || null];
+        });
+        await conexao.query(
+          'INSERT INTO auditoria (usuario_id, modulo, acao, entidade, entidade_id, descricao, dados_antes, dados_depois, ip) VALUES ?',
+          [auditoria]
+        );
+        await conexao.commit();
+        return res.json({ ok: true, mantido_id: manterId, excluidos: excluidos.length });
+      } catch (erro) {
+        if (conexao) await conexao.rollback();
+        console.error('Erro ao tratar duplicidade de chassi:', erro);
+        return res.status(500).json({ ok: false, error: 'Não foi possível tratar a duplicidade.' });
+      } finally {
+        if (conexao) conexao.release();
       }
     }
   );
@@ -1135,6 +1220,7 @@ module.exports = function(app, pool) {
           `SELECT id
            FROM banco_senhas
            WHERE chassi = ?
+             AND ativo = 1
              AND id <> ?
            LIMIT 1`,
           [chassi, id]
