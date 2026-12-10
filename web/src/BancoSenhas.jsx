@@ -638,20 +638,25 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
           </button>
         )}
         <form className="vault-filters" onSubmit={pesquisar}>
-          <div className="vault-search">
-            <Search size={17} />
-            <input
-              aria-label="Busca na lista"
-              value={busca}
-              onChange={evento => setBusca(evento.target.value)}
-              placeholder={
-                  acessoCompleto
-                    ? 'Chassi, mecânico, rádio, imobilizador ou alarme'
-                    : 'Últimos 8 a 17 caracteres do chassi'
-                }
-                minLength={acessoCompleto ? undefined : 8}
-                maxLength={acessoCompleto ? undefined : 17}
-            />
+          <div className="vault-search-group">
+            <div className="vault-search">
+              <Search size={17} />
+              <input
+                aria-label="Busca na lista"
+                value={busca}
+                onChange={evento => setBusca(evento.target.value)}
+                placeholder={
+                    acessoCompleto
+                      ? 'Chassi, mecânico, rádio, imobilizador ou alarme'
+                      : 'Últimos 8 a 17 caracteres do chassi'
+                  }
+                  minLength={acessoCompleto ? undefined : 8}
+                  maxLength={acessoCompleto ? undefined : 17}
+              />
+            </div>
+            <button type="submit" disabled={carregando}>
+              {carregando ? 'Consultando...' : 'Pesquisar'}
+            </button>
           </div>
 
           {acessoCompleto && (
@@ -700,9 +705,6 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
               </>
             )}
 
-            <button type="submit" disabled={carregando}>
-              {carregando ? 'Consultando...' : 'Pesquisar'}
-            </button>
             <button type="button" className="vault-clear-search" onClick={limparPesquisa}
               disabled={carregando || !(busca || filtroBusca || origemId || confiabilidade ||
                 ativo !== '1' || pagina > 1 || consultaRealizada || registroId)}>
