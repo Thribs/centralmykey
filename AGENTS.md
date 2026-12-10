@@ -19,6 +19,13 @@ O fluxo permanente usa somente duas branches de trabalho: `teste`, onde toda
 alteração é desenvolvida e validada, e `publico`, que deve apontar exatamente
 para o commit efetivamente publicado. Não criar branches por tarefa.
 
+## Consultas e operações em andamento na interface
+
+- Toda consulta ou operação assíncrona disparada explicitamente pelo usuário deve exibir imediatamente a película de tela inteira com a barra de carregamento. Reuse `web/src/ProgressoOperacao.jsx`, que usa um diálogo modal nativo para bloquear o restante da interface por mouse, toque e teclado. Aplique a regra também ao revisar fluxos existentes.
+- Mostre uma mensagem que identifique a operação. Use uma barra indeterminada quando a duração real for desconhecida. Impeça o envio duplicado e mantenha o bloqueio até terminar a consulta e a atualização necessária da tela. Libere o bloqueio em sucesso, falha, cancelamento ou tempo esgotado e apresente o resultado ou erro na tela.
+- Atualizações automáticas, monitoramento em segundo plano, sugestões enquanto se digita e filtros que só operam sobre dados já exibidos não devem interromper o uso da interface.
+- Valide pelo navegador que a película aparece durante uma resposta lenta, que os controles atrás dela não recebem interação e que a tela volta a responder mesmo quando a operação falha. Esta regra se aplica às alterações de qualquer pessoa ou assistente no projeto.
+
 ## Segurança e configuração
 
 - Nunca exibir, registrar, copiar para documentação ou versionar valores de `.env`, chaves, senhas ou tokens.

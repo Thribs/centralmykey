@@ -4452,17 +4452,6 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   flex-direction: column;
 }
 
-.operation-overlay {
-  position: fixed;
-  z-index: 5000;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(17, 21, 45, 0.72);
-  backdrop-filter: blur(4px);
-}
-
 .operation-progress {
   display: flex;
   width: min(430px, calc(100vw - 40px));
@@ -4478,19 +4467,29 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   text-align: center;
 }
 
-.operation-progress svg {
-  color: light-dark(#fa6407, #ffab72);
-  animation: operation-spin 0.9s linear infinite;
+.progresso-operacao:not([open]) {
+  display: none;
+}
+
+.progresso-operacao {
+  inset: 0;
+  margin: auto;
+  border: 0;
+}
+
+.progresso-operacao::backdrop {
+  background: rgba(17, 21, 45, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.progresso-operacao progress {
+  width: 100%;
+  height: 12px;
+  accent-color: #fa6407;
 }
 
 .operation-progress strong {
   font-size: 18px;
-}
-
-.operation-progress span {
-  color: light-dark(#59627a, #b7bdd3);
-  font-size: 14px;
-  line-height: 1.45;
 }
 
 .operation-progress small {
@@ -4501,12 +4500,6 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 
 @keyframes operation-spin {
   to { transform: rotate(360deg); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .operation-progress svg {
-    animation-duration: 1.8s;
-  }
 }
 
 .payment-modal .vault-modal-body {
@@ -4767,16 +4760,6 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 .gm-incorrect-button,
 .gm-danger-button { background: #c72c25; }
 
-.page-operation-overlay,
-.gm-result-modal > .operation-overlay,
-.gm-validation-modal > .operation-overlay {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  color: #fff;
-  text-align: center;
-}
-
 .operation-spinner {
   width: 38px;
   height: 38px;
@@ -4784,11 +4767,6 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   border-top-color: #fa6407;
   border-radius: 50%;
   animation: operation-spin 0.8s linear infinite;
-}
-
-.page-operation-overlay small {
-  max-width: 430px;
-  color: #e8eaf2;
 }
 
 @media (max-width: 560px) {

@@ -1,5 +1,6 @@
+import ProgressoOperacao from './ProgressoOperacao';
 import { useEffect, useState } from 'react';
-import { CircleDollarSign, LoaderCircle, X } from 'lucide-react';
+import { CircleDollarSign, X } from 'lucide-react';
 import { confirmarPagamentoManual } from './api';
 
 export default function ConfirmarPagamento({
@@ -52,26 +53,7 @@ export default function ConfirmarPagamento({
   return (
     <div className="vault-overlay" role="presentation">
       {salvando && (
-        <div
-          className="operation-overlay"
-          role="status"
-          aria-live="polite"
-          aria-busy="true"
-        >
-          <div className="operation-progress">
-            <LoaderCircle size={42} />
-            <strong>{etapa}</strong>
-            <span>
-              Aguarde. Não feche esta tela nem repita a operação.
-            </span>
-            <small>
-              {segundos}s de 105s
-              {segundos >= 30
-                ? ' · A consulta externa ainda está em andamento.'
-                : ''}
-            </small>
-          </div>
-        </div>
+        <ProgressoOperacao mensagem={etapa} detalhes={`${segundos}s decorridos`} />
       )}
       <form
         className="vault-modal payment-modal"

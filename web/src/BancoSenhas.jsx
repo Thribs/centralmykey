@@ -1,3 +1,4 @@
+import ProgressoOperacao from './ProgressoOperacao';
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -512,6 +513,7 @@ export default function BancoSenhas({ permissoes = [] }) {
 
   return (
     <section className="vault-page">
+      {carregando && <ProgressoOperacao mensagem="Consultando o Banco de senhas…" />}
       <div className="vault-heading">
         <div className="page-heading-copy">
           <h1>Banco de senhas</h1>

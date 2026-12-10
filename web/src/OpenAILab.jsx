@@ -1,3 +1,4 @@
+import ProgressoOperacao from './ProgressoOperacao';
 import { useState } from 'react';
 import {
   Bot,
@@ -179,6 +180,7 @@ export default function OpenAILab({ permissoes = [] }) {
 
   return (
     <section className="openai-lab">
+      {carregando && <ProgressoOperacao mensagem="Processando no Laboratório OpenAI…" />}
       <header className="openai-lab-header">
         <div className="openai-lab-icon">
           <Sparkles size={22} />

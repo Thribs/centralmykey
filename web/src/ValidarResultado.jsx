@@ -1,3 +1,4 @@
+import ProgressoOperacao from './ProgressoOperacao';
 import { useState } from 'react';
 import { CheckCircle2, ShieldX, X } from 'lucide-react';
 import { confirmarResultadoPedido, marcarResultadoIncorreto } from './api';
@@ -93,10 +94,7 @@ export default function ValidarResultado({ token, pedido, modo, aoFechar, aoConc
         </form>
 
         {salvando && (
-          <div className="operation-overlay" role="status" aria-live="polite">
-            <span className="operation-spinner" />
-            <strong>Atualizando pedido e cache...</strong>
-          </div>
+          <ProgressoOperacao mensagem="Atualizando pedido e cache…" />
         )}
       </section>
     </div>

@@ -1,3 +1,4 @@
+import ProgressoOperacao from './ProgressoOperacao';
 import { useState } from 'react';
 import { KeyRound, X } from 'lucide-react';
 import { registrarResultadoPedido } from './api';
@@ -105,10 +106,7 @@ export default function ResultadoPedido({ token, pedido, aoFechar, aoSalvo }) {
         </form>
 
         {salvando && (
-          <div className="operation-overlay" role="status" aria-live="polite">
-            <span className="operation-spinner" />
-            <strong>Registrando resultado...</strong>
-          </div>
+          <ProgressoOperacao mensagem="Registrando resultado…" />
         )}
       </section>
     </div>

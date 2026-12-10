@@ -1,3 +1,4 @@
+import ProgressoOperacao from './ProgressoOperacao';
 import { useState } from 'react';
 import { Search } from 'lucide-react';
 import { consultarPlacaPedido } from './api';
@@ -34,6 +35,7 @@ export default function ConsultaPlacas({ token }) {
 
   return (
     <section className="vault-page">
+      {consultando && <ProgressoOperacao mensagem="Consultando placa…" />}
       <div className="vault-heading">
         <div><h1>Consulta de placas</h1></div>
       </div>

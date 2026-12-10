@@ -1,3 +1,4 @@
+import ProgressoOperacao from './ProgressoOperacao';
 import { Fragment, useEffect, useState } from 'react';
 import {
   CarFront,
@@ -1173,11 +1174,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
       )}
 
       {processando && (
-        <div className="operation-overlay page-operation-overlay" role="status" aria-live="polite">
-          <span className="operation-spinner" />
-          <strong>{processando}</strong>
-          <small>Aguarde a conclusão para evitar processamento duplicado.</small>
-        </div>
+        <ProgressoOperacao mensagem={processando} />
       )}
 
       {pedidoCriado?.sku && <div className="order-sku-confirmacao" role="status">

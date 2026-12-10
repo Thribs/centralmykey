@@ -1,3 +1,4 @@
+import ProgressoOperacao from './ProgressoOperacao';
 import ConfirmarReaproveitamento from './ConfirmarReaproveitamento';
 import { podeProsseguirReaproveitamento, REAPROVEITAMENTO_INICIAL } from './reaproveitamento-pedido';
 import useDisponibilidadeSenha from './useDisponibilidadeSenha';
@@ -182,10 +183,7 @@ export default function CorrigirDadosPedido({ token, pedido, aoFechar, aoSalvo }
         </form>
 
         {salvando && (
-          <div className="operation-overlay" role="status" aria-live="polite">
-            <span className="operation-spinner" />
-            <strong>Consultando novamente...</strong>
-          </div>
+          <ProgressoOperacao mensagem="Consultando novamente…" />
         )}
       </section>
     </div>
