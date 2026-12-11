@@ -864,35 +864,6 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
 
       {erro && <div className="orders-error">{erro}</div>}
 
-      <div className="order-filter-grid orders-period">
-        <label>Período dos pedidos
-          <select value={periodo} onChange={evento => mudarFiltro(() => {
-            setPeriodo(evento.target.value);
-            setDataInicio('');
-            setDataFim('');
-          })}>
-            <option value="todos">Todos os dias</option>
-            <option value="hoje">Somente hoje</option>
-            <option value="personalizado">Selecionar período</option>
-          </select>
-        </label>
-        {periodo === 'personalizado' && (
-          <>
-            <label>Data inicial
-              <input type="date" min="1000-01-01" max="9999-12-30" value={dataInicio}
-                onChange={evento => mudarFiltro(() => setDataInicio(evento.target.value))} />
-            </label>
-            <label>Data final
-              <input type="date" min="1000-01-01" max="9999-12-30" value={dataFim}
-                onChange={evento => mudarFiltro(() => setDataFim(evento.target.value))} />
-            </label>
-          </>
-        )}
-      </div>
-      {periodoInvalido && <p className="orders-error" role="alert">
-        A data final deve ser igual ou posterior à inicial.
-      </p>}
-
       <section className="orders-metrics">
         {cards.map(([nome, valor, Icone, cor]) => (
           <article key={nome}>
@@ -909,6 +880,17 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
               <input type="search" value={busca}
                 onChange={evento => mudarFiltro(() => setBusca(evento.target.value))}
                 placeholder="Pedido, cliente, placa, chassi ou serviço" />
+            </label>
+            <label>Período dos pedidos
+              <select value={periodo} onChange={evento => mudarFiltro(() => {
+                setPeriodo(evento.target.value);
+                setDataInicio('');
+                setDataFim('');
+              })}>
+                <option value="todos">Todos os dias</option>
+                <option value="hoje">Somente hoje</option>
+                <option value="personalizado">Selecionar período</option>
+              </select>
             </label>
             <label>Buscar pagador
               <input type="search" value={filtrosPedido.pagador || ''}
@@ -927,6 +909,21 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
               </select>
             </label>
           </div>
+          {periodo === 'personalizado' && (
+            <div className="order-filter-grid orders-period">
+              <label>Data inicial
+                <input type="date" min="1000-01-01" max="9999-12-30" value={dataInicio}
+                  onChange={evento => mudarFiltro(() => setDataInicio(evento.target.value))} />
+              </label>
+              <label>Data final
+                <input type="date" min="1000-01-01" max="9999-12-30" value={dataFim}
+                  onChange={evento => mudarFiltro(() => setDataFim(evento.target.value))} />
+              </label>
+            </div>
+          )}
+          {periodoInvalido && <p className="orders-error" role="alert">
+            A data final deve ser igual ou posterior à inicial.
+          </p>}
           <div className="order-filter-meta">
             <div className="order-filter-grid order-filter-extra">
               {Object.entries({

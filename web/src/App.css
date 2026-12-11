@@ -5660,9 +5660,9 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   gap: 8px;
 }
 
-@media (min-width: 721px) {
+@media (min-width: 901px) {
   .order-filter-principal {
-    grid-template-columns: minmax(240px, 2fr) minmax(155px, 1.2fr) minmax(130px, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
   }
 }
 
@@ -5746,7 +5746,7 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 
 @media (max-width: 720px) {
   .order-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .order-filter-grid:not(.order-filter-extra) > label:first-child { grid-column: 1 / -1; }
+  .order-filter-grid:not(.order-filter-extra, .order-filter-principal) > label:first-child { grid-column: 1 / -1; }
   .order-filter-reset { justify-self: start; }
 }
 
@@ -5882,13 +5882,12 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 }
 
 .order-filter-grid.orders-period {
-  display: flex;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
+  grid-template-columns: repeat(2, minmax(0, 170px));
+  margin-top: 8px;
 }
 
-.orders-period > label {
-  flex: 0 1 170px;
+.order-filter-grid.orders-period > label:first-child {
+  grid-column: auto;
 }
 
 .orders-page .novo-pedido-overlay {
