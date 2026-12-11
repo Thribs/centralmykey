@@ -6362,3 +6362,18 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
     grid-column: 1 / -1;
   }
 }
+
+.senheiros-table .senheiro-novo-vinculo .registry-row-actions {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: none;
+  flex-wrap: nowrap;
+}
+
+.senheiros-table .senheiro-novo-vinculo .registry-row-actions button {
+  width: auto;
+  max-width: none;
+  min-width: max-content;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
