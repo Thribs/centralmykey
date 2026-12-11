@@ -9,7 +9,7 @@ const {
   normalizarChassi
 } = require('./consulta-banco-senhas');
 const {
-  buscarSenhaFonteVerdade, listarSenhasReaproveitaveis
+  buscarSenhaFonteVerdade, listarSenhasReaproveitaveis, obterMontadoraId
 } = require('./consulta-api-joelpires');
 const processarPedidoPago = require('./processar-pedido-pago');
 const {
@@ -2132,8 +2132,21 @@ if (bancoProprio.length) {
     const registros = await listarSenhasReaproveitaveis(pool, {
       chassi, codigoServico: servico.codigo, marca: servico.codigo === 'GM_SENHA' ? 'GM' : (servico.marca || req.body.marca)
     });
+    let marcasDivergentes = [];
+    if (servico.codigo === 'GM_SENHA' && chassi.length === 17 && registros.length === 0) {
+      const [marcas] = await pool.query(
+        `SELECT DISTINCT UPPER(TRIM(marca)) AS marca
+           FROM banco_senhas
+          WHERE chassi = ? AND ativo = 1 AND TRIM(marca) <> ''
+          ORDER BY marca`, [chassi]
+      );
+      if (!marcas.some(({ marca }) => obterMontadoraId({ marca }) === 1)) {
+        marcasDivergentes = marcas.map(({ marca }) => marca);
+      }
+    }
     return res.json({
       ok: true, disponivel: registros.length > 0, muitos_resultados: registros.length > 50,
+      marcas_divergentes: marcasDivergentes,
       opcoes: registros.slice(0, 50).map(({ id, chassi, marca, modelo, ano_inicio, ano_fim, atualizado_em }) => ({
         id, chassi, marca, modelo, ano: ano_inicio === ano_fim || !ano_fim ? ano_inicio : null, atualizado_em
       }))
