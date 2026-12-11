@@ -6455,3 +6455,25 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
     min-width: var(--largura-senheiros, 0px);
   }
 }
+
+.senheiros-table:has(.senheiro-acoes-linha) th:last-child {
+  width: 76px;
+}
+
+.senheiro-campos-linha,
+.senheiro-campos-linha label,
+.senheiro-acoes-linha {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.senheiro-campos-linha :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+
+.senheiro-acoes-linha button {
+  padding-inline: 4px;
+  white-space: nowrap;
+}

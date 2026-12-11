@@ -759,6 +759,94 @@ module.exports = function(app, pool) {
     return resultado.insertId;
   }
 
+  app.patch('/api/senheiros/:id/linha', autenticarToken, exigirPermissao('FORNECEDORES', 'editar'),
+    async (req, res) => {
+      const id = Number(req.params.id);
+      const { fornecedor = {}, vinculo = {}, vinculo_id: vinculoId } = req.body || {};
+      const camposFornecedor = ['nome', 'cpf', 'cnpj', 'horario_inicio', 'horario_fim',
+        'whatsapp', 'telefone', 'email', 'observacoes', 'ativo'];
+      const camposVinculo = ['codigo_servico', 'descricao', 'marca', 'custo', 'moeda', 'prazo_estimado_minutos', 'ativo'];
+      const objetoValido = (objeto, permitidos) => objeto && typeof objeto === 'object' &&
+        !Array.isArray(objeto) && Object.keys(objeto).every(campo => permitidos.includes(campo));
+      if (!Number.isSafeInteger(id) || id < 1 || !objetoValido(fornecedor, camposFornecedor) ||
+          !objetoValido(vinculo, camposVinculo) ||
+          (Object.keys(vinculo).length && (!Number.isSafeInteger(vinculoId) || vinculoId < 1))) {
+        return res.status(400).json({ ok: false, error: 'Alterações da linha inválidas.' });
+      }
+
+      const rejeitar = (status, mensagem) => {
+        throw Object.assign(new Error(mensagem), { status });
+      };
+      const connection = await pool.getConnection();
+      try {
+        await connection.beginTransaction();
+        const [[atual]] = await connection.query(
+          'SELECT * FROM fornecedores WHERE id = ? AND categoria_fornecedor = ? FOR UPDATE', [id, 'SERVICOS']
+        );
+        if (!atual) rejeitar(404, 'Senheiro não encontrado.');
+        if (Object.keys(fornecedor).length) {
+          if (atual.cliente_id && ['nome', 'cpf', 'cnpj', 'whatsapp', 'telefone', 'email']
+            .some(campo => Object.hasOwn(fornecedor, campo))) {
+            rejeitar(409, 'Edite os dados de identificação no cadastro do cliente vinculado.');
+          }
+          const alteracoes = Object.fromEntries(Object.entries(fornecedor).map(([campo, valor]) =>
+            [campo, campo === 'ativo' ? booleano(valor) : texto(valor)]));
+          if (Object.hasOwn(alteracoes, 'ativo') && ![0, 1].includes(alteracoes.ativo)) {
+            rejeitar(400, 'Status do senheiro inválido.');
+          }
+          const dados = { ...atual, ...alteracoes };
+          const identidade = identidadeFornecedor(dados);
+          const erro = validarIdentidade(identidade, false, atual.tipo);
+          if (!dados.nome || erro) rejeitar(400, erro || 'Informe o nome do senheiro.');
+          for (const campo of ['cpf', 'cnpj']) {
+            if (Object.hasOwn(alteracoes, campo)) alteracoes[campo] = identidade[campo];
+          }
+          await connection.query('UPDATE fornecedores SET ? WHERE id = ?', [alteracoes, id]);
+          await registrarAuditoriaFornecedor(connection, req, {
+            acao: 'EDITAR', entidadeId: id, descricao: 'Cadastro do senheiro atualizado',
+            antes: atual, depois: { ...atual, ...alteracoes }
+          });
+        }
+
+        if (Object.keys(vinculo).length) {
+          const [[antes]] = await connection.query(
+            'SELECT * FROM fornecedor_servicos WHERE id = ? AND fornecedor_id = ? FOR UPDATE', [vinculoId, id]
+          );
+          if (!antes) rejeitar(404, 'Serviço do senheiro não encontrado.');
+          const { dados, erro } = validarServicoFornecedor({ ...antes, ...vinculo });
+          if (erro) rejeitar(400, erro);
+          const [[servico]] = await connection.query('SELECT nome FROM servicos WHERE codigo = ?', [dados.codigo_servico]);
+          if (!servico) rejeitar(400, 'Serviço não cadastrado.');
+          dados.descricao ||= servico.nome;
+          const [[duplicado]] = await connection.query(
+            `SELECT id FROM fornecedor_servicos
+              WHERE fornecedor_id = ? AND codigo_servico = ? AND marca <=> ? AND modelo <=> ?
+                AND ano_inicio <=> ? AND ano_fim <=> ? AND id <> ? LIMIT 1 FOR UPDATE`,
+            [id, dados.codigo_servico, dados.marca, dados.modelo, dados.ano_inicio, dados.ano_fim, vinculoId]
+          );
+          if (duplicado) rejeitar(409, 'Já existe uma regra para esse serviço, marca, modelo e período.');
+          await connection.query('UPDATE fornecedor_servicos SET ? WHERE id = ? AND fornecedor_id = ?',
+            [dados, vinculoId, id]);
+          await registrarAuditoriaFornecedor(connection, req, {
+            acao: 'EDITAR_SERVICO', entidade: 'fornecedor_servicos', entidadeId: vinculoId,
+            descricao: 'Serviço do senheiro atualizado', antes, depois: { ...antes, ...dados }
+          });
+        }
+        await connection.commit();
+        return res.json({ ok: true });
+      } catch (erro) {
+        await connection.rollback();
+        if (erro.status) return res.status(erro.status).json({ ok: false, error: erro.message });
+        if (erro.code === 'ER_DUP_ENTRY') {
+          return res.status(409).json({ ok: false, error: 'CPF ou CNPJ já cadastrado como fornecedor.' });
+        }
+        console.error('Erro ao salvar linha do senheiro:', erro.code || erro.name);
+        return res.status(500).json({ ok: false, error: 'Erro ao salvar a linha do senheiro.' });
+      } finally {
+        connection.release();
+      }
+    });
+
   app.post('/api/senheiros/com-servicos', autenticarToken,
     exigirPermissao('FORNECEDORES', 'criar'), exigirPermissao('FORNECEDORES', 'editar'),
     async (req, res) => {

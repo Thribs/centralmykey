@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Minus, Pen, Plus } from 'lucide-react';
 import {
-  alterarStatusFornecedor, atualizarFornecedor, atualizarServicoFornecedor,
+  atualizarLinhaSenheiro,
   cadastrarFornecedor, cadastrarSenheiroComServicos, cadastrarServicoFornecedor,
   listarCatalogoServicos, listarFornecedores, listarServicosFornecedor
 } from './api';
@@ -48,7 +48,7 @@ function mostrar(indice, fornecedor, regra) {
   }
 }
 
-function Campo({ campo, dados, catalogo, alterar }) {
+function Campo({ campo, dados, catalogo, alterar, form }) {
   const [nome, rotulo, tipo = 'text'] = campo;
   const valor = dados[nome] ?? '';
   const onChange = evento => alterar(nome, evento.target.value);
@@ -58,14 +58,14 @@ function Campo({ campo, dados, catalogo, alterar }) {
     <label>
       {rotulo}
       {Array.isArray(opcoes) ? (
-        <select value={valor} onChange={onChange} required={obrigatorio}>
+        <select form={form} value={valor} onChange={onChange} required={obrigatorio}>
           {tipo === 'catalogo' && <option value="">Selecione um serviço</option>}
           {tipo === 'catalogo' && valor && !opcoes.some(([codigo]) => codigo === valor) &&
             <option value={valor}>{valor} (inativo no catálogo)</option>}
           {opcoes.map(([codigo, legenda]) => <option key={codigo} value={codigo}>{legenda}</option>)}
         </select>
-      ) : tipo === 'textarea' ? <textarea value={valor} onChange={onChange} rows={3} /> : (
-        <input type={tipo === 'decimal' ? 'number' : tipo === 'marca-obrigatoria' ? 'text' : tipo}
+      ) : tipo === 'textarea' ? <textarea form={form} value={valor} onChange={onChange} rows={3} /> : (
+        <input form={form} type={tipo === 'decimal' ? 'number' : tipo === 'marca-obrigatoria' ? 'text' : tipo}
           value={tipo === 'time' ? valor.slice(0, 5) : valor}
           onChange={onChange} required={obrigatorio}
           min={tipo === 'number' || tipo === 'decimal' ? 0 : undefined}
@@ -180,46 +180,44 @@ export default function CadastroSenheiros({ token, permissoes }) {
   }, [consultar]);
 
   function iniciar(fornecedor, regra, indice) {
-    const escopo = indice === null ? 'nova' : colunas[indice][1];
-    const dados = escopo === 'nova' ? novaRegra : escopo === 'regra' ? regra : fornecedor;
     setErro('');
-    setEdicao({ fornecedorId: fornecedor.id, regraId: regra?.id, indice, escopo, dados: { ...dados } });
+    const selecao = { fornecedorId: fornecedor.id, regraId: regra?.id };
+    if (indice === null) {
+      setEdicao({ ...selecao, escopo: 'nova', dados: { ...novaRegra } });
+      return;
+    }
+    setEdicao(atual => ({
+      ...selecao,
+      escopo: 'linha',
+      indices: [...(atual?.indices || []), indice],
+      fornecedor: atual?.fornecedor || {},
+      vinculo: atual?.vinculo || {}
+    }));
   }
 
-  function alterar(nome, valor, catalogo) {
+  function alterar(nome, valor, catalogo, escopo) {
     setEdicao(atual => {
       const servico = nome === 'codigo_servico' && catalogo.find(item => item.codigo === valor);
       const padroes = servico && atual.escopo === 'nova'
         ? { descricao: servico.nome, marca: servico.marca || '', moeda: servico.moeda || 'BRL' }
         : servico ? { descricao: servico.nome } : {};
-      return { ...atual, dados: { ...atual.dados, ...padroes, [nome]: valor } };
+      const destino = atual.escopo === 'nova' ? 'dados' : escopo === 'regra' ? 'vinculo' : 'fornecedor';
+      return { ...atual, [destino]: { ...atual[destino], ...padroes, [nome]: valor } };
     });
   }
 
   async function salvar(evento) {
     evento.preventDefault();
-    if (salvandoRef.current) return;
-    const { fornecedorId, regraId, escopo, indice, dados } = edicao;
+    if (salvandoRef.current || !edicao) return;
+    const { fornecedorId, regraId, escopo, dados, fornecedor, vinculo } = edicao;
     salvandoRef.current = true;
     setSalvando(true);
     setErro('');
     try {
       if (escopo === 'nova') {
         await cadastrarServicoFornecedor(token, fornecedorId, dados);
-      } else if (escopo === 'status') {
-        await alterarStatusFornecedor(token, fornecedorId, Number(dados.ativo));
       } else {
-        const atual = escopo === 'regra'
-          ? (await listarServicosFornecedor(token, fornecedorId)).dados.find(item => item.id === regraId)
-          : (await listarFornecedores(token)).dados.find(item => item.id === fornecedorId);
-        if (!atual) throw new Error('O cadastro foi alterado. Feche a edição e atualize a página.');
-        const campos = colunas[indice][2];
-        const alteracoes = Object.fromEntries(campos.map(([nome]) => [nome, dados[nome]]));
-        if (escopo === 'regra') {
-          await atualizarServicoFornecedor(token, fornecedorId, regraId, { ...atual, ...alteracoes });
-        } else {
-          await atualizarFornecedor(token, fornecedorId, { ...atual, ...alteracoes });
-        }
+        await atualizarLinhaSenheiro(token, fornecedorId, { fornecedor, vinculo, vinculo_id: regraId });
       }
       setEdicao(null);
       try {
@@ -374,13 +372,20 @@ export default function CadastroSenheiros({ token, permissoes }) {
                 <tr key={regra?.id ?? 'sem-servico'}>
                   {colunas.map(([rotulo, escopo, campos], indice) => {
                     if (preferencias.ocultas.includes(rotulo)) return null;
-                    const editando = edicao?.fornecedorId === fornecedor.id &&
-                      edicao.regraId === regra?.id && edicao.indice === indice;
+                    const mesmaLinha = edicao?.escopo === 'linha' && edicao.fornecedorId === fornecedor.id &&
+                      edicao.regraId === regra?.id;
+                    const editando = mesmaLinha && edicao.indices.includes(indice);
+                    const valores = editando && (escopo === 'regra'
+                      ? { ...regra, ...edicao.vinculo } : { ...fornecedor, ...edicao.fornecedor });
                     const vinculado = fornecedor.cliente_id && [0, 1, 8].includes(indice);
                     const editavel = podeEditar && !vinculado && (escopo !== 'regra' || regra);
                     return (
                       <td key={rotulo} data-rotulo={rotulo} className={rotulo === 'Observação' ? 'senheiro-observacao' : undefined}>
-                        {editando ? editor(campos, catalogo) : (
+                        {editando ? <div className="senheiro-campos-linha">
+                          {campos.map(campo => <Campo key={campo[0]} campo={campo} dados={valores}
+                            catalogo={catalogo} form="salvar-linha-senheiro"
+                            alterar={(nome, valor) => alterar(nome, valor, catalogo, escopo)} />)}
+                        </div> : (
                           <div className="senheiro-celula">
                             <span title={vinculado ? 'Edite este dado no cadastro do cliente vinculado' : rotulo === 'Observação' ? fornecedor.observacoes : undefined}>
                               {mostrar(indice, fornecedor, regra) || '—'}
@@ -389,7 +394,7 @@ export default function CadastroSenheiros({ token, permissoes }) {
                               <button type="button" className="senheiro-lapis"
                                 title={`Editar ${rotulo}`}
                                 aria-label={`Editar ${rotulo} de ${fornecedor.nome}${regra ? `, linha ${linha + 1}` : ''}`}
-                                disabled={Boolean(edicao)} onClick={() => iniciar(fornecedor, regra, indice)}>
+                                disabled={Boolean(edicao) && !mesmaLinha} onClick={() => iniciar(fornecedor, regra, indice)}>
                                 <Pen size={11} aria-hidden="true" />
                               </button>
                             )}
@@ -398,7 +403,15 @@ export default function CadastroSenheiros({ token, permissoes }) {
                       </td>
                     );
                   })}
-                  <td data-rotulo="Ações">{podeEditar && linha === 0 && (
+                  <td data-rotulo="Ações">{edicao?.escopo === 'linha' &&
+                    edicao.fornecedorId === fornecedor.id && edicao.regraId === regra?.id ? (
+                    <form id="salvar-linha-senheiro" className="senheiro-acoes-linha" onSubmit={salvar}>
+                      <button type="submit" disabled={salvando}>Salvar</button>
+                      <button type="button" disabled={salvando} onClick={() => { setEdicao(null); setErro(''); }}>
+                        Cancelar
+                      </button>
+                    </form>
+                  ) : podeEditar && linha === 0 && (
                     <BotaoVinculo
                       fornecedor={fornecedor}
                       aberto={edicao?.fornecedorId === fornecedor.id && edicao.escopo === 'nova'}
