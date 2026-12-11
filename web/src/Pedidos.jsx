@@ -875,7 +875,7 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
 
       <section className="orders-board">
         <div className="order-filter-panel">
-          <div className="order-filter-grid order-filter-principal">
+          <div className={`order-filter-grid order-filter-principal${periodo === 'personalizado' ? ' order-filter-with-dates' : ''}`}>
             <label>Busca na lista
               <input type="search" value={busca}
                 onChange={evento => mudarFiltro(() => setBusca(evento.target.value))}
@@ -892,6 +892,18 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                 <option value="personalizado">Selecionar período</option>
               </select>
             </label>
+            {periodo === 'personalizado' && (
+              <>
+                <label>Data inicial
+                  <input type="date" min="1000-01-01" max="9999-12-30" value={dataInicio}
+                    onChange={evento => mudarFiltro(() => setDataInicio(evento.target.value))} />
+                </label>
+                <label>Data final
+                  <input type="date" min="1000-01-01" max="9999-12-30" value={dataFim}
+                    onChange={evento => mudarFiltro(() => setDataFim(evento.target.value))} />
+                </label>
+              </>
+            )}
             <label>Buscar pagador
               <input type="search" value={filtrosPedido.pagador || ''}
                 onChange={evento => mudarFiltro(() => setFiltrosPedido(atual => ({
@@ -900,18 +912,6 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                 placeholder="Nome, CPF ou CNPJ" />
             </label>
           </div>
-          {periodo === 'personalizado' && (
-            <div className="order-filter-grid orders-period">
-              <label>Data inicial
-                <input type="date" min="1000-01-01" max="9999-12-30" value={dataInicio}
-                  onChange={evento => mudarFiltro(() => setDataInicio(evento.target.value))} />
-              </label>
-              <label>Data final
-                <input type="date" min="1000-01-01" max="9999-12-30" value={dataFim}
-                  onChange={evento => mudarFiltro(() => setDataFim(evento.target.value))} />
-              </label>
-            </div>
-          )}
           {periodoInvalido && <p className="orders-error" role="alert">
             A data final deve ser igual ou posterior à inicial.
           </p>}
