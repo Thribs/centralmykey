@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pen, Plus } from 'lucide-react';
+import { Minus, Pen, Plus } from 'lucide-react';
 import {
   alterarStatusFornecedor, atualizarFornecedor, atualizarServicoFornecedor,
-  cadastrarServicoFornecedor, listarFornecedores, listarServicosFornecedor
+  cadastrarFornecedor, cadastrarServicoFornecedor, listarFornecedores, listarServicosFornecedor
 } from './api';
+import { ModalCadastro } from './Cadastros';
 import ProgressoOperacao from './ProgressoOperacao';
 
 const moedas = [['BRL', 'BRL'], ['USD', 'USD'], ['PYG', 'PYG']];
@@ -73,14 +74,29 @@ function Campo({ campo, dados, catalogo, alterar }) {
   );
 }
 
+function BotaoVinculo({ fornecedor, aberto, indisponivel, aoAbrir, aoRecolher }) {
+  const acao = aberto ? 'Recolher vínculo de serviço' : 'Vincular serviço';
+  return (
+    <button type="button" disabled={!aberto && indisponivel} aria-expanded={aberto}
+      title={acao} aria-label={`${acao} a ${fornecedor.nome}`}
+      onClick={aberto ? aoRecolher : aoAbrir}>
+      {aberto ? <Minus size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+    </button>
+  );
+}
+
 export default function CadastroSenheiros({ token, permissoes }) {
   const [lista, setLista] = useState([]);
   const [edicao, setEdicao] = useState(null);
+  const [novoCadastro, setNovoCadastro] = useState(false);
+  const [erroCadastro, setErroCadastro] = useState('');
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const salvandoRef = useRef(false);
-  const podeEditar = permissoes.some(item => item.codigo === 'FORNECEDORES' && Number(item.editar) === 1);
+  const permissao = permissoes.find(item => item.codigo === 'FORNECEDORES');
+  const podeEditar = Number(permissao?.editar) === 1;
+  const podeCriar = Number(permissao?.criar) === 1;
 
   const consultar = useCallback(async () => {
     const resposta = await listarFornecedores(token);
@@ -156,6 +172,28 @@ export default function CadastroSenheiros({ token, permissoes }) {
     }
   }
 
+  async function cadastrar(dados) {
+    if (salvandoRef.current) return;
+    salvandoRef.current = true;
+    setSalvando(true);
+    setErroCadastro('');
+    setErro('');
+    try {
+      await cadastrarFornecedor(token, { ...dados, categoria_fornecedor: 'SERVICOS' });
+      setNovoCadastro(false);
+      try {
+        setLista(await consultar());
+      } catch (falha) {
+        setErro(`Senheiro cadastrado. Atualize a página para recarregar a lista. ${falha.message}`);
+      }
+    } catch (falha) {
+      setErroCadastro(falha.message);
+    } finally {
+      salvandoRef.current = false;
+      setSalvando(false);
+    }
+  }
+
   function editor(campos, catalogo) {
     return (
       <form className="senheiro-editor" onSubmit={salvar}>
@@ -172,7 +210,19 @@ export default function CadastroSenheiros({ token, permissoes }) {
   return (
     <section className="registry-page">
       {salvando && <ProgressoOperacao mensagem="Salvando cadastro do senheiro…" />}
-      <header className="registry-heading"><h1>Senheiros</h1></header>
+      <header className="registry-heading">
+        <h1>Senheiros</h1>
+        {podeCriar && <div className="registry-actions">
+          <button type="button" disabled={carregando || Boolean(edicao)} onClick={() => {
+            setErroCadastro('');
+            setNovoCadastro(true);
+          }}><Plus size={16} aria-hidden="true" /> Novo senheiro</button>
+        </div>}
+      </header>
+      {novoCadastro && <ModalCadastro tipo="fornecedor" cadastroSenheiro
+        salvando={salvando} erro={erroCadastro}
+        aoFechar={() => { if (!salvandoRef.current) setNovoCadastro(false); }}
+        aoSalvar={cadastrar} />}
       {erro && <p className="registry-page-error" role="alert">{erro}</p>}
       {carregando && <p role="status">Carregando senheiros…</p>}
       {!carregando && !lista.length && !erro && <p>Nenhum senheiro cadastrado.</p>}
@@ -209,9 +259,12 @@ export default function CadastroSenheiros({ token, permissoes }) {
                     );
                   })}
                   <td data-rotulo="Ações">{podeEditar && linha === 0 && (
-                    <button type="button" disabled={Boolean(edicao) || !catalogo.length}
-                      title="Vincular serviço" aria-label={`Vincular serviço a ${fornecedor.nome}`}
-                      onClick={() => iniciar(fornecedor, null, null)}><Plus size={16} /></button>
+                    <BotaoVinculo
+                      fornecedor={fornecedor}
+                      aberto={edicao?.fornecedorId === fornecedor.id && edicao.escopo === 'nova'}
+                      indisponivel={Boolean(edicao) || !catalogo.length}
+                      aoAbrir={() => iniciar(fornecedor, null, null)}
+                      aoRecolher={() => { setEdicao(null); setErro(''); }} />
                   )}</td>
                 </tr>
               ))}

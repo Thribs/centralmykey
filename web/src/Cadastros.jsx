@@ -120,6 +120,7 @@ function obterToken() {
 
 export function ModalCadastro({
   tipo,
+  cadastroSenheiro = false,
   registro,
   somenteLeitura,
   salvando,
@@ -173,7 +174,7 @@ export function ModalCadastro({
             <span>CADASTROS MYKEY</span>
             <h2 id={`titulo-cadastro-${tipo}`}>
               {somenteLeitura ? 'Consultar' : registro ? 'Editar' : 'Cadastrar'}{' '}
-              {cliente ? 'cliente' : 'fornecedor'}
+              {cadastroSenheiro ? 'senheiro' : cliente ? 'cliente' : 'fornecedor'}
             </h2>
           </div>
           <button type="button" onClick={aoFechar} aria-label="Fechar">
@@ -190,7 +191,7 @@ export function ModalCadastro({
             {identidadeCompartilhada && <p className="wide">
               Este fornecedor também é cliente. Edite os dados de identificação na lista de clientes.
             </p>}
-            {!registro && (
+            {!registro && !cadastroSenheiro && (
               <fieldset className="wide">
                 <legend>Usar cadastro como</legend>
                 {podeCriarCliente && <label>
@@ -205,7 +206,7 @@ export function ModalCadastro({
                 </label>}
               </fieldset>
             )}
-            {comoFornecedor && (
+            {comoFornecedor && !cadastroSenheiro && (
               <label>
                 Categoria do fornecedor
                 <select name="categoria_fornecedor" value={formulario.categoria_fornecedor} onChange={alterar}>
