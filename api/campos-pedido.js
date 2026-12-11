@@ -100,8 +100,24 @@ async function existeSenhaReaproveitavel(connection, servico, chassi, marca) {
   return consulta.status === 'ENCONTRADO';
 }
 
+async function listarMarcasDivergentesGm(connection, codigoServico, chassi) {
+  if (codigoServico !== 'GM_SENHA' || chassi?.length !== 17) return [];
+  const [marcas] = await connection.query(
+    `SELECT DISTINCT UPPER(TRIM(marca)) AS marca
+       FROM banco_senhas
+      WHERE chassi = ? AND ativo = 1 AND TRIM(marca) <> ''
+      ORDER BY marca`, [chassi]
+  );
+  return marcas.map(({ marca }) => marca).filter(marca => obterMontadoraId({ marca }) !== 1);
+}
+
 async function verificarMarcaSenha(connection, servico, chassi, marcaInformada, campos) {
   if (servico.categoria !== 'SENHA' && servico.codigo !== 'GM_SENHA') return null;
+  const marcasDivergentes = await listarMarcasDivergentesGm(connection, servico.codigo, chassi);
+  if (marcasDivergentes.length > 0) {
+    return `Pedido de Senha GM bloqueado. Este chassi está cadastrado no Banco de senhas como ${marcasDivergentes.join(', ')}. Confira o chassi e o serviço escolhido. Se o cadastro estiver incorreto, corrija a marca no Banco de senhas e tente novamente.`;
+  }
+
   const marcaCatalogo = servico.codigo === 'GM_SENHA' ? 'GM' : servico.marca;
   const marca = String(marcaInformada || '').trim() || marcaCatalogo;
   const marcaPedido = marcaNormalizada(marca);
@@ -277,4 +293,4 @@ function registrarRotasCamposPedido(app, pool) {
   });
 }
 
-module.exports = { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha, verificarMarcaSenha, existeSenhaReaproveitavel };
+module.exports = { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha, listarMarcasDivergentesGm, verificarMarcaSenha, existeSenhaReaproveitavel };

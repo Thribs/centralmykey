@@ -401,6 +401,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
     : exigeChassi && chassi.length < 8 ? 'Informe o chassi (pelo menos 8 caracteres).'
     : servicoSelecionado.codigo === 'GM_SENHA' && !comprimentoGmValido ? 'Para senha GM, informe o chassi completo ou os 8 últimos caracteres.'
     : consultando ? 'Verificando a disponibilidade da senha…'
+    : marcasDivergentes.length > 0 ? 'Confira o chassi e o serviço para continuar.'
     : emBanco && !modoSenha ? 'Escolha reaproveitar a senha ou comprar com o senheiro.'
     : modoSenha === 'REAPROVEITAR' && (muitosResultados || !senhaEscolhida) ? 'Selecione um registro disponível para reaproveitar ou escolha comprar com o senheiro.'
     : comprarEmBanco && (!reaproveitamento.motivo ||
@@ -808,7 +809,8 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
                     </label>}
                     {marcasDivergentes.length > 0 && (
                       <small className="wide vault-error" role="alert">
-                        Este chassi está cadastrado no Banco de senhas como {marcasDivergentes.join(', ')}. A senha cadastrada não é GM.
+                        Pedido de Senha GM bloqueado. Este chassi está cadastrado no Banco de senhas como {marcasDivergentes.join(', ')}.
+                        Confira o chassi e o serviço escolhido. Se o cadastro estiver incorreto, corrija a marca no Banco de senhas e tente novamente.
                       </small>
                     )}
                     {erroConsulta && <small className="wide vault-error" role="alert">A consulta ao banco falhou. {erroConsulta}</small>}
