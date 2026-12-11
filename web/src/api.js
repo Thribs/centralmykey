@@ -761,6 +761,16 @@ export async function alterarStatusFornecedor(token, id, ativo) {
   return lerResposta(resposta);
 }
 
+export async function acessarCategoriasCatalogo(token, { id, nome } = {}) {
+  const alteracao = nome !== undefined;
+  const resposta = await requisitar(`${API_URL}/api/categorias-catalogo-servicos${id ? `/${id}` : ''}`, {
+    method: alteracao ? (id ? 'PUT' : 'POST') : 'GET',
+    headers: cabecalhoAutenticado(token, alteracao ? { 'Content-Type': 'application/json' } : {}),
+    body: alteracao ? JSON.stringify({ nome }) : undefined
+  });
+  return lerResposta(resposta);
+}
+
 export async function listarCatalogoServicos(token) {
   const resposta = await requisitar(`${API_URL}/api/catalogo-servicos`, {
     headers: cabecalhoAutenticado(token)

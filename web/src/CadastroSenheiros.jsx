@@ -86,7 +86,66 @@ function BotaoVinculo({ fornecedor, aberto, indisponivel, aoAbrir, aoRecolher })
   );
 }
 
+const chaveColunas = 'central-mykey.senheiros.colunas';
+const larguraMinima = 64;
+const larguraMaxima = 600;
+
+function lerPreferencias() {
+  try {
+    const dados = JSON.parse(localStorage.getItem(chaveColunas) || '{}');
+    return {
+      ocultas: Array.isArray(dados?.ocultas) ? dados.ocultas : [],
+      larguras: dados?.larguras || {}
+    };
+  } catch {
+    return { ocultas: [], larguras: {} };
+  }
+}
+
+function RedimensionarColuna({ rotulo, ajustar }) {
+  const arraste = useRef(null);
+  return (
+    <button type="button" className="senheiro-redimensionar"
+      aria-label={`Ajustar largura de ${rotulo}. Use as setas esquerda e direita.`}
+      title="Arraste para ajustar a largura"
+      onPointerDown={evento => {
+        evento.currentTarget.setPointerCapture(evento.pointerId);
+        arraste.current = { x: evento.clientX, largura: evento.currentTarget.parentElement.offsetWidth };
+      }}
+      onPointerMove={evento => {
+        if (arraste.current) ajustar(arraste.current.largura + evento.clientX - arraste.current.x);
+      }}
+      onLostPointerCapture={() => { arraste.current = null; }}
+      onKeyDown={evento => {
+        if (evento.key !== 'ArrowLeft' && evento.key !== 'ArrowRight') return;
+        evento.preventDefault();
+        ajustar(evento.currentTarget.parentElement.offsetWidth + (evento.key === 'ArrowLeft' ? -12 : 12));
+      }} />
+  );
+}
+
 export default function CadastroSenheiros({ token, permissoes }) {
+  const [preferencias, setPreferencias] = useState(lerPreferencias);
+  const visiveis = colunas.filter(([rotulo]) => !preferencias.ocultas.includes(rotulo));
+  const larguraPersonalizada = visiveis.some(([rotulo]) => preferencias.larguras[rotulo]);
+  const larguraTabela = larguraPersonalizada
+    ? visiveis.reduce((total, [rotulo]) => total + (preferencias.larguras[rotulo] || larguraMinima), 50)
+    : undefined;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(chaveColunas, JSON.stringify(preferencias));
+    } catch {
+      // A preferência continua disponível enquanto a aba estiver aberta.
+    }
+  }, [preferencias]);
+
+  function ajustarLargura(rotulo, largura) {
+    setPreferencias(atual => ({ ...atual, larguras: {
+      ...atual.larguras, [rotulo]: Math.round(Math.min(larguraMaxima, Math.max(larguraMinima, largura)))
+    } }));
+  }
+
   const [lista, setLista] = useState([]);
   const [edicao, setEdicao] = useState(null);
   const [novoCadastro, setNovoCadastro] = useState(false);
@@ -241,9 +300,29 @@ export default function CadastroSenheiros({ token, permissoes }) {
       {salvando && <ProgressoOperacao mensagem="Salvando cadastro do senheiro…" />}
       <header className="registry-heading">
         <h1>Senheiros</h1>
-        {podeCriar && <div className="registry-actions">
-          <button type="button" disabled={carregando || Boolean(edicao)} onClick={abrirCadastro}><Plus size={16} aria-hidden="true" /> Novo senheiro</button>
-        </div>}
+        <div className="registry-actions">
+          <details className="senheiros-colunas">
+            <summary>Colunas</summary>
+            <fieldset disabled={Boolean(edicao)}>
+              {colunas.map(([rotulo], indice) => (
+                <label key={rotulo}>
+                  <input type="checkbox" disabled={indice === 0}
+                    checked={!preferencias.ocultas.includes(rotulo)}
+                    onChange={evento => {
+                      const mostrar = evento.target.checked;
+                      setPreferencias(atual => ({ ...atual, ocultas: mostrar
+                        ? atual.ocultas.filter(item => item !== rotulo) : [...atual.ocultas, rotulo] }));
+                    }} />
+                  {rotulo}
+                </label>
+              ))}
+              <button type="button" onClick={() => setPreferencias({ ocultas: [], larguras: {} })}>
+                Restaurar colunas
+              </button>
+            </fieldset>
+          </details>
+          {podeCriar && <button type="button" disabled={carregando || Boolean(edicao)} onClick={abrirCadastro}><Plus size={16} aria-hidden="true" /> Novo senheiro</button>}
+        </div>
       </header>
       {novoCadastro && <ModalCadastro tipo="fornecedor" cadastroSenheiro
         salvando={salvando} erro={erroCadastro}
@@ -283,13 +362,18 @@ export default function CadastroSenheiros({ token, permissoes }) {
       {carregando && <p role="status">Carregando senheiros…</p>}
       {!carregando && !lista.length && !erro && <p>Nenhum senheiro cadastrado.</p>}
       {lista.length > 0 && <div className="registry-panel registry-table-wrap senheiros-wrap">
-        <table className="registry-table senheiros-table">
-          <thead><tr>{colunas.map(([rotulo]) => <th key={rotulo} scope="col">{rotulo}</th>)}<th scope="col">Ações</th></tr></thead>
+        <table className="registry-table senheiros-table" style={{ '--largura-senheiros': larguraTabela ? `${larguraTabela}px` : undefined }}>
+          <thead><tr>{visiveis.map(([rotulo]) => <th key={rotulo} scope="col"
+            style={{ width: preferencias.larguras[rotulo] }}>
+            {rotulo}
+            <RedimensionarColuna rotulo={rotulo} ajustar={largura => ajustarLargura(rotulo, largura)} />
+          </th>)}<th scope="col">Ações</th></tr></thead>
           {lista.map(({ fornecedor, regras, catalogo }) => (
             <tbody key={fornecedor.id}>
               {(regras.length ? regras : [null]).map((regra, linha) => (
                 <tr key={regra?.id ?? 'sem-servico'}>
                   {colunas.map(([rotulo, escopo, campos], indice) => {
+                    if (preferencias.ocultas.includes(rotulo)) return null;
                     const editando = edicao?.fornecedorId === fornecedor.id &&
                       edicao.regraId === regra?.id && edicao.indice === indice;
                     const vinculado = fornecedor.cliente_id && [0, 1, 8].includes(indice);
@@ -325,7 +409,7 @@ export default function CadastroSenheiros({ token, permissoes }) {
                 </tr>
               ))}
               {edicao?.fornecedorId === fornecedor.id && edicao.escopo === 'nova' && (
-                <tr className="senheiro-novo-vinculo"><td colSpan={colunas.length + 1}>
+                <tr className="senheiro-novo-vinculo"><td colSpan={visiveis.length + 1}>
                   <strong>Vincular serviço a {fornecedor.nome}</strong>
                   {editor(colunas.filter(([, escopo]) => escopo === 'regra').flatMap(([, , campos]) => campos), catalogo)}
                 </td></tr>

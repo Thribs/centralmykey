@@ -6377,3 +6377,81 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   padding-inline: 10px;
   white-space: nowrap;
 }
+
+.senheiros-colunas {
+  position: relative;
+}
+
+.senheiros-colunas summary {
+  cursor: pointer;
+  padding: 5px 9px;
+}
+
+.senheiros-colunas fieldset {
+  position: absolute;
+  z-index: 4;
+  inset-inline-end: 0;
+  width: max-content;
+  max-width: 75vw;
+  padding: 8px;
+  background: light-dark(#fff, #1b2033);
+  border: 1px solid light-dark(#dce1ed, #414966);
+}
+
+.senheiros-colunas label {
+  display: flex;
+  gap: 6px;
+  padding: 3px;
+}
+
+.senheiros-table th {
+  position: relative;
+  padding-inline-end: 10px;
+}
+
+.senheiros-table .senheiro-redimensionar {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.senheiros-table .senheiro-redimensionar:is(:hover, :focus-visible) {
+  background: light-dark(#98a8c7, #687694);
+}
+
+.senheiros-table .senheiro-editor label {
+  width: 100%;
+}
+
+.senheiros-table .senheiro-editor label :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+
+.senheiros-table .senheiro-editor .registry-row-actions {
+  width: 100%;
+}
+
+.senheiros-table .senheiro-editor .registry-row-actions button {
+  width: auto;
+  min-width: max-content;
+  white-space: nowrap;
+}
+
+.senheiros-table .senheiro-novo-vinculo .senheiro-editor label,
+.senheiros-table .senheiro-novo-vinculo .senheiro-editor .registry-row-actions {
+  width: auto;
+}
+
+@container (min-width: 921px) {
+  .senheiros-wrap .senheiros-table {
+    min-width: var(--largura-senheiros, 0px);
+  }
+}

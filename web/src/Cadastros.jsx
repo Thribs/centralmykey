@@ -18,6 +18,7 @@ import {
   X
 } from 'lucide-react';
 import {
+  acessarCategoriasCatalogo,
   alterarStatusCliente,
   alterarStatusFornecedor,
   atualizarCliente,
@@ -86,7 +87,7 @@ const SERVICO_FORNECEDOR_INICIAL = {
 };
 
 const SERVICO_CATALOGO_INICIAL = {
-  codigo: '', nome: '', categoria: '', marca: '', preco_base: '', preco_vip: '',
+  codigo: '', nome: '', sku: '', categoria_catalogo_id: '', categoria: '', marca: '', preco_base: '', preco_vip: '',
   moeda: 'BRL', exige_placa: 0, exige_chassi: 0, exige_documento: 0, ativo: 1
 };
 
@@ -808,6 +809,7 @@ export function CadastroServicos({ token, permissoes }) {
   const podeCriar = Number(permissao.criar) === 1;
   const podeEditar = Number(permissao.editar) === 1;
   const [dados, setDados] = useState([]);
+  const [categorias, setCategorias] = useState([]);
   const [formulario, setFormulario] = useState(SERVICO_CATALOGO_INICIAL);
   const [editandoId, setEditandoId] = useState(null);
   const [carregando, setCarregando] = useState(true);
@@ -834,8 +836,11 @@ export function CadastroServicos({ token, permissoes }) {
     setCarregando(true);
     setErro('');
     try {
-      const resposta = await listarCatalogoServicos(token);
+      const [resposta, listaCategorias] = await Promise.all([
+        listarCatalogoServicos(token), acessarCategoriasCatalogo(token)
+      ]);
       setDados(resposta.dados || []);
+      setCategorias(listaCategorias.dados || []);
     } catch (falha) {
       setErro(falha.message);
     } finally {
@@ -858,6 +863,8 @@ export function CadastroServicos({ token, permissoes }) {
     setFormulario({
       ...SERVICO_CATALOGO_INICIAL,
       ...item,
+      sku: item.sku ?? '',
+      categoria_catalogo_id: item.categoria_catalogo_id ?? '',
       preco_base: item.preco_base ?? '',
       preco_vip: item.preco_vip ?? ''
     });
@@ -930,6 +937,10 @@ export function CadastroServicos({ token, permissoes }) {
         {(podeCriar || (podeEditar && editandoId)) && <form onSubmit={salvar}>
           {erro && <div className="registry-error">{erro}</div>}
           <div className="registry-form">
+            <label>SKU
+              <input name="sku" value={formulario.sku} onChange={alterar}
+                pattern="[A-Za-z0-9]{1,40}" maxLength={40} required />
+            </label>
             <label>Código
               <input name="codigo" value={formulario.codigo} onChange={alterar}
                 pattern="[A-Za-z0-9_-]{2,60}" disabled={Boolean(editandoId)} required />
@@ -938,6 +949,12 @@ export function CadastroServicos({ token, permissoes }) {
               <input name="nome" value={formulario.nome} onChange={alterar} required />
             </label>
             <label>Categoria
+              <select name="categoria_catalogo_id" value={formulario.categoria_catalogo_id} onChange={alterar}>
+                <option value="">Sem categoria</option>
+                {categorias.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
+              </select>
+            </label>
+            <label>Tipo operacional
               <input name="categoria" value={formulario.categoria || ''} onChange={alterar} />
             </label>
             <label>Marca
@@ -981,9 +998,12 @@ export function CadastroServicos({ token, permissoes }) {
           {carregando ? <p>Carregando catálogo...</p> : dados.length === 0
             ? <p>Nenhum serviço cadastrado.</p>
             : <div className="registry-table-wrap"><table className="registry-table">
-              <thead><tr><th>Serviço</th><th>Preço</th><th>Custo do senheiro</th><th>Senheiros</th><th>Entradas</th><th>Operação</th><th>Status</th><th /></tr></thead>
+              <thead><tr><th>SKU</th><th>Serviço</th><th>Preço</th><th>Custo do senheiro</th><th>Senheiros</th><th>Entradas</th><th>Operação</th><th>Status</th><th /></tr></thead>
               <tbody>{dados.map(item => <tr key={item.id}>
-                <td><strong>{item.nome}</strong><span>{item.codigo} · {item.marca || 'Geral'}</span></td>
+                <td>{item.sku || '—'}</td>
+                <td><strong>{item.nome}</strong><span>{item.codigo} · {item.marca || 'Geral'}</span>
+                  {item.categoria_catalogo_id && <small>{categorias.find(categoria => categoria.id === item.categoria_catalogo_id)?.nome}</small>}
+                </td>
                 <td><strong>{item.moeda} {Number(item.preco_base).toFixed(2)}</strong>
                   <span>{item.preco_vip === null ? 'Sem preço VIP' :
                     `VIP ${item.moeda} ${Number(item.preco_vip).toFixed(2)}`}</span></td>

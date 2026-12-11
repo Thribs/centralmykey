@@ -34,6 +34,12 @@ module.exports = function(app, pool) {
   const validarServicoCatalogo = corpo => {
     const codigo = texto(corpo.codigo)?.toUpperCase();
     const nome = texto(corpo.nome);
+    const sku = texto(corpo.sku)?.toUpperCase() || null;
+    const categoriaCatalogoId = inteiroOpcional(corpo.categoria_catalogo_id);
+    if ((sku && !/^[A-Z0-9]{1,40}$/.test(sku)) ||
+        (categoriaCatalogoId !== null && (!Number.isSafeInteger(categoriaCatalogoId) || categoriaCatalogoId < 1))) {
+      return { erro: 'Informe um SKU com até 40 letras ou números e uma categoria válida.' };
+    }
     const categoria = texto(corpo.categoria);
     const marca = texto(corpo.marca);
     const precoBase = decimalOpcional(corpo.preco_base);
@@ -58,7 +64,7 @@ module.exports = function(app, pool) {
     if ([exigePlaca, exigeChassi, exigeDocumento, ativo].some(Number.isNaN)) {
       return { erro: 'Indicadores do serviço são inválidos' };
     }
-    return { dados: { codigo, nome, categoria, marca, preco_base: precoBase,
+    return { dados: { codigo, nome, sku, categoria_catalogo_id: categoriaCatalogoId, categoria, marca, preco_base: precoBase,
       preco_vip: precoVip, moeda, exige_placa: exigePlaca,
       exige_chassi: exigeChassi, exige_documento: exigeDocumento, ativo } };
   };
@@ -135,7 +141,7 @@ module.exports = function(app, pool) {
     async (req, res) => {
       try {
         const [dados] = await pool.query(
-          `SELECT id, codigo, nome, categoria, marca, preco_base, preco_vip,
+          `SELECT id, codigo, nome, sku, categoria_catalogo_id, categoria, marca, preco_base, preco_vip,
                   moeda, exige_placa, exige_chassi, exige_documento, ativo,
                   criado_em, atualizado_em,
                   (SELECT COUNT(*)
@@ -198,7 +204,7 @@ module.exports = function(app, pool) {
       let antes = null;
       if (!criar) {
         const [atuais] = await connection.query(
-          `SELECT id, codigo, nome, categoria, marca, preco_base, preco_vip,
+          `SELECT id, codigo, nome, sku, categoria_catalogo_id, categoria, marca, preco_base, preco_vip,
                   moeda, exige_placa, exige_chassi, exige_documento, ativo
              FROM servicos WHERE id=? LIMIT 1 FOR UPDATE`, [id]
         );
@@ -215,23 +221,27 @@ module.exports = function(app, pool) {
       }
       let servicoId = id;
       const dados = validacao.dados;
+      if (antes && !Object.hasOwn(req.body, 'sku')) dados.sku = antes.sku;
+      if (antes && !Object.hasOwn(req.body, 'categoria_catalogo_id')) {
+        dados.categoria_catalogo_id = antes.categoria_catalogo_id;
+      }
       if (criar) {
         const [resultado] = await connection.query(
           `INSERT INTO servicos
-             (codigo, nome, categoria, marca, preco_base, preco_vip, moeda,
+             (codigo, nome, sku, categoria_catalogo_id, categoria, marca, preco_base, preco_vip, moeda,
               exige_placa, exige_chassi, exige_documento, ativo)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [dados.codigo, dados.nome, dados.categoria, dados.marca,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [dados.codigo, dados.nome, dados.sku, dados.categoria_catalogo_id, dados.categoria, dados.marca,
             dados.preco_base, dados.preco_vip, dados.moeda, dados.exige_placa,
             dados.exige_chassi, dados.exige_documento, dados.ativo]
         );
         servicoId = resultado.insertId;
       } else {
         await connection.query(
-          `UPDATE servicos SET nome=?, categoria=?, marca=?, preco_base=?,
+          `UPDATE servicos SET nome=?, sku=?, categoria_catalogo_id=?, categoria=?, marca=?, preco_base=?,
                   preco_vip=?, moeda=?, exige_placa=?, exige_chassi=?,
                   exige_documento=?, ativo=? WHERE id=?`,
-          [dados.nome, dados.categoria, dados.marca, dados.preco_base,
+          [dados.nome, dados.sku, dados.categoria_catalogo_id, dados.categoria, dados.marca, dados.preco_base,
             dados.preco_vip, dados.moeda, dados.exige_placa, dados.exige_chassi,
             dados.exige_documento, dados.ativo, servicoId]
         );
@@ -247,8 +257,11 @@ module.exports = function(app, pool) {
       return res.status(criar ? 201 : 200).json({ ok: true, criado: criar, dados: depois });
     } catch (error) {
       await connection.rollback();
+      if (error.code === 'ER_NO_REFERENCED_ROW_2') {
+        return res.status(400).json({ ok: false, error: 'Categoria do catálogo inexistente.' });
+      }
       if (error.code === 'ER_DUP_ENTRY') {
-        return res.status(409).json({ ok: false, error: 'Código de serviço já cadastrado' });
+        return res.status(409).json({ ok: false, error: 'Código de serviço ou SKU já cadastrado.' });
       }
       console.error('Erro ao salvar catálogo de serviços:', error);
       return res.status(500).json({ ok: false, error: 'Erro ao salvar catálogo de serviços' });
@@ -256,6 +269,54 @@ module.exports = function(app, pool) {
       connection.release();
     }
   };
+
+  app.get('/api/categorias-catalogo-servicos', autenticarToken,
+    exigirPermissao('FORNECEDORES', 'visualizar'), async (req, res) => {
+      const [dados] = await pool.query('SELECT id, nome FROM categorias_catalogo_servicos ORDER BY nome');
+      res.json({ ok: true, dados });
+    });
+
+  const salvarCategoria = criar => async (req, res) => {
+    const nome = texto(req.body?.nome);
+    const id = Number(req.params.id);
+    if (!nome || nome.length > 80 || (!criar && (!Number.isSafeInteger(id) || id < 1))) {
+      return res.status(400).json({ ok: false, error: 'Informe um nome de categoria com até 80 caracteres.' });
+    }
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [atuais] = criar ? [[]] : await connection.query(
+        'SELECT id, nome FROM categorias_catalogo_servicos WHERE id = ? FOR UPDATE', [id]
+      );
+      if (!criar && !atuais.length) {
+        await connection.rollback();
+        return res.status(404).json({ ok: false, error: 'Categoria não encontrada.' });
+      }
+      const [resultado] = criar
+        ? await connection.query('INSERT INTO categorias_catalogo_servicos (nome) VALUES (?)', [nome])
+        : await connection.query('UPDATE categorias_catalogo_servicos SET nome = ? WHERE id = ?', [nome, id]);
+      const categoriaId = criar ? resultado.insertId : id;
+      await registrarAuditoriaFornecedor(connection, req, {
+        acao: criar ? 'CRIAR_CATEGORIA_SERVICO' : 'EDITAR_CATEGORIA_SERVICO',
+        entidade: 'categorias_catalogo_servicos', entidadeId: categoriaId,
+        descricao: 'Categoria do catálogo salva', antes: atuais[0], depois: { id: categoriaId, nome }
+      });
+      await connection.commit();
+      return res.status(criar ? 201 : 200).json({ ok: true });
+    } catch (erro) {
+      await connection.rollback();
+      if (erro.code === 'ER_DUP_ENTRY') {
+        return res.status(409).json({ ok: false, error: 'Já existe uma categoria com esse nome.' });
+      }
+      throw erro;
+    } finally {
+      connection.release();
+    }
+  };
+  app.post('/api/categorias-catalogo-servicos', autenticarToken,
+    exigirPermissao('FORNECEDORES', 'criar'), salvarCategoria(true));
+  app.put('/api/categorias-catalogo-servicos/:id', autenticarToken,
+    exigirPermissao('FORNECEDORES', 'editar'), salvarCategoria(false));
 
   app.post('/api/catalogo-servicos', autenticarToken,
     exigirPermissao('FORNECEDORES', 'criar'), salvarServicoCatalogo(true));

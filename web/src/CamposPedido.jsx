@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { acessarCamposPedido } from './api';
+import { acessarCamposPedido, acessarCategoriasCatalogo } from './api';
 import { CadastroServicos } from './Cadastros';
 import CadastroSenheiros from './CadastroSenheiros';
+import ProgressoOperacao from './ProgressoOperacao';
 
 const CAMPOS_PEDIDO = {
   forma_pagamento: 'Formas de pagamento',
@@ -20,14 +21,92 @@ export function CadastrosAuxiliares({ token, permissoes }) {
         </div>
       </header>
       <nav className="settings-tabs" aria-label="Tipos de cadastro">
-        {[['servicos', 'Serviços'], ...Object.entries(CAMPOS_PEDIDO)].map(([tipo, nome]) =>
+        {[['servicos', 'Serviços'], ['categorias', 'Categorias'], ...Object.entries(CAMPOS_PEDIDO)].map(([tipo, nome]) =>
           <button key={tipo} type="button" aria-pressed={tipo === aba} onClick={() => setAba(tipo)}>{nome}</button>
         )}
       </nav>
       {aba === 'servicos'
         ? <CadastroServicos token={token} permissoes={permissoes} />
+        : aba === 'categorias' ? <CadastroCategorias token={token} permissoes={permissoes} />
         : aba === 'senheiro' ? <CadastroSenheiros token={token} permissoes={permissoes} />
         : <CadastroOpcoes key={aba} tipo={aba} token={token} permissoes={permissoes} />}
+    </section>
+  );
+}
+
+function CadastroCategorias({ token, permissoes }) {
+  const permissao = permissoes.find(item => item.codigo === 'FORNECEDORES');
+  const [dados, setDados] = useState([]);
+  const [edicao, setEdicao] = useState(null);
+  const [nome, setNome] = useState('');
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const [carregando, setCarregando] = useState(true);
+
+  useEffect(() => {
+    let vigente = true;
+    acessarCategoriasCatalogo(token)
+      .then(resposta => { if (vigente) setDados(resposta.dados); })
+      .catch(falha => { if (vigente) setErro(falha.message); })
+      .finally(() => { if (vigente) setCarregando(false); });
+    return () => { vigente = false; };
+  }, [token]);
+
+  function limpar() {
+    setEdicao(null);
+    setNome('');
+  }
+
+  async function salvar(evento) {
+    evento.preventDefault();
+    if (salvando) return;
+    setSalvando(true);
+    setErro('');
+    try {
+      await acessarCategoriasCatalogo(token, { id: edicao?.id, nome: nome.trim() });
+      limpar();
+      setDados((await acessarCategoriasCatalogo(token)).dados);
+    } catch (falha) {
+      setErro(falha.message);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <section className="registry-page">
+      <header className="registry-heading"><h1>Categorias de serviços</h1></header>
+      {salvando && <ProgressoOperacao mensagem="Salvando categoria…" />}
+      {erro && <p className="registry-page-error" role="alert">{erro}</p>}
+      <div className="registry-panel registry-catalog">
+        {Number(edicao ? permissao?.editar : permissao?.criar) === 1 && (
+          <form onSubmit={salvar}>
+            <div className="registry-form">
+              <label className="wide">Nome da categoria
+                <input required maxLength={80} value={nome} onChange={evento => setNome(evento.target.value)} />
+              </label>
+            </div>
+            <footer>
+              {edicao && <button type="button" onClick={limpar}>Cancelar</button>}
+              <button className="registry-save" disabled={salvando || carregando}>
+                {edicao ? 'Salvar alteração' : 'Cadastrar categoria'}
+              </button>
+            </footer>
+          </form>
+        )}
+        {carregando ? <p role="status">Carregando categorias…</p> : (
+          <div className="registry-table-wrap"><table className="registry-table">
+            <thead><tr><th>Categoria</th><th>Ações</th></tr></thead>
+            <tbody>{dados.map(item => <tr key={item.id}>
+              <td>{item.nome}</td>
+              <td>{Number(permissao?.editar) === 1 && <button type="button" onClick={() => {
+                setEdicao(item);
+                setNome(item.nome);
+              }}>Editar</button>}</td>
+            </tr>)}</tbody>
+          </table></div>
+        )}
+      </div>
     </section>
   );
 }
