@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Minus, Pen, Plus } from 'lucide-react';
+import { ChevronDown, Minus, Plus } from 'lucide-react';
 import {
   atualizarLinhaSenheiro,
   cadastrarFornecedor, cadastrarSenheiroComServicos, cadastrarServicoFornecedor,
@@ -126,6 +126,8 @@ function RedimensionarColuna({ rotulo, ajustar }) {
 
 export default function CadastroSenheiros({ token, permissoes }) {
   const [preferencias, setPreferencias] = useState(lerPreferencias);
+  const [colunaSelecionada, setColunaSelecionada] = useState('');
+  const menuColunas = useRef(null);
   const visiveis = colunas.filter(([rotulo]) => !preferencias.ocultas.includes(rotulo));
   const larguraPersonalizada = visiveis.some(([rotulo]) => preferencias.larguras[rotulo]);
   const larguraTabela = larguraPersonalizada
@@ -178,6 +180,23 @@ export default function CadastroSenheiros({ token, permissoes }) {
       .finally(() => { if (vigente) setCarregando(false); });
     return () => { vigente = false; };
   }, [consultar]);
+
+  function abrirOpcoesColuna(evento, rotulo) {
+    evento.preventDefault();
+    const menu = menuColunas.current;
+    if (!menu) return;
+    const ancora = evento.currentTarget.getBoundingClientRect();
+    setColunaSelecionada(rotulo);
+    menu.style.left = `${Math.max(8, Math.min(ancora.left, window.innerWidth - 240))}px`;
+    menu.style.top = `${Math.min(ancora.bottom + 4, window.innerHeight - 120)}px`;
+    if (!menu.matches(':popover-open')) menu.showPopover();
+  }
+
+  function alterarVisibilidade(rotulo, ocultar) {
+    setPreferencias(atual => ({ ...atual, ocultas: ocultar
+      ? [...atual.ocultas, rotulo] : atual.ocultas.filter(item => item !== rotulo) }));
+    menuColunas.current.hidePopover();
+  }
 
   function editarLinha(fornecedor, regra) {
     const indices = colunas.flatMap(([rotulo, escopo], indice) => (
@@ -307,26 +326,6 @@ export default function CadastroSenheiros({ token, permissoes }) {
       <header className="registry-heading">
         <h1>Senheiros</h1>
         <div className="registry-actions">
-          <details className="senheiros-colunas">
-            <summary>Colunas</summary>
-            <fieldset disabled={Boolean(edicao)}>
-              {colunas.map(([rotulo], indice) => (
-                <label key={rotulo}>
-                  <input type="checkbox" disabled={indice === 0}
-                    checked={!preferencias.ocultas.includes(rotulo)}
-                    onChange={evento => {
-                      const mostrar = evento.target.checked;
-                      setPreferencias(atual => ({ ...atual, ocultas: mostrar
-                        ? atual.ocultas.filter(item => item !== rotulo) : [...atual.ocultas, rotulo] }));
-                    }} />
-                  {rotulo}
-                </label>
-              ))}
-              <button type="button" onClick={() => setPreferencias({ ocultas: [], larguras: {} })}>
-                Restaurar colunas
-              </button>
-            </fieldset>
-          </details>
           {podeCriar && <button type="button" disabled={carregando || Boolean(edicao)} onClick={abrirCadastro}><Plus size={16} aria-hidden="true" /> Novo senheiro</button>}
         </div>
       </header>
@@ -370,10 +369,21 @@ export default function CadastroSenheiros({ token, permissoes }) {
       {lista.length > 0 && <div className="registry-panel registry-table-wrap senheiros-wrap">
         <table className="registry-table senheiros-table" style={{ '--largura-senheiros': larguraTabela ? `${larguraTabela}px` : undefined }}>
           <thead><tr>{visiveis.map(([rotulo]) => <th key={rotulo} scope="col"
+            onContextMenu={evento => abrirOpcoesColuna(evento, rotulo)}
             style={{ width: preferencias.larguras[rotulo] }}>
             {rotulo}
+            <button type="button" className="senheiro-opcoes-coluna" aria-label={`Opções da coluna ${rotulo}`}
+              onClick={evento => abrirOpcoesColuna(evento, rotulo)}>
+              <ChevronDown size={12} aria-hidden="true" />
+            </button>
             <RedimensionarColuna rotulo={rotulo} ajustar={largura => ajustarLargura(rotulo, largura)} />
-          </th>)}<th scope="col">Ações</th></tr></thead>
+          </th>)}<th scope="col" onContextMenu={evento => abrirOpcoesColuna(evento, '')}>
+            Ações
+            <button type="button" className="senheiro-opcoes-coluna" aria-label="Opções das colunas ocultas"
+              onClick={evento => abrirOpcoesColuna(evento, '')}>
+              <ChevronDown size={12} aria-hidden="true" />
+            </button>
+          </th></tr></thead>
           {lista.map(({ fornecedor, regras, catalogo }) => (
             <tbody key={fornecedor.id}>
               {(regras.length ? regras : [null]).map((regra, linha) => (
@@ -386,7 +396,6 @@ export default function CadastroSenheiros({ token, permissoes }) {
                     const valores = editando && (escopo === 'regra'
                       ? { ...regra, ...edicao.vinculo } : { ...fornecedor, ...edicao.fornecedor });
                     const vinculado = fornecedor.cliente_id && [0, 1, 8].includes(indice);
-                    const editavel = podeEditar && !vinculado && (escopo !== 'regra' || regra);
                     return (
                       <td key={rotulo} data-rotulo={rotulo} className={rotulo === 'Observação' ? 'senheiro-observacao' : undefined}>
                         {editando ? <div className="senheiro-campos-linha">
@@ -398,14 +407,6 @@ export default function CadastroSenheiros({ token, permissoes }) {
                             <span title={vinculado ? 'Edite este dado no cadastro do cliente vinculado' : rotulo === 'Observação' ? fornecedor.observacoes : undefined}>
                               {mostrar(indice, fornecedor, regra) || '—'}
                             </span>
-                            {editavel && (
-                              <button type="button" className="senheiro-lapis"
-                                title={`Editar ${rotulo}`}
-                                aria-label={`Editar ${rotulo} de ${fornecedor.nome}${regra ? `, linha ${linha + 1}` : ''}`}
-                                disabled={Boolean(edicao) && !mesmaLinha} onClick={() => iniciar(fornecedor, regra, [indice])}>
-                                <Pen size={11} aria-hidden="true" />
-                              </button>
-                            )}
                           </div>
                         )}
                       </td>
@@ -444,6 +445,23 @@ export default function CadastroSenheiros({ token, permissoes }) {
           ))}
         </table>
       </div>}
+      <div ref={menuColunas} popover="auto" className="senheiro-menu-coluna"
+        aria-label="Opções da coluna">
+        {colunaSelecionada && (
+          <button type="button" disabled={Boolean(edicao)}
+            onClick={() => alterarVisibilidade(colunaSelecionada, true)}>
+            Ocultar {colunaSelecionada}
+          </button>
+        )}
+        {colunas.filter(([rotulo]) => preferencias.ocultas.includes(rotulo)).map(([rotulo]) => (
+          <button key={rotulo} type="button" disabled={Boolean(edicao)}
+            onClick={() => alterarVisibilidade(rotulo, false)}>Reexibir {rotulo}</button>
+        ))}
+        <button type="button" disabled={Boolean(edicao)} onClick={() => {
+          setPreferencias({ ocultas: [], larguras: {} });
+          menuColunas.current.hidePopover();
+        }}>Restaurar colunas</button>
+      </div>
     </section>
   );
 }

@@ -6277,17 +6277,6 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   overflow-wrap: anywhere;
 }
 
-.senheiros-table .senheiro-lapis {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 19px;
-  width: 19px;
-  min-width: 19px;
-  min-height: 24px;
-  padding: 1px;
-}
-
 .senheiro-editor {
   display: flex;
   flex-wrap: wrap;
@@ -6378,32 +6367,6 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   white-space: nowrap;
 }
 
-.senheiros-colunas {
-  position: relative;
-}
-
-.senheiros-colunas summary {
-  cursor: pointer;
-  padding: 5px 9px;
-}
-
-.senheiros-colunas fieldset {
-  position: absolute;
-  z-index: 4;
-  inset-inline-end: 0;
-  width: max-content;
-  max-width: 75vw;
-  padding: 8px;
-  background: light-dark(#fff, #1b2033);
-  border: 1px solid light-dark(#dce1ed, #414966);
-}
-
-.senheiros-colunas label {
-  display: flex;
-  gap: 6px;
-  padding: 3px;
-}
-
 .senheiros-table th {
   position: relative;
   padding-inline-end: 10px;
@@ -6476,4 +6439,66 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 .senheiro-acoes-linha button {
   padding-inline: 4px;
   white-space: nowrap;
+}
+
+.senheiros-table th {
+  padding-inline-end: 22px;
+}
+
+.senheiros-table th:last-child {
+  min-width: 64px;
+  width: 64px;
+}
+
+.senheiros-table .senheiro-opcoes-coluna {
+  position: absolute;
+  inset: 0 8px 0 auto;
+  margin-block: auto;
+  width: 14px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.senheiros-table .senheiro-opcoes-coluna:is(:hover, :focus-visible) {
+  background: light-dark(#d0daef, #414966);
+}
+
+.senheiros-table .senheiro-redimensionar {
+  border-inline-end: 1px solid light-dark(#bdc9df, #58668a);
+}
+
+.senheiro-menu-coluna {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: min(220px, 90vw);
+  max-width: 90vw;
+  max-height: min(340px, 45vh);
+  overflow: auto;
+  padding: 5px;
+  border-radius: 4px;
+  background: light-dark(#fff, #1b2033);
+  border: 1px solid light-dark(#dce1ed, #414966);
+  color: inherit;
+}
+
+.senheiro-menu-coluna button {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.senheiro-menu-coluna button:is(:hover, :focus-visible) {
+  background: light-dark(#eaf0ff, #283657);
 }
