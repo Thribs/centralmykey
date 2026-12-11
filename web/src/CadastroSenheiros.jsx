@@ -179,17 +179,25 @@ export default function CadastroSenheiros({ token, permissoes }) {
     return () => { vigente = false; };
   }, [consultar]);
 
-  function iniciar(fornecedor, regra, indice) {
+  function editarLinha(fornecedor, regra) {
+    const indices = colunas.flatMap(([rotulo, escopo], indice) => (
+      preferencias.ocultas.includes(rotulo) || (escopo === 'regra' && !regra) ||
+      (fornecedor.cliente_id && [0, 1, 8].includes(indice)) ? [] : [indice]
+    ));
+    iniciar(fornecedor, regra, indices);
+  }
+
+  function iniciar(fornecedor, regra, indices) {
     setErro('');
     const selecao = { fornecedorId: fornecedor.id, regraId: regra?.id };
-    if (indice === null) {
+    if (indices === null) {
       setEdicao({ ...selecao, escopo: 'nova', dados: { ...novaRegra } });
       return;
     }
     setEdicao(atual => ({
       ...selecao,
       escopo: 'linha',
-      indices: [...(atual?.indices || []), indice],
+      indices: [...new Set([...(atual?.indices || []), ...indices])],
       fornecedor: atual?.fornecedor || {},
       vinculo: atual?.vinculo || {}
     }));
@@ -394,7 +402,7 @@ export default function CadastroSenheiros({ token, permissoes }) {
                               <button type="button" className="senheiro-lapis"
                                 title={`Editar ${rotulo}`}
                                 aria-label={`Editar ${rotulo} de ${fornecedor.nome}${regra ? `, linha ${linha + 1}` : ''}`}
-                                disabled={Boolean(edicao) && !mesmaLinha} onClick={() => iniciar(fornecedor, regra, indice)}>
+                                disabled={Boolean(edicao) && !mesmaLinha} onClick={() => iniciar(fornecedor, regra, [indice])}>
                                 <Pen size={11} aria-hidden="true" />
                               </button>
                             )}
@@ -411,13 +419,18 @@ export default function CadastroSenheiros({ token, permissoes }) {
                         Cancelar
                       </button>
                     </form>
-                  ) : podeEditar && linha === 0 && (
-                    <BotaoVinculo
-                      fornecedor={fornecedor}
-                      aberto={edicao?.fornecedorId === fornecedor.id && edicao.escopo === 'nova'}
-                      indisponivel={Boolean(edicao) || !catalogo.length}
-                      aoAbrir={() => iniciar(fornecedor, null, null)}
-                      aoRecolher={() => { setEdicao(null); setErro(''); }} />
+                  ) : podeEditar && (
+                    <div className="senheiro-acoes-linha">
+                      <button type="button" disabled={Boolean(edicao)}
+                        title={`Editar linha de ${fornecedor.nome}`}
+                        onClick={() => editarLinha(fornecedor, regra)}>Editar</button>
+                      {linha === 0 && <BotaoVinculo
+                        fornecedor={fornecedor}
+                        aberto={edicao?.fornecedorId === fornecedor.id && edicao.escopo === 'nova'}
+                        indisponivel={Boolean(edicao) || !catalogo.length}
+                        aoAbrir={() => iniciar(fornecedor, null, null)}
+                        aoRecolher={() => { setEdicao(null); setErro(''); }} />}
+                    </div>
                   )}</td>
                 </tr>
               ))}
