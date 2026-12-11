@@ -6229,3 +6229,50 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 .vault-comparacao-modal > footer button:disabled {
   opacity: .5;
 }
+
+.senheiros-table {
+  min-width: 1320px;
+}
+
+.senheiros-table tbody + tbody {
+  border-top: 2px solid currentColor;
+}
+
+.senheiro-celula {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.senheiro-celula > span {
+  max-width: 220px;
+  overflow-wrap: anywhere;
+}
+
+.senheiros-table .senheiro-lapis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 26px;
+  min-height: 26px;
+  padding: 3px;
+}
+
+.senheiro-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  min-width: 140px;
+}
+
+.senheiro-editor label {
+  display: grid;
+  gap: 3px;
+  max-width: 250px;
+}
+
+.senheiro-editor :is(input, select, textarea) {
+  max-width: 100%;
+}
