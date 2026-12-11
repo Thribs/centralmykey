@@ -16,7 +16,7 @@ export default function useDisponibilidadeSenha(token, { servicoId, chassi, marc
           token, { servico_id: servicoId, chassi, marca }, controlador.signal
         );
         if (!controlador.signal.aborted) {
-          setResultado({ chave, emBanco: resposta.disponivel === true, opcoes: resposta.opcoes || [], marcasDivergentes: resposta.marcas_divergentes || [], muitosResultados: resposta.muitos_resultados === true, erroConsulta: '' });
+          setResultado({ chave, emBanco: resposta.disponivel === true, opcoes: resposta.opcoes || [], divergenciaMarca: resposta.divergencia_marca || '', muitosResultados: resposta.muitos_resultados === true, erroConsulta: '' });
         }
       } catch (erro) {
         if (!controlador.signal.aborted) setResultado({ chave, emBanco: false, erroConsulta: erro.message });
@@ -34,7 +34,7 @@ export default function useDisponibilidadeSenha(token, { servicoId, chassi, marc
     consultando: Boolean(chave && resultado?.chave !== chave),
     emBanco: Boolean(chave && resultado?.chave === chave && resultado.emBanco),
     opcoes: chave && resultado?.chave === chave ? resultado.opcoes || [] : [],
-    marcasDivergentes: chave && resultado?.chave === chave ? resultado.marcasDivergentes || [] : [],
+    divergenciaMarca: chave && resultado?.chave === chave ? resultado.divergenciaMarca || '' : '',
     muitosResultados: Boolean(chave && resultado?.chave === chave && resultado.muitosResultados),
     erroConsulta: chave && resultado?.chave === chave ? resultado.erroConsulta : ''
   };

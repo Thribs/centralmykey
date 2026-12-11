@@ -100,23 +100,31 @@ async function existeSenhaReaproveitavel(connection, servico, chassi, marca) {
   return consulta.status === 'ENCONTRADO';
 }
 
-async function listarMarcasDivergentesGm(connection, codigoServico, chassi) {
-  if (codigoServico !== 'GM_SENHA' || chassi?.length !== 17) return [];
+async function verificarDivergenciaMarcaChassi(connection, servico, chassi, marcaInformada) {
+  const marcaServico = String(servico.codigo === 'GM_SENHA' ? 'GM' : servico.marca || '').trim();
+  const marcaEsperada = marcaServico || String(marcaInformada || '').trim();
+  if (!marcaEsperada || chassi?.length !== 17) return null;
+
+  const marcasAceitas = marcaEsperada.split(/\s*(?:\/|,|&)\s*|\s+E\s+/i).map(marcaNormalizada);
   const [marcas] = await connection.query(
     `SELECT DISTINCT UPPER(TRIM(marca)) AS marca
        FROM banco_senhas
       WHERE chassi = ? AND ativo = 1 AND TRIM(marca) <> ''
       ORDER BY marca`, [chassi]
   );
-  return marcas.map(({ marca }) => marca).filter(marca => obterMontadoraId({ marca }) !== 1);
+  const divergentes = marcas.map(({ marca }) => marca)
+    .filter(marca => !marcaNormalizada(marca).split(/\s*(?:\/|,|&)\s*|\s+E\s+/)
+      .every(nome => marcasAceitas.includes(marcaNormalizada(nome))));
+  if (!divergentes.length) return null;
+
+  const referencia = marcaServico ? 'Marca do serviço' : 'Marca informada';
+  return `Pedido bloqueado. ${referencia}: ${marcaEsperada}. Marca no Banco de senhas: ${divergentes.join(', ')}. Qual é a marca correta? Confira o chassi. Se a marca do banco estiver correta, ajuste o serviço ou a marca informada. Se o cadastro estiver incorreto, corrija a marca no Banco de senhas e tente novamente.`;
 }
 
 async function verificarMarcaSenha(connection, servico, chassi, marcaInformada, campos) {
   if (servico.categoria !== 'SENHA' && servico.codigo !== 'GM_SENHA') return null;
-  const marcasDivergentes = await listarMarcasDivergentesGm(connection, servico.codigo, chassi);
-  if (marcasDivergentes.length > 0) {
-    return `Pedido de Senha GM bloqueado. Este chassi está cadastrado no Banco de senhas como ${marcasDivergentes.join(', ')}. Confira o chassi e o serviço escolhido. Se o cadastro estiver incorreto, corrija a marca no Banco de senhas e tente novamente.`;
-  }
+  const divergencia = await verificarDivergenciaMarcaChassi(connection, servico, chassi, marcaInformada);
+  if (divergencia) return divergencia;
 
   const marcaCatalogo = servico.codigo === 'GM_SENHA' ? 'GM' : servico.marca;
   const marca = String(marcaInformada || '').trim() || marcaCatalogo;
@@ -293,4 +301,4 @@ function registrarRotasCamposPedido(app, pool) {
   });
 }
 
-module.exports = { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha, listarMarcasDivergentesGm, verificarMarcaSenha, existeSenhaReaproveitavel };
+module.exports = { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha, verificarDivergenciaMarcaChassi, verificarMarcaSenha, existeSenhaReaproveitavel };

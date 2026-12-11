@@ -344,7 +344,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
   const exigeChassi = pedidoDeSenha || Boolean(Number(servicoSelecionado?.exige_chassi));
   const chassi = formulario.chassi.trim().replace(/[^a-z0-9]/gi, '');
   const comprimentoGmValido = [8, 17].includes(chassi.length);
-  const { emBanco, consultando, erroConsulta, opcoes, marcasDivergentes, muitosResultados, atualizarDisponibilidade } = useDisponibilidadeSenha(token, {
+  const { emBanco, consultando, erroConsulta, opcoes, divergenciaMarca, muitosResultados, atualizarDisponibilidade } = useDisponibilidadeSenha(token, {
     servicoId: formulario.servico_id, chassi, marca: formulario.marca.trim(),
     habilitado: pedidoDeSenha && chassi.length >= 8 &&
       (servicoSelecionado.codigo !== 'GM_SENHA' || comprimentoGmValido)
@@ -401,7 +401,7 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
     : exigeChassi && chassi.length < 8 ? 'Informe o chassi (pelo menos 8 caracteres).'
     : servicoSelecionado.codigo === 'GM_SENHA' && !comprimentoGmValido ? 'Para senha GM, informe o chassi completo ou os 8 últimos caracteres.'
     : consultando ? 'Verificando a disponibilidade da senha…'
-    : marcasDivergentes.length > 0 ? 'Confira o chassi e o serviço para continuar.'
+    : divergenciaMarca ? 'Confira o chassi e o serviço para continuar.'
     : emBanco && !modoSenha ? 'Escolha reaproveitar a senha ou comprar com o senheiro.'
     : modoSenha === 'REAPROVEITAR' && (muitosResultados || !senhaEscolhida) ? 'Selecione um registro disponível para reaproveitar ou escolha comprar com o senheiro.'
     : comprarEmBanco && (!reaproveitamento.motivo ||
@@ -807,10 +807,9 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
                       <span className="order-chassi-label">Chassi <span className={`order-chassi-count${servicoSelecionado.codigo === 'GM_SENHA' && comprimentoGmValido ? ' is-valid' : ''}`} aria-hidden="true">{chassi.length}</span></span>
                       <input name="chassi" aria-label="Chassi" value={formulario.chassi} onChange={alterar} minLength="8" maxLength="30" required />
                     </label>}
-                    {marcasDivergentes.length > 0 && (
+                    {divergenciaMarca && (
                       <small className="wide vault-error" role="alert">
-                        Pedido de Senha GM bloqueado. Este chassi está cadastrado no Banco de senhas como {marcasDivergentes.join(', ')}.
-                        Confira o chassi e o serviço escolhido. Se o cadastro estiver incorreto, corrija a marca no Banco de senhas e tente novamente.
+                        {divergenciaMarca}
                       </small>
                     )}
                     {erroConsulta && <small className="wide vault-error" role="alert">A consulta ao banco falhou. {erroConsulta}</small>}

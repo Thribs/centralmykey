@@ -3,7 +3,7 @@ const { consultarPlaca, ErroConsultaPlaca } = require('./consulta-placas-joelpir
 const { padraoBuscaTextual, buscaTextualSql } = require('./busca-textual');
 const { capitalizarCadastro } = require('./capitalizacao-cadastros');
 const { configuracao: configuracaoComunicacoes } = require('./processar-comunicacoes-outbox');
-const { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha, listarMarcasDivergentesGm, verificarMarcaSenha } = require('./campos-pedido');
+const { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha, verificarDivergenciaMarcaChassi, verificarMarcaSenha } = require('./campos-pedido');
 const {
   buscarSenhaNoBanco,
   normalizarChassi
@@ -2129,9 +2129,9 @@ if (bancoProprio.length) {
     if (!servico || (servico.codigo === 'GM_SENHA' && ![8, 17].includes(chassi.length))) {
       return res.json({ ok: true, disponivel: false });
     }
-    const marcasDivergentes = await listarMarcasDivergentesGm(pool, servico.codigo, chassi);
-    if (marcasDivergentes.length > 0) {
-      return res.json({ ok: true, disponivel: false, opcoes: [], marcas_divergentes: marcasDivergentes });
+    const divergencia = await verificarDivergenciaMarcaChassi(pool, servico, chassi, req.body?.marca);
+    if (divergencia) {
+      return res.json({ ok: true, disponivel: false, opcoes: [], divergencia_marca: divergencia });
     }
     const registros = await listarSenhasReaproveitaveis(pool, {
       chassi, codigoServico: servico.codigo, marca: servico.codigo === 'GM_SENHA' ? 'GM' : (servico.marca || req.body.marca)
