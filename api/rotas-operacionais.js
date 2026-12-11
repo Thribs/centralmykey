@@ -242,9 +242,17 @@ module.exports = function(app, pool) {
           FROM banco_senhas
         `);
 
+        const [marcas] = await pool.query(`
+          SELECT DISTINCT UPPER(TRIM(marca)) AS marca
+          FROM banco_senhas
+          WHERE TRIM(marca) <> ''
+          ORDER BY marca
+        `);
+
         return res.json({
           ok: true,
-          resumo: rows[0]
+          resumo: rows[0],
+          marcas: marcas.map(item => item.marca)
         });
       } catch (error) {
         console.error('Erro ao resumir banco de senhas:', error);
@@ -496,7 +504,7 @@ module.exports = function(app, pool) {
         }
 
         if (marca) {
-          filtros.push('UPPER(bs.marca) = ?');
+          filtros.push('UPPER(TRIM(bs.marca)) = ?');
           parametros.push(marca);
         }
 

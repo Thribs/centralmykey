@@ -408,6 +408,8 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
   const [origens, setOrigens] = useState([]);
   const [busca, setBusca] = useState('');
   const [filtroBusca, setFiltroBusca] = useState('');
+  const [marcas, setMarcas] = useState([]);
+  const [marca, setMarca] = useState('');
   const [origemId, setOrigemId] = useState('');
   const [confiabilidade, setConfiabilidade] = useState('');
   const [registroId, setRegistroId] = useState(() => {
@@ -464,6 +466,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
           tamanhoInvalido: somenteTamanhoInvalido,
           registroId,
           busca: filtroBusca,
+          marca,
           origemId,
           confiabilidade,
           ativo: registroId ? '' : ativo,
@@ -484,6 +487,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
         setDados(lista.dados || []);
       }
       setResumo(indicadores.resumo || {});
+      setMarcas(indicadores.marcas || []);
       setOrigens(listaOrigens.dados || []);
     } catch (falha) {
       setErro(falha.message);
@@ -498,6 +502,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
     listaCompras,
     registroId,
     filtroBusca,
+    marca,
     origemId,
     confiabilidade,
     ativo,
@@ -528,6 +533,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
     limparRegistro();
     setBusca('');
     setFiltroBusca('');
+    setMarca('');
     setOrigemId('');
     setConfiabilidade('');
     setAtivo('1');
@@ -870,6 +876,21 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
           {acessoCompleto && !listaTratamento && (
               <>
                 <select
+                  aria-label="Marca"
+                  value={marca}
+                  onChange={evento => {
+                    limparRegistro();
+                    setMarca(evento.target.value);
+                    setPagina(1);
+                  }}
+                >
+                  <option value="">Todas as marcas</option>
+                  {(marca && !marcas.includes(marca) ? [...marcas, marca] : marcas).map(nome => (
+                    <option key={nome} value={nome}>{nome}</option>
+                  ))}
+                </select>
+
+                <select
             aria-label="Origem"
             value={origemId}
             onChange={evento => {
@@ -914,7 +935,7 @@ export default function BancoSenhas({ usuario, permissoes = [] }) {
             )}
 
             <button type="button" className="vault-clear-search" onClick={limparPesquisa}
-              disabled={carregando || !(busca || filtroBusca || origemId || confiabilidade ||
+              disabled={carregando || !(busca || filtroBusca || marca || origemId || confiabilidade ||
                 ativo !== '1' || pagina > 1 || consultaRealizada || registroId)}>
               Limpar pesquisa
             </button>
