@@ -6254,9 +6254,11 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 26px;
-  min-height: 26px;
-  padding: 3px;
+  flex: 0 0 19px;
+  width: 19px;
+  min-width: 19px;
+  min-height: 24px;
+  padding: 1px;
 }
 
 .senheiro-editor {
@@ -6275,4 +6277,12 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 
 .senheiro-editor :is(input, select, textarea) {
   max-width: 100%;
+}
+
+.senheiro-observacao .senheiro-celula > span {
+  width: 110px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

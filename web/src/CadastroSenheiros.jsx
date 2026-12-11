@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { Pen, Plus } from 'lucide-react';
 import {
   alterarStatusFornecedor, atualizarFornecedor, atualizarServicoFornecedor,
   cadastrarServicoFornecedor, listarFornecedores, listarServicosFornecedor
@@ -18,9 +18,9 @@ const colunas = [
   ['Custo', 'regra', [['custo', 'Custo', 'decimal'], ['moeda', 'Moeda', moedas]]],
   ['Prazo estimado', 'regra', [['prazo_estimado_minutos', 'Prazo em minutos', 'number']]],
   ['Forma de comunicação', 'fornecedor', [['whatsapp', 'WhatsApp', 'tel'], ['telefone', 'Telefone', 'tel'], ['email', 'E-mail', 'email']]],
-  ['Observação', 'fornecedor', [['observacoes', 'Observação', 'textarea']]],
   ['Status do senheiro', 'status', [['ativo', 'Status do senheiro', status]]],
-  ['Status do serviço', 'regra', [['ativo', 'Status do serviço', status]]]
+  ['Status do serviço', 'regra', [['ativo', 'Status do serviço', status]]],
+  ['Observação', 'fornecedor', [['observacoes', 'Observação', 'textarea']]],
 ];
 const novaRegra = {
   codigo_servico: '', descricao: '', marca: '', custo: '', moeda: 'BRL', ativo: 1
@@ -39,9 +39,9 @@ function mostrar(indice, fornecedor, regra) {
     case 7: return regra?.prazo_estimado_minutos == null ? '' : `${regra.prazo_estimado_minutos} min`;
     case 8: return [fornecedor.whatsapp && `WhatsApp ${fornecedor.whatsapp}`,
       fornecedor.telefone && `Telefone ${fornecedor.telefone}`, fornecedor.email].filter(Boolean).join(' · ');
-    case 9: return fornecedor.observacoes;
-    case 10: return statusTexto(fornecedor.ativo);
-    case 11: return regra && (Number(regra.servico_ativo) === 0 ? 'Serviço inativo no catálogo' : statusTexto(regra.ativo));
+    case 9: return statusTexto(fornecedor.ativo);
+    case 10: return regra && (Number(regra.servico_ativo) === 0 ? 'Serviço inativo no catálogo' : statusTexto(regra.ativo));
+    case 11: return fornecedor.observacoes;
     default: return '';
   }
 }
@@ -189,10 +189,10 @@ export default function CadastroSenheiros({ token, permissoes }) {
                     const vinculado = fornecedor.cliente_id && [0, 1, 8].includes(indice);
                     const editavel = podeEditar && !vinculado && (escopo !== 'regra' || regra);
                     return (
-                      <td key={rotulo}>
+                      <td key={rotulo} className={rotulo === 'Observação' ? 'senheiro-observacao' : undefined}>
                         {editando ? editor(campos, catalogo) : (
                           <div className="senheiro-celula">
-                            <span title={vinculado ? 'Edite este dado no cadastro do cliente vinculado' : undefined}>
+                            <span title={vinculado ? 'Edite este dado no cadastro do cliente vinculado' : rotulo === 'Observação' ? fornecedor.observacoes : undefined}>
                               {mostrar(indice, fornecedor, regra) || '—'}
                             </span>
                             {editavel && (
@@ -200,7 +200,7 @@ export default function CadastroSenheiros({ token, permissoes }) {
                                 title={`Editar ${rotulo}`}
                                 aria-label={`Editar ${rotulo} de ${fornecedor.nome}${regra ? `, linha ${linha + 1}` : ''}`}
                                 disabled={Boolean(edicao)} onClick={() => iniciar(fornecedor, regra, indice)}>
-                                <Pencil size={14} aria-hidden="true" />
+                                <Pen size={11} aria-hidden="true" />
                               </button>
                             )}
                           </div>
