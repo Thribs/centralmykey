@@ -176,7 +176,7 @@ export default function CadastroSenheiros({ token, permissoes }) {
       {erro && <p className="registry-page-error" role="alert">{erro}</p>}
       {carregando && <p role="status">Carregando senheiros…</p>}
       {!carregando && !lista.length && !erro && <p>Nenhum senheiro cadastrado.</p>}
-      {lista.length > 0 && <div className="registry-panel registry-table-wrap">
+      {lista.length > 0 && <div className="registry-panel registry-table-wrap senheiros-wrap">
         <table className="registry-table senheiros-table">
           <thead><tr>{colunas.map(([rotulo]) => <th key={rotulo} scope="col">{rotulo}</th>)}<th scope="col">Ações</th></tr></thead>
           {lista.map(({ fornecedor, regras, catalogo }) => (
@@ -189,7 +189,7 @@ export default function CadastroSenheiros({ token, permissoes }) {
                     const vinculado = fornecedor.cliente_id && [0, 1, 8].includes(indice);
                     const editavel = podeEditar && !vinculado && (escopo !== 'regra' || regra);
                     return (
-                      <td key={rotulo} className={rotulo === 'Observação' ? 'senheiro-observacao' : undefined}>
+                      <td key={rotulo} data-rotulo={rotulo} className={rotulo === 'Observação' ? 'senheiro-observacao' : undefined}>
                         {editando ? editor(campos, catalogo) : (
                           <div className="senheiro-celula">
                             <span title={vinculado ? 'Edite este dado no cadastro do cliente vinculado' : rotulo === 'Observação' ? fornecedor.observacoes : undefined}>
@@ -208,7 +208,7 @@ export default function CadastroSenheiros({ token, permissoes }) {
                       </td>
                     );
                   })}
-                  <td>{podeEditar && linha === 0 && (
+                  <td data-rotulo="Ações">{podeEditar && linha === 0 && (
                     <button type="button" disabled={Boolean(edicao) || !catalogo.length}
                       title="Vincular serviço" aria-label={`Vincular serviço a ${fornecedor.nome}`}
                       onClick={() => iniciar(fornecedor, null, null)}><Plus size={16} /></button>
@@ -216,7 +216,7 @@ export default function CadastroSenheiros({ token, permissoes }) {
                 </tr>
               ))}
               {edicao?.fornecedorId === fornecedor.id && edicao.escopo === 'nova' && (
-                <tr><td colSpan={colunas.length + 1}>
+                <tr className="senheiro-novo-vinculo"><td colSpan={colunas.length + 1}>
                   <strong>Vincular serviço a {fornecedor.nome}</strong>
                   {editor(colunas.filter(([, escopo]) => escopo === 'regra').flatMap(([, , campos]) => campos), catalogo)}
                 </td></tr>

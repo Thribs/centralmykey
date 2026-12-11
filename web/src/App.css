@@ -6230,8 +6230,35 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   opacity: .5;
 }
 
-.senheiros-table {
-  min-width: 1320px;
+.senheiros-wrap {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.senheiros-wrap .senheiros-table {
+  min-width: 0;
+  width: 100%;
+  table-layout: fixed;
+}
+
+.senheiros-table :is(th, td) {
+  padding: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.senheiros-table th:nth-child(4),
+.senheiros-table th:nth-child(7),
+.senheiros-table th:nth-child(8) {
+  width: 6.5%;
+}
+
+.senheiros-table th:nth-child(9) {
+  width: 11%;
+}
+
+.senheiros-table th:last-child {
+  width: 50px;
 }
 
 .senheiros-table tbody + tbody {
@@ -6266,13 +6293,14 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
   flex-wrap: wrap;
   align-items: end;
   gap: 8px;
-  min-width: 140px;
+  min-width: 0;
 }
 
 .senheiro-editor label {
   display: grid;
   gap: 3px;
-  max-width: 250px;
+  min-width: 0;
+  max-width: min(250px, 100%);
 }
 
 .senheiro-editor :is(input, select, textarea) {
@@ -6280,9 +6308,57 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 }
 
 .senheiro-observacao .senheiro-celula > span {
-  width: 110px;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.senheiros-table .senheiro-editor .registry-row-actions {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.senheiros-table .senheiro-editor .registry-row-actions button {
+  max-width: 100%;
+  min-width: 0;
+  padding-inline: 4px;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 920px) {
+  .senheiros-table,
+  .senheiros-table tbody {
+    display: block;
+  }
+
+  .senheiros-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+
+  .senheiros-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  }
+
+  .senheiros-table tbody td {
+    display: block;
+    min-width: 0;
+  }
+
+  .senheiros-table td[data-rotulo]::before {
+    content: attr(data-rotulo);
+    display: block;
+    font-size: 11px;
+    font-weight: 650;
+  }
+
+  .senheiros-table .senheiro-novo-vinculo > td {
+    grid-column: 1 / -1;
+  }
 }
