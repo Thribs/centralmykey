@@ -1,4 +1,4 @@
-const { identidadeFornecedor, inserirFornecedor, validarIdentidade } = require('./cadastro-fornecedor');
+const { formaComunicacaoFornecedor, identidadeFornecedor, inserirFornecedor, validarIdentidade } = require('./cadastro-fornecedor');
 const { avaliarProntidaoServico } = require('./servicos-implementados');
 const { obterConfiguracaoApiJoelPires } = require('./config-api-joelpires');
 
@@ -764,7 +764,7 @@ module.exports = function(app, pool) {
       const id = Number(req.params.id);
       const { fornecedor = {}, vinculo = {}, vinculo_id: vinculoId } = req.body || {};
       const camposFornecedor = ['nome', 'cpf', 'cnpj', 'horario_inicio', 'horario_fim',
-        'whatsapp', 'telefone', 'email', 'observacoes', 'ativo'];
+        'whatsapp', 'telefone', 'email', 'observacoes', 'forma_comunicacao', 'ativo'];
       const camposVinculo = ['codigo_servico', 'descricao', 'marca', 'custo', 'moeda', 'prazo_estimado_minutos', 'ativo'];
       const objetoValido = (objeto, permitidos) => objeto && typeof objeto === 'object' &&
         !Array.isArray(objeto) && Object.keys(objeto).every(campo => permitidos.includes(campo));
@@ -794,9 +794,17 @@ module.exports = function(app, pool) {
           if (Object.hasOwn(alteracoes, 'ativo') && ![0, 1].includes(alteracoes.ativo)) {
             rejeitar(400, 'Status do senheiro inválido.');
           }
+          if (Object.hasOwn(alteracoes, 'forma_comunicacao')) {
+            alteracoes.forma_comunicacao = formaComunicacaoFornecedor(alteracoes.forma_comunicacao);
+          }
           const dados = { ...atual, ...alteracoes };
           const identidade = identidadeFornecedor(dados);
-          const erro = validarIdentidade(identidade, false, atual.tipo);
+          if (['PESSOA', 'EMPRESA'].includes(atual.tipo) &&
+              ['cpf', 'cnpj'].some(campo => Object.hasOwn(alteracoes, campo))) {
+            if (identidade.cpf) alteracoes.tipo = 'PESSOA';
+            else if (identidade.cnpj) alteracoes.tipo = 'EMPRESA';
+          }
+          const erro = validarIdentidade(identidade, false, alteracoes.tipo || atual.tipo);
           if (!dados.nome || erro) rejeitar(400, erro || 'Informe o nome do senheiro.');
           for (const campo of ['cpf', 'cnpj']) {
             if (Object.hasOwn(alteracoes, campo)) alteracoes[campo] = identidade[campo];
@@ -908,6 +916,7 @@ module.exports = function(app, pool) {
         return res.status(201).json({ ok: true, fornecedor_id: fornecedorId });
       } catch (erro) {
         await connection.rollback();
+        if (erro.status === 400) return res.status(400).json({ ok: false, error: erro.message });
         if (erro.code === 'ER_DUP_ENTRY') {
           return res.status(409).json({ ok: false, error: 'CPF ou CNPJ já cadastrado como fornecedor.' });
         }

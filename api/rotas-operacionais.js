@@ -12,7 +12,7 @@ module.exports = function(app, pool) {
       const [rows] = await pool.query(`
         SELECT
           id, nome, contato, telefone, whatsapp,
-          email, tipo, horario_inicio, horario_fim,
+          email, tipo, horario_inicio, horario_fim, forma_comunicacao,
           ativo, observacoes, criado_em, cpf, cnpj, endereco, cliente_id, categoria_fornecedor
         FROM fornecedores
         ORDER BY nome

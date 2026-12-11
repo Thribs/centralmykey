@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, Minus, Plus } from 'lucide-react';
+import { Check, ChevronDown, Minus, Pen, Plus, X } from 'lucide-react';
 import {
   atualizarLinhaSenheiro,
   cadastrarFornecedor, cadastrarSenheiroComServicos, cadastrarServicoFornecedor,
@@ -9,25 +9,29 @@ import { ModalCadastro } from './Cadastros';
 import ProgressoOperacao from './ProgressoOperacao';
 
 const moedas = [['BRL', 'BRL'], ['USD', 'USD'], ['PYG', 'PYG']];
-const status = [['1', 'Ativo'], ['0', 'Desativado']];
+const canais = [
+  ['', 'Selecione'],
+  ['WHATSAPP_GRUPO', 'Grupo WhatsApp'],
+  ['WHATSAPP_INDIVIDUAL', 'Individual WhatsApp'],
+  ['SITE_FORNECEDOR', 'Site do fornecedor'],
+  ['CELULAR_APP', 'Celular App']
+];
 const colunas = [
   ['Senheiro', 'fornecedor', [['nome', 'Nome']]],
-  ['CPF / CNPJ', 'fornecedor', [['cpf', 'CPF'], ['cnpj', 'CNPJ']]],
+  ['CPF / CNPJ', 'fornecedor', [['documento', 'CPF ou CNPJ', 'documento']]],
   ['Serviço', 'regra', [['codigo_servico', 'Serviço', 'catalogo'], ['descricao', 'Descrição']]],
   ['Marca', 'regra', [['marca', 'Marca']]],
   ['Início do atendimento', 'fornecedor', [['horario_inicio', 'Início do atendimento', 'time']]],
   ['Fim do atendimento', 'fornecedor', [['horario_fim', 'Fim do atendimento', 'time']]],
   ['Custo', 'regra', [['custo', 'Custo', 'decimal'], ['moeda', 'Moeda', moedas]]],
   ['Prazo estimado', 'regra', [['prazo_estimado_minutos', 'Prazo em minutos', 'number']]],
-  ['Forma de comunicação', 'fornecedor', [['whatsapp', 'WhatsApp', 'tel'], ['telefone', 'Telefone', 'tel'], ['email', 'E-mail', 'email']]],
-  ['Status do senheiro', 'status', [['ativo', 'Status do senheiro', status]]],
-  ['Status do serviço', 'regra', [['ativo', 'Status do serviço', status]]],
+  ['Forma de comunicação', 'fornecedor', [['forma_comunicacao', 'Forma de comunicação', canais]]],
+  ['Status do serviço', 'status-servico', []],
   ['Observação', 'fornecedor', [['observacoes', 'Observação', 'textarea']]],
 ];
 const novaRegra = {
   codigo_servico: '', descricao: '', marca: '', custo: '', moeda: 'BRL', ativo: 1
 };
-const statusTexto = ativo => Number(ativo) === 1 ? 'Ativo' : 'Desativado';
 
 function mostrar(indice, fornecedor, regra) {
   switch (indice) {
@@ -39,18 +43,15 @@ function mostrar(indice, fornecedor, regra) {
     case 5: return fornecedor.horario_fim?.slice(0, 5);
     case 6: return regra && `${regra.moeda} ${Number(regra.custo).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
     case 7: return regra?.prazo_estimado_minutos == null ? '' : `${regra.prazo_estimado_minutos} min`;
-    case 8: return [fornecedor.whatsapp && `WhatsApp ${fornecedor.whatsapp}`,
-      fornecedor.telefone && `Telefone ${fornecedor.telefone}`, fornecedor.email].filter(Boolean).join(' · ');
-    case 9: return statusTexto(fornecedor.ativo);
-    case 10: return regra && (Number(regra.servico_ativo) === 0 ? 'Serviço inativo no catálogo' : statusTexto(regra.ativo));
-    case 11: return fornecedor.observacoes;
+    case 8: return fornecedor.forma_comunicacao && canais.find(([codigo]) => codigo === fornecedor.forma_comunicacao)?.[1];
+    case 10: return fornecedor.observacoes;
     default: return '';
   }
 }
 
 function Campo({ campo, dados, catalogo, alterar, form }) {
   const [nome, rotulo, tipo = 'text'] = campo;
-  const valor = dados[nome] ?? '';
+  const valor = tipo === 'documento' ? dados.cpf || dados.cnpj || '' : dados[nome] ?? '';
   const onChange = evento => alterar(nome, evento.target.value);
   const opcoes = tipo === 'catalogo' ? catalogo.map(item => [item.codigo, item.nome]) : tipo;
   const obrigatorio = ['nome', 'codigo_servico', 'custo'].includes(nome) || tipo === 'marca-obrigatoria';
@@ -65,7 +66,8 @@ function Campo({ campo, dados, catalogo, alterar, form }) {
           {opcoes.map(([codigo, legenda]) => <option key={codigo} value={codigo}>{legenda}</option>)}
         </select>
       ) : tipo === 'textarea' ? <textarea form={form} value={valor} onChange={onChange} rows={3} /> : (
-        <input form={form} type={tipo === 'decimal' ? 'number' : tipo === 'marca-obrigatoria' ? 'text' : tipo}
+        <input form={form} type={tipo === 'decimal' ? 'number' : ['marca-obrigatoria', 'documento'].includes(tipo) ? 'text' : tipo}
+          inputMode={tipo === 'documento' ? 'numeric' : undefined}
           value={tipo === 'time' ? valor.slice(0, 5) : valor}
           onChange={onChange} required={obrigatorio}
           min={tipo === 'number' || tipo === 'decimal' ? 0 : undefined}
@@ -154,6 +156,7 @@ export default function CadastroSenheiros({ token, permissoes }) {
   const [erroCadastro, setErroCadastro] = useState('');
   const [catalogoCadastro, setCatalogoCadastro] = useState([]);
   const [vinculos, setVinculos] = useState([]);
+  const [canalCadastro, setCanalCadastro] = useState('');
   const proximoVinculo = useRef(0);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
@@ -201,7 +204,7 @@ export default function CadastroSenheiros({ token, permissoes }) {
   function editarLinha(fornecedor, regra) {
     const indices = colunas.flatMap(([rotulo, escopo], indice) => (
       preferencias.ocultas.includes(rotulo) || (escopo === 'regra' && !regra) ||
-      (fornecedor.cliente_id && [0, 1, 8].includes(indice)) ? [] : [indice]
+      escopo === 'status-servico' || (fornecedor.cliente_id && [0, 1].includes(indice)) ? [] : [indice]
     ));
     iniciar(fornecedor, regra, indices);
   }
@@ -229,7 +232,11 @@ export default function CadastroSenheiros({ token, permissoes }) {
         ? { descricao: servico.nome, marca: servico.marca || '', moeda: servico.moeda || 'BRL' }
         : servico ? { descricao: servico.nome } : {};
       const destino = atual.escopo === 'nova' ? 'dados' : escopo === 'regra' ? 'vinculo' : 'fornecedor';
-      return { ...atual, [destino]: { ...atual[destino], ...padroes, [nome]: valor } };
+      const digitos = nome === 'documento' ? valor.replace(/\D/g, '').slice(0, 14) : '';
+      const campos = nome === 'documento'
+        ? { cpf: digitos.length <= 11 ? digitos : '', cnpj: digitos.length > 11 ? digitos : '' }
+        : { [nome]: valor };
+      return { ...atual, [destino]: { ...atual[destino], ...padroes, ...campos } };
     });
   }
 
@@ -263,6 +270,7 @@ export default function CadastroSenheiros({ token, permissoes }) {
   async function abrirCadastro() {
     setErroCadastro('');
     setVinculos([]);
+    setCanalCadastro('');
     setNovoCadastro(true);
     if (!podeEditar) return;
     setCatalogoCadastro([]);
@@ -289,9 +297,9 @@ export default function CadastroSenheiros({ token, permissoes }) {
     setErro('');
     try {
       if (vinculos.length) {
-        await cadastrarSenheiroComServicos(token, { ...dados, vinculos });
+        await cadastrarSenheiroComServicos(token, { ...dados, vinculos, forma_comunicacao: canalCadastro });
       } else {
-        await cadastrarFornecedor(token, { ...dados, categoria_fornecedor: 'SERVICOS' });
+        await cadastrarFornecedor(token, { ...dados, categoria_fornecedor: 'SERVICOS', forma_comunicacao: canalCadastro });
       }
       setNovoCadastro(false);
       try {
@@ -307,14 +315,33 @@ export default function CadastroSenheiros({ token, permissoes }) {
     }
   }
 
+  async function alternarVinculo(fornecedorId, regra) {
+    if (salvandoRef.current || edicao) return;
+    salvandoRef.current = true;
+    setSalvando(true);
+    setErro('');
+    const ativo = Number(regra.ativo) === 1 ? 0 : 1;
+    try {
+      await atualizarLinhaSenheiro(token, fornecedorId, { vinculo_id: regra.id, vinculo: { ativo } });
+      setLista(atual => atual.map(grupo => grupo.fornecedor.id === fornecedorId
+        ? { ...grupo, regras: grupo.regras.map(item => item.id === regra.id ? { ...item, ativo } : item) }
+        : grupo));
+    } catch (falha) {
+      setErro(falha.message);
+    } finally {
+      salvandoRef.current = false;
+      setSalvando(false);
+    }
+  }
+
   function editor(campos, catalogo) {
     return (
       <form className="senheiro-editor" onSubmit={salvar}>
         {campos.map(campo => <Campo key={campo[0]} campo={campo} dados={edicao.dados}
           catalogo={catalogo} alterar={(nome, valor) => alterar(nome, valor, catalogo)} />)}
         <div className="registry-row-actions">
-          <button type="submit" disabled={salvando}>Salvar</button>
-          <button type="button" disabled={salvando} onClick={() => setEdicao(null)}>Cancelar</button>
+          <button type="submit" disabled={salvando} title="Salvar" aria-label="Salvar"><Check size={15} /></button>
+          <button type="button" disabled={salvando} title="Cancelar" aria-label="Cancelar" onClick={() => setEdicao(null)}><X size={15} /></button>
         </div>
       </form>
     );
@@ -333,7 +360,12 @@ export default function CadastroSenheiros({ token, permissoes }) {
         salvando={salvando} erro={erroCadastro}
         aoFechar={() => { if (!salvandoRef.current) setNovoCadastro(false); }}
         aoSalvar={cadastrar}
-        camposAdicionais={podeEditar && (
+        camposAdicionais={<>
+          <div className="registry-form">
+            <Campo campo={['forma_comunicacao', 'Forma de comunicação', canais]}
+              dados={{ forma_comunicacao: canalCadastro }} alterar={(_, valor) => setCanalCadastro(valor)} />
+          </div>
+          {podeEditar && (
           <fieldset className="registry-form-fields" disabled={salvando}>
             <legend>Serviços do senheiro</legend>
             {vinculos.map((vinculo, indice) => (
@@ -362,7 +394,8 @@ export default function CadastroSenheiros({ token, permissoes }) {
                 }}><Plus size={16} aria-hidden="true" /> Adicionar serviço</button>
             </div>
           </fieldset>
-        )} />}
+          )}
+        </>} />}
       {erro && <p className="registry-page-error" role="alert">{erro}</p>}
       {carregando && <p role="status">Carregando senheiros…</p>}
       {!carregando && !lista.length && !erro && <p>Nenhum senheiro cadastrado.</p>}
@@ -404,10 +437,17 @@ export default function CadastroSenheiros({ token, permissoes }) {
                     const editando = mesmaLinha && edicao.indices.includes(indice);
                     const valores = editando && (escopo === 'regra'
                       ? { ...regra, ...edicao.vinculo } : { ...fornecedor, ...edicao.fornecedor });
-                    const vinculado = fornecedor.cliente_id && [0, 1, 8].includes(indice);
+                    const vinculado = fornecedor.cliente_id && [0, 1].includes(indice);
                     return (
                       <td key={rotulo} data-rotulo={rotulo} className={rotulo === 'Observação' ? 'senheiro-observacao' : undefined}>
-                        {editando ? <div className="senheiro-campos-linha">
+                        {escopo === 'status-servico' ? (regra ? (
+                          <input type="checkbox" className="senheiro-status-vinculo"
+                            aria-label={`Serviço ativo: ${regra.servico_nome || regra.codigo_servico} de ${fornecedor.nome}`}
+                            title={Number(regra.ativo) === 1 ? 'Desativar vínculo' : 'Ativar vínculo'}
+                            checked={Number(regra.ativo) === 1}
+                            disabled={!podeEditar || Boolean(edicao) || salvando}
+                            onChange={() => alternarVinculo(fornecedor.id, regra)} />
+                        ) : '—') : editando ? <div className="senheiro-campos-linha">
                           {campos.map(campo => <Campo key={campo[0]} campo={campo} dados={valores}
                             catalogo={catalogo} form="salvar-linha-senheiro"
                             alterar={(nome, valor) => alterar(nome, valor, catalogo, escopo)} />)}
@@ -424,16 +464,16 @@ export default function CadastroSenheiros({ token, permissoes }) {
                   <td data-rotulo="Ações">{edicao?.escopo === 'linha' &&
                     edicao.fornecedorId === fornecedor.id && edicao.regraId === regra?.id ? (
                     <form id="salvar-linha-senheiro" className="senheiro-acoes-linha" onSubmit={salvar}>
-                      <button type="submit" disabled={salvando}>Salvar</button>
-                      <button type="button" disabled={salvando} onClick={() => { setEdicao(null); setErro(''); }}>
-                        Cancelar
-                      </button>
+                      <button type="submit" disabled={salvando} title="Salvar" aria-label="Salvar"><Check size={15} /></button>
+                      <button type="button" disabled={salvando} title="Cancelar" aria-label="Cancelar"
+                        onClick={() => { setEdicao(null); setErro(''); }}><X size={15} /></button>
                     </form>
                   ) : podeEditar && (
                     <div className="senheiro-acoes-linha">
                       <button type="button" disabled={Boolean(edicao)}
                         title={`Editar linha de ${fornecedor.nome}`}
-                        onClick={() => editarLinha(fornecedor, regra)}>Editar</button>
+                        aria-label={`Editar linha de ${fornecedor.nome}`}
+                        onClick={() => editarLinha(fornecedor, regra)}><Pen size={14} /></button>
                       {linha === 0 && <BotaoVinculo
                         fornecedor={fornecedor}
                         aberto={edicao?.fornecedorId === fornecedor.id && edicao.escopo === 'nova'}

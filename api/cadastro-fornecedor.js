@@ -37,6 +37,14 @@ function categoriaFornecedor(valor = 'SERVICOS') {
   throw erro;
 }
 
+function formaComunicacaoFornecedor(valor) {
+  const forma = texto(valor);
+  if (forma === null || ['WHATSAPP_GRUPO', 'WHATSAPP_INDIVIDUAL', 'SITE_FORNECEDOR', 'CELULAR_APP'].includes(forma)) {
+    return forma;
+  }
+  throw Object.assign(new Error('Selecione uma forma de comunicação válida.'), { status: 400 });
+}
+
 async function inserirFornecedor(conexao, req, dados, clienteId = null) {
   const identidade = identidadeFornecedor(dados);
   const campos = {
@@ -47,10 +55,12 @@ async function inserirFornecedor(conexao, req, dados, clienteId = null) {
     observacoes: texto(dados.observacoes), ...identidade, cliente_id: clienteId,
     categoria_fornecedor: categoriaFornecedor(dados.categoria_fornecedor)
   };
+  const temFormaComunicacao = Object.hasOwn(dados, 'forma_comunicacao');
+  if (temFormaComunicacao) campos.forma_comunicacao = formaComunicacaoFornecedor(dados.forma_comunicacao);
   const [resultado] = await conexao.query(
     `INSERT INTO fornecedores (nome, contato, telefone, whatsapp, email, tipo,
-      horario_inicio, horario_fim, observacoes, cpf, cnpj, endereco, cliente_id, categoria_fornecedor)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      horario_inicio, horario_fim, observacoes, cpf, cnpj, endereco, cliente_id, categoria_fornecedor${temFormaComunicacao ? ', forma_comunicacao' : ''})
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${temFormaComunicacao ? ', ?' : ''})`,
     Object.values(campos)
   );
   await conexao.query(
@@ -63,4 +73,4 @@ async function inserirFornecedor(conexao, req, dados, clienteId = null) {
   return resultado.insertId;
 }
 
-module.exports = { cadastroEmSimulacao, categoriaFornecedor, identidadeFornecedor, validarIdentidade, inserirFornecedor };
+module.exports = { cadastroEmSimulacao, categoriaFornecedor, identidadeFornecedor, validarIdentidade, formaComunicacaoFornecedor, inserirFornecedor };
