@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Minus, Pen, Plus } from 'lucide-react';
 import {
   alterarStatusFornecedor, atualizarFornecedor, atualizarServicoFornecedor,
-  cadastrarFornecedor, cadastrarServicoFornecedor, listarFornecedores, listarServicosFornecedor
+  cadastrarFornecedor, cadastrarSenheiroComServicos, cadastrarServicoFornecedor,
+  listarCatalogoServicos, listarFornecedores, listarServicosFornecedor
 } from './api';
 import { ModalCadastro } from './Cadastros';
 import ProgressoOperacao from './ProgressoOperacao';
@@ -52,7 +53,7 @@ function Campo({ campo, dados, catalogo, alterar }) {
   const valor = dados[nome] ?? '';
   const onChange = evento => alterar(nome, evento.target.value);
   const opcoes = tipo === 'catalogo' ? catalogo.map(item => [item.codigo, item.nome]) : tipo;
-  const obrigatorio = ['nome', 'codigo_servico', 'custo'].includes(nome);
+  const obrigatorio = ['nome', 'codigo_servico', 'custo'].includes(nome) || tipo === 'marca-obrigatoria';
   return (
     <label>
       {rotulo}
@@ -64,7 +65,7 @@ function Campo({ campo, dados, catalogo, alterar }) {
           {opcoes.map(([codigo, legenda]) => <option key={codigo} value={codigo}>{legenda}</option>)}
         </select>
       ) : tipo === 'textarea' ? <textarea value={valor} onChange={onChange} rows={3} /> : (
-        <input type={tipo === 'decimal' ? 'number' : tipo}
+        <input type={tipo === 'decimal' ? 'number' : tipo === 'marca-obrigatoria' ? 'text' : tipo}
           value={tipo === 'time' ? valor.slice(0, 5) : valor}
           onChange={onChange} required={obrigatorio}
           min={tipo === 'number' || tipo === 'decimal' ? 0 : undefined}
@@ -90,6 +91,9 @@ export default function CadastroSenheiros({ token, permissoes }) {
   const [edicao, setEdicao] = useState(null);
   const [novoCadastro, setNovoCadastro] = useState(false);
   const [erroCadastro, setErroCadastro] = useState('');
+  const [catalogoCadastro, setCatalogoCadastro] = useState([]);
+  const [vinculos, setVinculos] = useState([]);
+  const proximoVinculo = useRef(0);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -172,6 +176,27 @@ export default function CadastroSenheiros({ token, permissoes }) {
     }
   }
 
+  async function abrirCadastro() {
+    setErroCadastro('');
+    setVinculos([]);
+    setNovoCadastro(true);
+    if (!podeEditar) return;
+    setCatalogoCadastro([]);
+    try {
+      const resposta = await listarCatalogoServicos(token);
+      setCatalogoCadastro((resposta.dados || []).filter(item => Number(item.ativo) === 1));
+    } catch (falha) {
+      setErroCadastro(falha.message);
+    }
+  }
+
+  function alterarVinculo(id, campo, valor) {
+    const servico = campo === 'codigo_servico' && catalogoCadastro.find(item => item.codigo === valor);
+    const padroes = servico ? { marca: servico.marca || '', moeda: servico.moeda || 'BRL' } : {};
+    setVinculos(atuais => atuais.map(item => item.id === id
+      ? { ...item, ...padroes, [campo]: valor } : item));
+  }
+
   async function cadastrar(dados) {
     if (salvandoRef.current) return;
     salvandoRef.current = true;
@@ -179,7 +204,11 @@ export default function CadastroSenheiros({ token, permissoes }) {
     setErroCadastro('');
     setErro('');
     try {
-      await cadastrarFornecedor(token, { ...dados, categoria_fornecedor: 'SERVICOS' });
+      if (vinculos.length) {
+        await cadastrarSenheiroComServicos(token, { ...dados, vinculos });
+      } else {
+        await cadastrarFornecedor(token, { ...dados, categoria_fornecedor: 'SERVICOS' });
+      }
       setNovoCadastro(false);
       try {
         setLista(await consultar());
@@ -213,16 +242,43 @@ export default function CadastroSenheiros({ token, permissoes }) {
       <header className="registry-heading">
         <h1>Senheiros</h1>
         {podeCriar && <div className="registry-actions">
-          <button type="button" disabled={carregando || Boolean(edicao)} onClick={() => {
-            setErroCadastro('');
-            setNovoCadastro(true);
-          }}><Plus size={16} aria-hidden="true" /> Novo senheiro</button>
+          <button type="button" disabled={carregando || Boolean(edicao)} onClick={abrirCadastro}><Plus size={16} aria-hidden="true" /> Novo senheiro</button>
         </div>}
       </header>
       {novoCadastro && <ModalCadastro tipo="fornecedor" cadastroSenheiro
         salvando={salvando} erro={erroCadastro}
         aoFechar={() => { if (!salvandoRef.current) setNovoCadastro(false); }}
-        aoSalvar={cadastrar} />}
+        aoSalvar={cadastrar}
+        camposAdicionais={podeEditar && (
+          <fieldset className="registry-form-fields" disabled={salvando}>
+            <legend>Serviços do senheiro</legend>
+            {vinculos.map((vinculo, indice) => (
+              <fieldset key={vinculo.id} className="registry-form">
+                <legend>Vínculo {indice + 1}</legend>
+                {[
+                  ['codigo_servico', 'Serviço', 'catalogo'], ['marca', 'Marca', 'marca-obrigatoria'],
+                  ['custo', 'Custo', 'decimal'], ['moeda', 'Moeda', moedas],
+                  ['prazo_estimado_minutos', 'Prazo em minutos', 'number']
+                ].map(campo => (
+                  <Campo key={campo[0]} campo={campo} dados={vinculo} catalogo={catalogoCadastro}
+                    alterar={(nome, valor) => alterarVinculo(vinculo.id, nome, valor)} />
+                ))}
+                <div className="registry-actions">
+                  <button type="button" onClick={() => setVinculos(atuais => atuais.filter(item => item.id !== vinculo.id))}>
+                    Remover vínculo
+                  </button>
+                </div>
+              </fieldset>
+            ))}
+            <div className="registry-actions">
+              <button type="button" disabled={!catalogoCadastro.length || vinculos.length >= 100}
+                onClick={() => {
+                  const id = ++proximoVinculo.current;
+                  setVinculos(atuais => [...atuais, { ...novaRegra, id }]);
+                }}><Plus size={16} aria-hidden="true" /> Adicionar serviço</button>
+            </div>
+          </fieldset>
+        )} />}
       {erro && <p className="registry-page-error" role="alert">{erro}</p>}
       {carregando && <p role="status">Carregando senheiros…</p>}
       {!carregando && !lista.length && !erro && <p>Nenhum senheiro cadastrado.</p>}

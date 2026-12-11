@@ -121,6 +121,7 @@ function obterToken() {
 export function ModalCadastro({
   tipo,
   cadastroSenheiro = false,
+  camposAdicionais,
   registro,
   somenteLeitura,
   salvando,
@@ -487,6 +488,7 @@ export function ModalCadastro({
             )}
           </div>
           </fieldset>
+          {camposAdicionais}
 
           <footer>
             <button type="button" className="registry-cancel" onClick={aoFechar}>

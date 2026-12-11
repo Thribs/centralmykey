@@ -713,6 +713,15 @@ export async function buscarResumoFornecedores(token) {
   return lerResposta(resposta);
 }
 
+export async function cadastrarSenheiroComServicos(token, dados) {
+  const resposta = await requisitar(`${API_URL}/api/senheiros/com-servicos`, {
+    method: 'POST',
+    headers: cabecalhoAutenticado(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(dados)
+  });
+  return lerResposta(resposta);
+}
+
 export async function cadastrarFornecedor(token, dados) {
   const resposta = await requisitar(`${API_URL}/api/fornecedores`, {
     method: 'POST',

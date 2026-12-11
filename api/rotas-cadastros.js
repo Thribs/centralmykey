@@ -1,3 +1,4 @@
+const { identidadeFornecedor, inserirFornecedor, validarIdentidade } = require('./cadastro-fornecedor');
 const { avaliarProntidaoServico } = require('./servicos-implementados');
 const { obterConfiguracaoApiJoelPires } = require('./config-api-joelpires');
 
@@ -357,7 +358,7 @@ module.exports = function(app, pool) {
 
       const nome = texto(req.body.nome);
       const tipo = String(req.body.tipo || 'PESSOA').toUpperCase();
-      const { categoriaFornecedor, identidadeFornecedor, validarIdentidade } = require('./cadastro-fornecedor');
+      const { categoriaFornecedor } = require('./cadastro-fornecedor');
 
       if (Object.hasOwn(req.body, 'categoria_fornecedor')) {
         try {
@@ -643,15 +644,7 @@ module.exports = function(app, pool) {
 
       let id = vinculoId;
       if (criar) {
-        const [resultado] = await connection.query(`
-          INSERT INTO fornecedor_servicos
-            (fornecedor_id, codigo_servico, descricao, marca, modelo,
-             ano_inicio, ano_fim, custo, moeda, prazo_estimado_minutos, ativo)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `, [fornecedorId, dados.codigo_servico, dados.descricao, dados.marca,
-          dados.modelo, dados.ano_inicio, dados.ano_fim, dados.custo,
-          dados.moeda, dados.prazo_estimado_minutos, dados.ativo]);
-        id = resultado.insertId;
+        id = await inserirVinculoFornecedor(connection, fornecedorId, dados);
       } else {
         await connection.query(`
           UPDATE fornecedor_servicos
@@ -692,6 +685,89 @@ module.exports = function(app, pool) {
       connection.release();
     }
   };
+
+  async function inserirVinculoFornecedor(connection, fornecedorId, dados) {
+    const [resultado] = await connection.query(`
+      INSERT INTO fornecedor_servicos
+        (fornecedor_id, codigo_servico, descricao, marca, modelo,
+         ano_inicio, ano_fim, custo, moeda, prazo_estimado_minutos, ativo)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `, [fornecedorId, dados.codigo_servico, dados.descricao, dados.marca,
+      dados.modelo, dados.ano_inicio, dados.ano_fim, dados.custo,
+      dados.moeda, dados.prazo_estimado_minutos, dados.ativo]);
+    return resultado.insertId;
+  }
+
+  app.post('/api/senheiros/com-servicos', autenticarToken,
+    exigirPermissao('FORNECEDORES', 'criar'), exigirPermissao('FORNECEDORES', 'editar'),
+    async (req, res) => {
+      const corpo = req.body || {};
+      const tipo = String(corpo.tipo || 'PESSOA').toUpperCase();
+      if (!texto(corpo.nome) || !['PESSOA', 'EMPRESA'].includes(tipo)) {
+        return res.status(400).json({ ok: false, error: 'Informe o nome e o tipo do senheiro.' });
+      }
+      const erroIdentidade = validarIdentidade(identidadeFornecedor(corpo), true, tipo);
+      if (erroIdentidade) return res.status(400).json({ ok: false, error: erroIdentidade });
+      if (!Array.isArray(corpo.vinculos) || !corpo.vinculos.length || corpo.vinculos.length > 100) {
+        return res.status(400).json({ ok: false, error: 'Informe de 1 a 100 serviços.' });
+      }
+
+      const vinculos = [];
+      const unicos = new Set();
+      for (const [indice, item] of corpo.vinculos.entries()) {
+        const entrada = { codigo_servico: item?.codigo_servico, marca: item?.marca, custo: item?.custo,
+          moeda: item?.moeda, prazo_estimado_minutos: item?.prazo_estimado_minutos };
+        const { dados, erro } = validarServicoFornecedor(entrada);
+        if (erro || !dados?.marca || texto(entrada.custo) === null) {
+          return res.status(400).json({ ok: false,
+            error: `Vínculo ${indice + 1}: ${erro || 'preencha o serviço, a marca e o custo.'}` });
+        }
+        const marca = dados.marca.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase();
+        const chave = JSON.stringify([dados.codigo_servico, marca]);
+        if (unicos.has(chave)) {
+          return res.status(409).json({ ok: false, error: `Vínculo ${indice + 1}: serviço e marca repetidos.` });
+        }
+        unicos.add(chave);
+        vinculos.push(dados);
+      }
+
+      const connection = await pool.getConnection();
+      try {
+        await connection.beginTransaction();
+        const codigos = [...new Set(vinculos.map(item => item.codigo_servico))];
+        const [servicos] = await connection.query(
+          'SELECT codigo, nome FROM servicos WHERE ativo = 1 AND codigo IN (?) FOR SHARE', [codigos]
+        );
+        const nomes = new Map(servicos.map(item => [item.codigo, item.nome]));
+        if (nomes.size !== codigos.length) {
+          await connection.rollback();
+          return res.status(409).json({ ok: false, error: 'Um serviço do catálogo foi desativado. Atualize a lista.' });
+        }
+        const fornecedorId = await inserirFornecedor(connection, req, {
+          ...corpo, tipo, categoria_fornecedor: 'SERVICOS'
+        });
+        for (const vinculo of vinculos) {
+          const dados = { ...vinculo, descricao: nomes.get(vinculo.codigo_servico) };
+          const id = await inserirVinculoFornecedor(connection, fornecedorId, dados);
+          await registrarAuditoriaFornecedor(connection, req, {
+            acao: 'CRIAR_SERVICO', entidade: 'fornecedor_servicos', entidadeId: id,
+            descricao: 'Serviço vinculado ao fornecedor', antes: null,
+            depois: { id, fornecedor_id: fornecedorId, ...dados }
+          });
+        }
+        await connection.commit();
+        return res.status(201).json({ ok: true, fornecedor_id: fornecedorId });
+      } catch (erro) {
+        await connection.rollback();
+        if (erro.code === 'ER_DUP_ENTRY') {
+          return res.status(409).json({ ok: false, error: 'CPF ou CNPJ já cadastrado como fornecedor.' });
+        }
+        console.error('Erro ao cadastrar senheiro com serviços:', erro.code || erro.name);
+        return res.status(500).json({ ok: false, error: 'Erro ao cadastrar senheiro e serviços.' });
+      } finally {
+        connection.release();
+      }
+    });
 
   app.post(
     '/api/fornecedores/:id/servicos',
