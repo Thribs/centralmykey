@@ -131,7 +131,7 @@ export default function CadastroSenheiros({ token, permissoes }) {
   const visiveis = colunas.filter(([rotulo]) => !preferencias.ocultas.includes(rotulo));
   const larguraPersonalizada = visiveis.some(([rotulo]) => preferencias.larguras[rotulo]);
   const larguraTabela = larguraPersonalizada
-    ? visiveis.reduce((total, [rotulo]) => total + (preferencias.larguras[rotulo] || larguraMinima), 50)
+    ? visiveis.reduce((total, [rotulo]) => total + (preferencias.larguras[rotulo] || larguraMinima), 64 + (colunas.length - visiveis.length) * 16)
     : undefined;
 
   useEffect(() => {
@@ -195,7 +195,7 @@ export default function CadastroSenheiros({ token, permissoes }) {
   function alterarVisibilidade(rotulo, ocultar) {
     setPreferencias(atual => ({ ...atual, ocultas: ocultar
       ? [...atual.ocultas, rotulo] : atual.ocultas.filter(item => item !== rotulo) }));
-    menuColunas.current.hidePopover();
+    if (menuColunas.current?.matches(':popover-open')) menuColunas.current.hidePopover();
   }
 
   function editarLinha(fornecedor, regra) {
@@ -368,7 +368,14 @@ export default function CadastroSenheiros({ token, permissoes }) {
       {!carregando && !lista.length && !erro && <p>Nenhum senheiro cadastrado.</p>}
       {lista.length > 0 && <div className="registry-panel registry-table-wrap senheiros-wrap">
         <table className="registry-table senheiros-table" style={{ '--largura-senheiros': larguraTabela ? `${larguraTabela}px` : undefined }}>
-          <thead><tr>{visiveis.map(([rotulo]) => <th key={rotulo} scope="col"
+          <thead><tr>{colunas.map(([rotulo]) => preferencias.ocultas.includes(rotulo) ? (
+            <th key={rotulo} scope="col" className="senheiro-coluna-oculta" aria-label={`Coluna oculta: ${rotulo}`}>
+              <button type="button" aria-label={`Reexibir coluna ${rotulo}`} title={`Reexibir ${rotulo}`}
+                disabled={Boolean(edicao)} onClick={() => alterarVisibilidade(rotulo, false)}>
+                <span aria-hidden="true" />
+              </button>
+            </th>
+          ) : <th key={rotulo} scope="col"
             onContextMenu={evento => abrirOpcoesColuna(evento, rotulo)}
             style={{ width: preferencias.larguras[rotulo] }}>
             {rotulo}
@@ -389,7 +396,9 @@ export default function CadastroSenheiros({ token, permissoes }) {
               {(regras.length ? regras : [null]).map((regra, linha) => (
                 <tr key={regra?.id ?? 'sem-servico'}>
                   {colunas.map(([rotulo, escopo, campos], indice) => {
-                    if (preferencias.ocultas.includes(rotulo)) return null;
+                    if (preferencias.ocultas.includes(rotulo)) {
+                      return <td key={rotulo} className="senheiro-coluna-oculta" aria-hidden="true" />;
+                    }
                     const mesmaLinha = edicao?.escopo === 'linha' && edicao.fornecedorId === fornecedor.id &&
                       edicao.regraId === regra?.id;
                     const editando = mesmaLinha && edicao.indices.includes(indice);
@@ -436,7 +445,7 @@ export default function CadastroSenheiros({ token, permissoes }) {
                 </tr>
               ))}
               {edicao?.fornecedorId === fornecedor.id && edicao.escopo === 'nova' && (
-                <tr className="senheiro-novo-vinculo"><td colSpan={visiveis.length + 1}>
+                <tr className="senheiro-novo-vinculo"><td colSpan={colunas.length + 1}>
                   <strong>Vincular serviço a {fornecedor.nome}</strong>
                   {editor(colunas.filter(([, escopo]) => escopo === 'regra').flatMap(([, , campos]) => campos), catalogo)}
                 </td></tr>

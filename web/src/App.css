@@ -6502,3 +6502,58 @@ border:1px solid light-dark(#dbe0eb, #414966);border-radius:8px;background:light
 .senheiro-menu-coluna button:is(:hover, :focus-visible) {
   background: light-dark(#eaf0ff, #283657);
 }
+
+.senheiros-table :is(th, td).senheiro-coluna-oculta {
+  width: 16px;
+  padding: 0;
+}
+
+.senheiros-table .senheiro-coluna-oculta button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.senheiros-table .senheiro-coluna-oculta button > span {
+  width: 5px;
+  height: 14px;
+  border-inline: 1px solid currentColor;
+}
+
+.senheiros-table .senheiro-coluna-oculta button:is(:hover, :focus-visible) {
+  background: light-dark(#cddaf5, #414966);
+}
+
+@container (max-width: 920px) {
+  .senheiros-table tbody td.senheiro-coluna-oculta {
+    display: none;
+  }
+
+  .senheiros-table thead:has(.senheiro-coluna-oculta) {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .senheiros-table thead:has(.senheiro-coluna-oculta) tr {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .senheiros-table thead:has(.senheiro-coluna-oculta) th:not(.senheiro-coluna-oculta) {
+    display: none;
+  }
+
+  .senheiros-table thead th.senheiro-coluna-oculta {
+    flex: 0 0 24px;
+  }
+}
