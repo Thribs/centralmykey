@@ -899,15 +899,6 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                 })))}
                 placeholder="Nome, CPF ou CNPJ" />
             </label>
-            <label>Status
-              <select value={status} onChange={evento => mudarFiltro(() => setStatus(evento.target.value))}>
-                <option value="">Todos os status</option>
-                <option value="AGUARDANDO_REPROCESSAMENTO">Aguardando reprocessamento</option>
-                {Object.entries(STATUS).map(([codigo, nome]) => (
-                  <option key={codigo} value={codigo}>{nome}</option>
-                ))}
-              </select>
-            </label>
           </div>
           {periodo === 'personalizado' && (
             <div className="order-filter-grid orders-period">
@@ -943,6 +934,15 @@ export default function Pedidos({ buscaInicial = '', permissoes = [] }) {
                   </select>
                 </label>
               ))}
+              <label>Status
+                <select value={status} onChange={evento => mudarFiltro(() => setStatus(evento.target.value))}>
+                  <option value="">Todos os status</option>
+                  <option value="AGUARDANDO_REPROCESSAMENTO">Aguardando reprocessamento</option>
+                  {Object.entries(STATUS).map(([codigo, nome]) => (
+                    <option key={codigo} value={codigo}>{nome}</option>
+                  ))}
+                </select>
+              </label>
             </div>
             <span aria-live="polite">{total} pedido(s)</span>
           </div>
