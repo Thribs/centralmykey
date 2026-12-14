@@ -3137,3 +3137,66 @@ test('bloqueio de cliente só ocorre depois da confirmação', async ({ page }) 
   expect(alteracoes).toBe(1);
   expect(confirmacoes).toHaveLength(0);
 });
+
+test('consulta de placa recupera histórico e desbloqueia a tela após falha', async ({ page }) => {
+  const registro = {
+    placa: 'ABC1D23', marca: 'Marca de teste', modelo: 'Modelo de teste', ano: '2020',
+    chassi: 'TESTE123456789012', consultada_em: '2026-12-14T12:00:00Z'
+  };
+  let salvo = false;
+  let chamadas = 0;
+  let liberarConsulta;
+  const respostaLenta = new Promise(resolve => { liberarConsulta = resolve; });
+
+  await prepararPagina(page, async (route, url) => {
+    if (url.pathname === '/api/pedidos/consultas-placas') {
+      await json(route, { dados: salvo ? [registro] : [], tem_proxima: false });
+      return true;
+    }
+    if (url.pathname === '/api/pedidos/consultar-placa') {
+      chamadas++;
+      if (route.request().postDataJSON().placa === registro.placa) {
+        await respostaLenta;
+        salvo = true;
+        await json(route, { ok: true, veiculo: registro });
+      } else {
+        await json(route, { ok: false, error: 'Consulta indisponível.' }, 502);
+      }
+      return true;
+    }
+    return false;
+  });
+
+  await page.goto('/');
+  await page.getByRole('navigation').getByRole('button', { name: 'Consulta de placas', exact: true }).click();
+  await expect(page.getByText('Nenhuma consulta salva.')).toBeVisible();
+
+  const placa = page.getByRole('textbox', { name: 'Placa', exact: true });
+  const consultar = page.getByRole('button', { name: 'Consultar placa', exact: true });
+  const progresso = page.locator('dialog[open]');
+  const consultaSalva = page.getByRole('button', { name: registro.placa, exact: true });
+
+  await placa.fill(registro.placa);
+  await consultar.click();
+  try {
+    await expect(progresso).toBeVisible();
+    await expect(placa).toBeDisabled();
+    await expect(consultar).toBeDisabled();
+  } finally {
+    liberarConsulta();
+  }
+  await expect(progresso).toHaveCount(0);
+  await expect(consultaSalva).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('navigation').getByRole('button', { name: 'Consulta de placas', exact: true }).click();
+  await consultaSalva.click();
+  await expect(page.getByRole('region', { name: 'Dados do veículo' })).toContainText(registro.chassi);
+  expect(chamadas).toBe(1);
+
+  await placa.fill('DEF2G34');
+  await consultar.click();
+  await expect(page.getByText('Consulta indisponível.')).toBeVisible();
+  await expect(progresso).toHaveCount(0);
+  await expect(placa).toBeEnabled();
+});

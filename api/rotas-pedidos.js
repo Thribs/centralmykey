@@ -1,5 +1,5 @@
 const { acertoPendente, localizarSenhaAjustada, observacaoAcertoSenha, MENSAGEM_ACERTO } = require('./acerto-senha-pedido');
-const { consultarPlaca, ErroConsultaPlaca } = require('./consulta-placas-joelpires');
+const registrarRotasConsultasPlacas = require('./rotas-consultas-placas');
 const { padraoBuscaTextual, buscaTextualSql } = require('./busca-textual');
 const { capitalizarCadastro } = require('./capitalizacao-cadastros');
 const { configuracao: configuracaoComunicacoes } = require('./processar-comunicacoes-outbox');
@@ -2144,17 +2144,7 @@ if (bancoProprio.length) {
     });
   });
 
-  app.post('/api/pedidos/consultar-placa', autenticarToken, exigirPermissao('PEDIDOS_SENHAS', 'visualizar'), async (req, res) => {
-    res.set('Cache-Control', 'no-store');
-    try {
-      return res.json({ ok: true, veiculo: await consultarPlaca(req.body?.placa) });
-    } catch (erro) {
-      if (erro instanceof ErroConsultaPlaca) {
-        return res.status(erro.status).json({ ok: false, error: erro.message });
-      }
-      return res.status(502).json({ ok: false, error: 'Consulta de placas indisponível no momento.' });
-    }
-  });
+  registrarRotasConsultasPlacas(app, autenticarToken, exigirPermissao);
 
   app.get('/api/pedidos/clientes-edicao', autenticarToken, exigirPermissao('PEDIDOS_SENHAS', 'visualizar'), async (req, res) => {
     const busca = String(req.query.busca || '').trim().slice(0, 120);

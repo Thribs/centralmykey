@@ -1,7 +1,7 @@
 import ProgressoOperacao from './ProgressoOperacao';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
-import { consultarPlacaPedido } from './api';
+import { consultarPlacaPedido, listarConsultasPlacas } from './api';
 
 const CAMPOS = [
   ['marca', 'Marca'],
@@ -10,32 +10,74 @@ const CAMPOS = [
   ['chassi', 'Chassi']
 ];
 
+const formatarData = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
 export default function ConsultaPlacas({ token }) {
   const [placa, setPlaca] = useState('');
   const [veiculo, setVeiculo] = useState(null);
   const [erro, setErro] = useState('');
-  const [consultando, setConsultando] = useState(false);
+  const [operacao, setOperacao] = useState('');
+  const [historico, setHistorico] = useState(null);
+  const [erroHistorico, setErroHistorico] = useState('');
+  const carregandoHistorico = !historico && !erroHistorico;
+  const ocupado = Boolean(operacao) || carregandoHistorico;
+
+  useEffect(() => {
+    let ativo = true;
+    listarConsultasPlacas(token, 1).then(
+      dados => { if (ativo) setHistorico({ ...dados, pagina: 1 }); },
+      falha => { if (ativo) setErroHistorico(falha.message); }
+    );
+    return () => { ativo = false; };
+  }, [token]);
+
+  async function carregarHistorico(pagina) {
+    setErroHistorico('');
+    try {
+      const dados = await listarConsultasPlacas(token, pagina);
+      setHistorico({ ...dados, pagina });
+    } catch (falha) {
+      setErroHistorico(falha.message);
+    }
+  }
+
+  async function mudarPagina(pagina) {
+    if (ocupado) return;
+    setOperacao('Carregando histórico de placas…');
+    try {
+      await carregarHistorico(pagina);
+    } finally {
+      setOperacao('');
+    }
+  }
+
+  function abrirConsulta(registro) {
+    setPlaca(registro.placa);
+    setVeiculo(registro);
+    setErro('');
+  }
 
   async function consultar(evento) {
     evento.preventDefault();
-    if (consultando || !placa.trim()) return;
+    if (ocupado || !placa.trim()) return;
 
-    setConsultando(true);
+    setOperacao('Consultando placa…');
     setVeiculo(null);
     setErro('');
     try {
       const dados = await consultarPlacaPedido(token, placa);
       setVeiculo(dados.veiculo);
+      await carregarHistorico(1);
     } catch (falha) {
       setErro(falha.message);
     } finally {
-      setConsultando(false);
+      setOperacao('');
     }
   }
 
   return (
     <section className="vault-page">
-      {consultando && <ProgressoOperacao mensagem="Consultando placa…" />}
+      {operacao && <ProgressoOperacao mensagem={operacao} />}
       <div className="vault-heading">
         <div><h1>Consulta de placas</h1></div>
       </div>
@@ -49,10 +91,10 @@ export default function ConsultaPlacas({ token }) {
                 setVeiculo(null);
                 setErro('');
               }}
-              disabled={consultando} autoComplete="off" maxLength={10} required />
+              disabled={Boolean(operacao)} autoComplete="off" maxLength={10} required />
           </label>
-          <button type="submit" disabled={consultando || !placa.trim()}>
-            {consultando ? 'Consultando…' : 'Consultar placa'}
+          <button type="submit" disabled={ocupado || !placa.trim()}>
+            Consultar placa
           </button>
         </form>
         {erro && <div className="vault-page-error" role="alert">{erro}</div>}
@@ -63,6 +105,56 @@ export default function ConsultaPlacas({ token }) {
               <tbody><tr>{CAMPOS.map(([campo]) => <td key={campo}>{veiculo[campo] || '—'}</td>)}</tr></tbody>
             </table>
           </div>
+        )}
+      </div>
+      <h2>Minhas consultas</h2>
+      <div className="vault-panel">
+        {carregandoHistorico && !operacao && <p role="status">Carregando consultas salvas…</p>}
+        {erroHistorico && (
+          <div className="vault-page-error" role="alert">
+            {erroHistorico}{' '}
+            <button type="button" disabled={ocupado} onClick={() => mudarPagina(historico?.pagina ?? 1)}>
+              Tentar novamente
+            </button>
+          </div>
+        )}
+        {historico?.dados.length === 0 && <p>Nenhuma consulta salva.</p>}
+        {historico?.dados.length > 0 && (
+          <>
+            <div className="vault-table-wrap" role="region" aria-label="Minhas consultas">
+              <table className="vault-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Placa</th>
+                    {CAMPOS.map(([campo, titulo]) => <th key={campo} scope="col">{titulo}</th>)}
+                    <th scope="col">Data da consulta</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {historico.dados.map(registro => (
+                    <tr key={registro.placa}>
+                      <td>
+                        <button type="button" disabled={ocupado} onClick={() => abrirConsulta(registro)}>
+                          {registro.placa}
+                        </button>
+                      </td>
+                      {CAMPOS.map(([campo]) => <td key={campo}>{registro[campo] || '—'}</td>)}
+                      <td>{formatarData.format(new Date(registro.consultada_em))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {(historico.pagina > 1 || historico.tem_proxima) && (
+              <footer className="vault-pagination">
+                <button type="button" disabled={ocupado || historico.pagina === 1}
+                  onClick={() => mudarPagina(historico.pagina - 1)}>Anterior</button>
+                <span>Página {historico.pagina}</span>
+                <button type="button" disabled={ocupado || !historico.tem_proxima}
+                  onClick={() => mudarPagina(historico.pagina + 1)}>Próxima</button>
+              </footer>
+            )}
+          </>
         )}
       </div>
     </section>

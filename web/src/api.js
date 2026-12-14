@@ -277,6 +277,15 @@ export async function consultarPlacaPedido(token, placa) {
   return lerResposta(resposta);
 }
 
+export async function listarConsultasPlacas(token, pagina) {
+  const parametros = new URLSearchParams({ pagina });
+  const resposta = await requisitar(
+    `${API_URL}/api/pedidos/consultas-placas?${parametros}`,
+    { headers: cabecalhoAutenticado(token) }
+  );
+  return lerResposta(resposta);
+}
+
 export async function buscarResumoPedidos(token, { periodo, dataInicio, dataFim } = {}) {
   const parametros = new URLSearchParams({ periodo: periodo === 'hoje' ? 'hoje' : 'todos' });
   if (dataInicio) parametros.set('data_inicio', dataInicio);
