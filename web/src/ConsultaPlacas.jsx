@@ -12,6 +12,17 @@ const CAMPOS = [
 
 const formatarData = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
+function situacaoConsulta(registro) {
+  switch (registro.codigo_resposta) {
+    case 200: return 'Concluída';
+    case 400: return 'Placa inválida';
+    case 404: return 'Placa não encontrada';
+    case null: return 'Sem confirmação';
+    case undefined: return 'Concluída';
+    default: return 'Falha na consulta';
+  }
+}
+
 export default function ConsultaPlacas({ token }) {
   const [placa, setPlaca] = useState('');
   const [veiculo, setVeiculo] = useState(null);
@@ -128,18 +139,22 @@ export default function ConsultaPlacas({ token }) {
                     <th scope="col">Placa</th>
                     {CAMPOS.map(([campo, titulo]) => <th key={campo} scope="col">{titulo}</th>)}
                     <th scope="col">Data da consulta</th>
+                    <th scope="col">Situação</th>
                   </tr>
                 </thead>
                 <tbody>
                   {historico.dados.map(registro => (
-                    <tr key={registro.placa}>
+                    <tr key={registro.id_consulta ?? registro.placa}>
                       <td>
-                        <button type="button" disabled={ocupado} onClick={() => abrirConsulta(registro)}>
-                          {registro.placa}
-                        </button>
+                        {(registro.codigo_resposta ?? (registro.id_consulta ? null : 200)) === 200 ? (
+                          <button type="button" disabled={ocupado} onClick={() => abrirConsulta(registro)}>
+                            {registro.placa}
+                          </button>
+                        ) : (registro.placa || '—')}
                       </td>
                       {CAMPOS.map(([campo]) => <td key={campo}>{registro[campo] || '—'}</td>)}
                       <td>{formatarData.format(new Date(registro.consultada_em))}</td>
+                      <td>{situacaoConsulta(registro)}</td>
                     </tr>
                   ))}
                 </tbody>
