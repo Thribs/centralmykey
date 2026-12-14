@@ -19,6 +19,12 @@ function normalizarPlaca(placaInformada) {
 }
 
 const escopoPlacas = 'placas:historico';
+const enderecoTestePadrao = 'https://teste-vercel.api.joelpires.com.br';
+const enderecosTestePlacas = new Set([
+  enderecoTestePadrao,
+  'https://teste.api.joelpires.com.br',
+  'https://testes.api.joelpires.com.br'
+]);
 let token;
 let renovacao;
 
@@ -56,7 +62,11 @@ async function obterToken(base) {
 
 async function solicitarConsulta(usuarioId, { placa, pagina }) {
   const ambiente = String(process.env.AMBIENTE_API_JOELPIRES || 'teste').trim().toLowerCase();
-  const base = Object.hasOwn(AMBIENTES, ambiente) ? AMBIENTES[ambiente] : null;
+  const enderecoTeste = (process.env.URL_API_JOELPIRES_PLACAS_TESTE || enderecoTestePadrao)
+    .trim().replace(/\/$/, '');
+  const base = ambiente === 'teste' && enderecosTestePlacas.has(enderecoTeste)
+    ? enderecoTeste
+    : ambiente === 'publico' ? AMBIENTES.publico : null;
   if (!base) {
     throw new ErroConsultaPlaca(503, 'O histórico de placas está indisponível no momento.');
   }
