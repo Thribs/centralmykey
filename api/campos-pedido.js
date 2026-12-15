@@ -1,4 +1,5 @@
-const { buscarSenhaFonteVerdade, obterMontadoraId } = require('./consulta-api-joelpires');
+const { obterMontadoraId } = require('./consulta-api-joelpires');
+const { consultarSenhaManual, listarSenhasManuais } = require('./consulta-banco-senhas');
 
 const TIPOS = ['forma_pagamento', 'vendedor', 'senheiro'];
 const LIMITE_SKU = 2_000_000_000;
@@ -86,18 +87,16 @@ const MOTIVOS_REAPROVEITAMENTO = new Set([
   'PEDIDO_ANTES_DA_CONSULTA', 'OUTRO'
 ]);
 
-const MOTIVOS_COMPRA = new Set(['DADOS_INCORRETOS', 'SENHA_INCOMPLETA', 'SENHAS_DIVERGENTES', 'OUTRO']);
+const MOTIVOS_COMPRA = new Set([...MOTIVOS_REAPROVEITAMENTO, 'SENHA_INCOMPLETA', 'SENHAS_DIVERGENTES']);
 
 function marcaNormalizada(marca) {
   const nome = String(marca || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   return nome === 'CHEVROLET' ? 'GM' : nome;
 }
 
-async function existeSenhaReaproveitavel(connection, servico, chassi, marca) {
-  const consulta = await buscarSenhaFonteVerdade(connection, {
-    chassi, codigoServico: servico.codigo, marca: servico.codigo === 'GM_SENHA' ? 'GM' : (servico.marca || marca)
-  }, { somenteCache: true });
-  return consulta.status === 'ENCONTRADO';
+async function existeSenhaReaproveitavel(connection, servico, chassi) {
+  const registros = await listarSenhasManuais(connection, { chassi, codigoServico: servico.codigo });
+  return registros.length > 0;
 }
 
 async function verificarDivergenciaMarcaChassi(connection, servico, chassi, marcaInformada) {
@@ -136,14 +135,14 @@ async function verificarMarcaSenha(connection, servico, chassi, marcaInformada, 
     return 'A marca informada não corresponde ao serviço de senha selecionado.';
   }
 
-  const emBanco = await existeSenhaReaproveitavel(connection, servico, chassi, marca);
+  const emBanco = await existeSenhaReaproveitavel(connection, servico, chassi);
   if (emBanco && !campos.acerto_senha?.pendente) {
-    if (!campos.reaproveitar_senha) return 'Senha em banco de dados. Selecione Reaproveitada.';
+    if (!campos.reaproveitar_senha) return 'Senha em banco de dados. Escolha reaproveitar ou justifique a compra com o senheiro.';
     const justificativa = campos.justificativa_reaproveitamento;
     if (campos.banco_senha_id) {
-      const selecionada = await buscarSenhaFonteVerdade(connection, {
-        chassi, codigoServico: servico.codigo, marca
-      }, { somenteCache: true, senhaId: campos.banco_senha_id });
+      const selecionada = await consultarSenhaManual(connection, {
+        chassi, codigoServico: servico.codigo, senhaId: campos.banco_senha_id
+      });
       return selecionada.status === 'ENCONTRADO' && justificativa?.confirmado
         ? null : 'A senha selecionada não está mais disponível para reaproveitamento.';
     }

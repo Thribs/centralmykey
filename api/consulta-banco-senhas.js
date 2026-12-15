@@ -99,4 +99,48 @@ async function existeChassiNoBanco(connection, { chassi, codigoServico }) {
   return Boolean(registro);
 }
 
-module.exports = { buscarSenhaNoBanco, existeChassiNoBanco, normalizarChassi };
+const CAMPOS_SENHA = ['codigo_mecanico', 'codigo_imobilizador', 'codigo_radio', 'codigo_alarme', 'pin'];
+
+async function listarSenhasManuais(connection, { chassi, codigoServico, senhaId }) {
+  const normalizado = normalizarChassi(chassi);
+  if (!normalizado) return [];
+  const gm = codigoServico === 'GM_SENHA';
+  const invertido = [...normalizado].reverse().join('');
+  const final8 = invertido.slice(0, 8);
+  const filtroChassi = gm && normalizado.length === 8
+    ? 'bs.chassi_invertido LIKE ?'
+    : gm ? 'bs.chassi_invertido IN (?, ?)' : 'bs.chassi_invertido = ?';
+  const parametros = [codigoServico, ...(gm && normalizado.length > 8
+    ? [invertido, final8] : [gm ? invertido + '%' : invertido])];
+  if (senhaId) parametros.push(senhaId);
+  const codigos = CAMPOS_SENHA.map(campo =>
+    `COALESCE(NULLIF(TRIM(bs.${campo}_alterado), ''), NULLIF(TRIM(bs.${campo}), ''))`
+  );
+  const [registros] = await connection.query(
+    `SELECT bs.id, bs.chassi, bs.marca, bs.modelo, bs.ano_inicio, bs.ano_fim,
+            bs.origem_id, bs.fornecedor_id, bs.confiabilidade, bs.atualizado_em,
+            ${codigos.map((codigo, i) => `${codigo} AS ${CAMPOS_SENHA[i]}`).join(', ')}
+       FROM banco_senhas bs
+      WHERE bs.ativo = 1 AND bs.tipo = ? AND ${filtroChassi}
+        AND COALESCE(${codigos.join(', ')}) IS NOT NULL
+        ${senhaId ? 'AND bs.id = ?' : ''}
+      ORDER BY bs.atualizado_em DESC, bs.id DESC
+      LIMIT ${senhaId ? '1 FOR SHARE' : '51'}`,
+    parametros
+  );
+  return registros;
+}
+
+async function consultarSenhaManual(connection, entrada) {
+  const registros = await listarSenhasManuais(connection, entrada);
+  if (!registros.length) return { status: 'NAO_ENCONTRADO' };
+  if (new Set(registros.map(assinatura)).size > 1 || registros.length > 50) {
+    return { status: 'CONFLITO' };
+  }
+  const [senha] = registros;
+  return { status: 'ENCONTRADO', origem: 'BANCO_PROPRIO', final8: senha.chassi.slice(-8), senha };
+}
+
+module.exports = {
+  buscarSenhaNoBanco, existeChassiNoBanco, listarSenhasManuais, consultarSenhaManual, normalizarChassi
+};

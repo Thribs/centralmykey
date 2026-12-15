@@ -1,6 +1,7 @@
 'use strict';
 
 const { acertoPendente, MENSAGEM_ACERTO } = require('./acerto-senha-pedido');
+const { consultarSenhaManual } = require('./consulta-banco-senhas');
 const { buscarSenhaFonteVerdade } = require('./consulta-api-joelpires');
 const {
   agendarConsultaFornecedor
@@ -39,13 +40,17 @@ module.exports = async function processarPedidoPago(connection, pedidoId, usuari
   const somenteCache = campos?.reaproveitar_senha === true;
   const acerto = acertoPendente(campos);
   if (acerto && novaConsulta) return { status: pedido.status, mensagem: MENSAGEM_ACERTO, nova_consulta: true };
-  const consulta = acerto ? { status: 'NAO_ENCONTRADO' } : await buscarSenhaFonteVerdade(connection, {
+  const entradaConsulta = {
     chassi: pedido.chassi,
     codigoServico: pedido.codigo_servico,
     marca: pedido.codigo_servico === 'GM_SENHA' ? 'GM' : (pedido.marca || pedido.marca_servico),
     modelo: pedido.modelo,
-    ano: pedido.ano
-  }, { somenteCache, senhaId: campos?.banco_senha_id });
+    ano: pedido.ano,
+    senhaId: campos?.banco_senha_id
+  };
+  const consulta = acerto ? { status: 'NAO_ENCONTRADO' }
+    : somenteCache ? await consultarSenhaManual(connection, entradaConsulta)
+      : await buscarSenhaFonteVerdade(connection, entradaConsulta);
 
   if (novaConsulta && consulta.status !== 'ENCONTRADO') {
     const motivos = {
@@ -101,11 +106,14 @@ module.exports = async function processarPedidoPago(connection, pedidoId, usuari
 
   if (consulta.status === 'ENCONTRADO') {
     const senha = consulta.senha;
-    const [origens] = await connection.query(
-      `SELECT id FROM origens_senha WHERE codigo='API' AND ativo=1 LIMIT 1`
-    );
-    if (!origens.length) throw new Error('Origem API nao configurada');
-    const origemAtendimentoId = origens[0].id;
+    let origemAtendimentoId = senha.origem_id;
+    if (!somenteCache) {
+      const [origens] = await connection.query(
+        `SELECT id FROM origens_senha WHERE codigo='API' AND ativo=1 LIMIT 1`
+      );
+      if (!origens.length) throw new Error('Origem API nao configurada');
+      origemAtendimentoId = origens[0].id;
+    }
     await connection.query(
       `UPDATE banco_senhas SET quantidade_usos=quantidade_usos+1 WHERE id=?`, [senha.id]
     );
@@ -144,7 +152,7 @@ module.exports = async function processarPedidoPago(connection, pedidoId, usuari
       usuarioId
     });
     await registrarHistorico(connection, pedido.id, usuarioId, 'PROCESSADO_APOS_PAGAMENTO',
-      'Senha localizada pela API Joel Pires apos pagamento',
+      somenteCache ? 'Senha reaproveitada do Banco de senhas após pagamento' : 'Senha localizada pela API Joel Pires apos pagamento',
       { status: 'CONCLUIDO', origem: consulta.origem, banco_senha_id: senha.id,
         contingencia: Boolean(consulta.contingencia),
         entrega_id: entrega?.id ?? null, entrega_status: entrega?.status ?? null });

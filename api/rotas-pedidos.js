@@ -7,10 +7,12 @@ const { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, va
 const {
   buscarSenhaNoBanco,
   existeChassiNoBanco,
+  listarSenhasManuais,
+  consultarSenhaManual,
   normalizarChassi
 } = require('./consulta-banco-senhas');
 const {
-  buscarSenhaFonteVerdade, listarSenhasReaproveitaveis
+  buscarSenhaFonteVerdade
 } = require('./consulta-api-joelpires');
 const processarPedidoPago = require('./processar-pedido-pago');
 const {
@@ -507,13 +509,17 @@ let origemNome = null;
 // --------------------------------------------------------
 
 const acerto = acertoPendente(campos);
-const consultaBanco = acerto ? { status: 'NAO_ENCONTRADO' } : await buscarSenhaFonteVerdade(connection, {
+const entradaConsulta = {
   chassi: chassiNormalizado,
   codigoServico: servico.codigo,
   marca: servico.codigo === 'GM_SENHA' ? 'GM' : (marca || servico.marca),
   modelo,
-  ano
-}, { somenteCache: campos.reaproveitar_senha === true, senhaId: campos.banco_senha_id });
+  ano,
+  senhaId: campos.banco_senha_id
+};
+const consultaBanco = acerto ? { status: 'NAO_ENCONTRADO' }
+  : campos.reaproveitar_senha ? await consultarSenhaManual(connection, entradaConsulta)
+    : await buscarSenhaFonteVerdade(connection, entradaConsulta);
 if (campos.reaproveitar_senha && consultaBanco.status !== 'ENCONTRADO') {
   await connection.rollback();
   return res.status(409).json({ ok: false, error: 'A senha para reaproveitamento não está mais disponível.' });
@@ -541,14 +547,15 @@ const statusPedidoCriado = bancoProprio.length
 if (bancoProprio.length) {
 
   bancoSenhaId = bancoProprio[0].id;
-  const [origensBanco] = await connection.query(
-    `SELECT id FROM origens_senha
-     WHERE codigo = 'API' AND ativo = 1 LIMIT 1`
-  );
-  if (!origensBanco.length) {
-    throw new Error('Origem API nao configurada');
+  if (campos.reaproveitar_senha) {
+    origemId = bancoProprio[0].origem_id;
+  } else {
+    const [origensBanco] = await connection.query(
+      `SELECT id FROM origens_senha WHERE codigo = 'API' AND ativo = 1 LIMIT 1`
+    );
+    if (!origensBanco.length) throw new Error('Origem API nao configurada');
+    origemId = origensBanco[0].id;
   }
-  origemId = origensBanco[0].id;
   origemNome = consultaBanco.origem;
   custo = 0;
 
@@ -2142,9 +2149,7 @@ if (bancoProprio.length) {
         ok: true, disponivel: false, chassi_no_banco: chassiNoBanco, opcoes: [], divergencia_marca: divergencia
       });
     }
-    const registros = await listarSenhasReaproveitaveis(pool, {
-      chassi, codigoServico: servico.codigo, marca: servico.codigo === 'GM_SENHA' ? 'GM' : (servico.marca || req.body.marca)
-    });
+    const registros = await listarSenhasManuais(pool, { chassi, codigoServico: servico.codigo });
     const disponivel = registros.length > 0;
     const chassiNoBanco = disponivel || await existeChassiNoBanco(pool, { chassi, codigoServico: servico.codigo });
     return res.json({

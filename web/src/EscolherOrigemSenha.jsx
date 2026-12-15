@@ -1,9 +1,4 @@
-const MOTIVOS_COMPRA = {
-  DADOS_INCORRETOS: 'Senha ou dados incorretos',
-  SENHA_INCOMPLETA: 'Senha incompleta',
-  SENHAS_DIVERGENTES: 'Registros divergentes',
-  OUTRO: 'Outro motivo'
-};
+import { MOTIVOS as MOTIVOS_COMPRA } from './reaproveitamento-pedido';
 
 export default function EscolherOrigemSenha({
   modo, aoEscolherModo, opcoes, muitosResultados, senhaId, aoEscolherSenha,
@@ -16,7 +11,7 @@ export default function EscolherOrigemSenha({
         <label className="order-reuse-check">
           <input type="radio" name="origem_senha" checked={modo === 'REAPROVEITAR'}
             onChange={() => aoEscolherModo('REAPROVEITAR')} />
-          <span>Reaproveitar senha do banco</span>
+          <span>Quero seguir com a senha reaproveitada</span>
         </label>
         <label className="order-reuse-check">
           <input type="radio" name="origem_senha" checked={modo === 'COMPRAR'}

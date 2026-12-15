@@ -3238,3 +3238,38 @@ test('novo pedido avisa sobre chassi cadastrado sem oferecer reaproveitamento', 
   await resposta;
   await expect(aviso).toHaveCount(0);
 });
+
+test('novo pedido permite reaproveitar ou justificar a compra com o senheiro', async ({ page }) => {
+  const chassi = '9BG000000AB123456';
+  await prepararPagina(page, async (route, url) => {
+    if (url.pathname === '/api/servicos') {
+      await json(route, { ok: true, dados: [
+        { id: 1, nome: 'Senha GM', codigo: 'GM_SENHA', categoria: 'SENHA', ativo: 1 }
+      ] });
+      return true;
+    }
+    if (url.pathname === '/api/pedidos/disponibilidade-senha') {
+      await json(route, { ok: true, chassi_no_banco: true, disponivel: true,
+        opcoes: [{ id: 1, chassi, marca: 'GM', modelo: 'Modelo de teste', ano: 2020 }] });
+      return true;
+    }
+    return false;
+  });
+  await page.goto('/');
+  await page.getByRole('navigation').getByRole('button', { name: 'Pedido', exact: true }).click();
+  await page.getByRole('button', { name: 'Novo pedido' }).click();
+  const modal = page.getByRole('dialog', { name: 'Novo pedido' });
+  await modal.getByLabel('Serviço').selectOption('1');
+  await modal.getByRole('textbox', { name: 'Chassi' }).fill(chassi);
+  await expect(modal.getByText('Senha em banco de dados', { exact: true })).toBeVisible();
+  await modal.getByRole('radio', { name: 'Quero seguir com a senha reaproveitada' }).check();
+  await expect(modal.getByLabel('Modelo')).toHaveValue('Modelo de teste');
+  await expect(modal.getByLabel('Senheiro', { exact: true })).toHaveCount(0);
+
+  await modal.getByRole('radio', { name: 'Comprar com o senheiro' }).check();
+  const motivo = modal.getByLabel('Motivo da solicitação');
+  await expect(motivo).toBeVisible();
+  await expect(motivo.locator('option')).toHaveCount(6);
+  await motivo.selectOption('OUTRO');
+  await expect(modal.getByLabel('Descreva o motivo')).toHaveAttribute('required', '');
+});
