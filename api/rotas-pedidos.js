@@ -6,6 +6,7 @@ const { configuracao: configuracaoComunicacoes } = require('./processar-comunica
 const { registrarRotasCamposPedido, resolverCamposPedido, gravarCamposPedido, validarDadosObrigatoriosSenha, verificarDivergenciaMarcaChassi, verificarMarcaSenha } = require('./campos-pedido');
 const {
   buscarSenhaNoBanco,
+  existeChassiNoBanco,
   normalizarChassi
 } = require('./consulta-banco-senhas');
 const {
@@ -2124,20 +2125,30 @@ if (bancoProprio.length) {
       return res.json({ ok: true, disponivel: false });
     }
     const [[servico]] = await pool.query(
-      "SELECT codigo, marca FROM servicos WHERE id = ? AND ativo = 1 AND categoria = 'SENHA'", [servicoId]
+      "SELECT codigo, marca, categoria, exige_chassi FROM servicos WHERE id = ? AND ativo = 1", [servicoId]
     );
     if (!servico || (servico.codigo === 'GM_SENHA' && ![8, 17].includes(chassi.length))) {
       return res.json({ ok: true, disponivel: false });
     }
+    if (servico.categoria !== 'SENHA') {
+      const chassiNoBanco = Boolean(Number(servico.exige_chassi)) &&
+        await existeChassiNoBanco(pool, { chassi, codigoServico: servico.codigo });
+      return res.json({ ok: true, disponivel: false, chassi_no_banco: chassiNoBanco });
+    }
     const divergencia = await verificarDivergenciaMarcaChassi(pool, servico, chassi, req.body?.marca);
     if (divergencia) {
-      return res.json({ ok: true, disponivel: false, opcoes: [], divergencia_marca: divergencia });
+      const chassiNoBanco = await existeChassiNoBanco(pool, { chassi, codigoServico: servico.codigo });
+      return res.json({
+        ok: true, disponivel: false, chassi_no_banco: chassiNoBanco, opcoes: [], divergencia_marca: divergencia
+      });
     }
     const registros = await listarSenhasReaproveitaveis(pool, {
       chassi, codigoServico: servico.codigo, marca: servico.codigo === 'GM_SENHA' ? 'GM' : (servico.marca || req.body.marca)
     });
+    const disponivel = registros.length > 0;
+    const chassiNoBanco = disponivel || await existeChassiNoBanco(pool, { chassi, codigoServico: servico.codigo });
     return res.json({
-      ok: true, disponivel: registros.length > 0, muitos_resultados: registros.length > 50,
+      ok: true, disponivel, chassi_no_banco: chassiNoBanco, muitos_resultados: registros.length > 50,
       opcoes: registros.slice(0, 50).map(({ id, chassi, marca, modelo, ano_inicio, ano_fim, atualizado_em }) => ({
         id, chassi, marca, modelo, ano: ano_inicio === ano_fim || !ano_fim ? ano_inicio : null, atualizado_em
       }))

@@ -344,9 +344,9 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
   const exigeChassi = pedidoDeSenha || Boolean(Number(servicoSelecionado?.exige_chassi));
   const chassi = formulario.chassi.trim().replace(/[^a-z0-9]/gi, '');
   const comprimentoGmValido = [8, 17].includes(chassi.length);
-  const { emBanco, consultando, erroConsulta, opcoes, divergenciaMarca, muitosResultados, atualizarDisponibilidade } = useDisponibilidadeSenha(token, {
+  const { emBanco, chassiNoBanco, consultando, erroConsulta, opcoes, divergenciaMarca, muitosResultados, atualizarDisponibilidade } = useDisponibilidadeSenha(token, {
     servicoId: formulario.servico_id, chassi, marca: formulario.marca.trim(),
-    habilitado: pedidoDeSenha && chassi.length >= 8 &&
+    habilitado: exigeChassi && chassi.length >= 8 &&
       (servicoSelecionado.codigo !== 'GM_SENHA' || comprimentoGmValido)
   });
   useEffect(() => {
@@ -827,6 +827,12 @@ export default function NovoPedido({ token, permissoes = [], edicao, aoFechar, a
                       justificativa={reaproveitamento} aoJustificar={setReaproveitamento}
                       campoSenheiro={seletorOperacional('senheiro', 'Senheiro', true)}
                       podeEditarBanco={permissoes.some(item => item.codigo === 'BANCO_SENHAS' && Number(item.editar) === 1 && Number(item.aprovar) === 1)} />
+                  )}
+                  {chassiNoBanco && !emBanco && (
+                    <p role="status">
+                      <strong className="order-senha-em-banco">CHASSI JÁ CADASTRADO NO BANCO DE SENHAS.</strong>
+                      {pedidoDeSenha && ' Senha indisponível para reaproveitamento.'}
+                    </p>
                   )}
                   {!mostraEscolhaSenha && seletorOperacional('senheiro', pedidoDeSenha ? 'Senheiro *' : 'Senheiro', pedidoDeSenha)}
                 </section>}

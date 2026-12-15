@@ -86,4 +86,17 @@ async function buscarSenhaNoBanco(connection, { chassi, codigoServico }) {
   };
 }
 
-module.exports = { buscarSenhaNoBanco, normalizarChassi };
+async function existeChassiNoBanco(connection, { chassi, codigoServico }) {
+  const invertido = [...chassi].reverse().join('');
+  const buscarFinalGm = codigoServico === 'GM_SENHA' && chassi.length === 8;
+  const [[registro]] = await connection.query(
+    `SELECT 1 AS encontrado
+       FROM banco_senhas
+      WHERE ativo = 1 AND chassi_invertido ${buscarFinalGm ? 'LIKE ?' : '= ?'}
+      LIMIT 1`,
+    [buscarFinalGm ? `${invertido}%` : invertido]
+  );
+  return Boolean(registro);
+}
+
+module.exports = { buscarSenhaNoBanco, existeChassiNoBanco, normalizarChassi };

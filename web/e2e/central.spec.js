@@ -3200,3 +3200,41 @@ test('consulta de placa recupera histórico e desbloqueia a tela após falha', a
   await expect(progresso).toHaveCount(0);
   await expect(placa).toBeEnabled();
 });
+
+test('novo pedido avisa sobre chassi cadastrado sem oferecer reaproveitamento', async ({ page }) => {
+  await prepararPagina(page, async (route, url) => {
+    if (url.pathname === '/api/servicos') {
+      await json(route, { ok: true, dados: [
+        { id: 1, nome: 'Senha GM', codigo: 'GM_SENHA', categoria: 'SENHA', ativo: 1 }
+      ] });
+      return true;
+    }
+    if (url.pathname === '/api/pedidos/disponibilidade-senha') {
+      const { chassi } = route.request().postDataJSON();
+      await json(route, { ok: true, chassi_no_banco: chassi === '9BG000000AB123456', disponivel: false });
+      return true;
+    }
+    return false;
+  });
+
+  await page.goto('/');
+  await page.getByRole('navigation').getByRole('button', { name: 'Pedido', exact: true }).click();
+  await page.getByRole('button', { name: 'Novo pedido' }).click();
+  const modal = page.getByRole('dialog', { name: 'Novo pedido' });
+  await modal.locator('select[name="servico_id"]').selectOption('1');
+  const chassi = modal.getByRole('textbox', { name: 'Chassi' });
+  await chassi.fill('9BG000000AB123456');
+  const aviso = modal.getByText('CHASSI JÁ CADASTRADO NO BANCO DE SENHAS.');
+  await expect(aviso).toBeVisible();
+  await expect(modal.getByText('Senha indisponível para reaproveitamento.')).toBeVisible();
+  await expect(modal.getByLabel('Senheiro', { exact: false })).toBeVisible();
+  await expect(modal.getByText('Quero seguir com a senha reaproveitada')).toHaveCount(0);
+
+  const resposta = page.waitForResponse(
+    resposta => resposta.url().endsWith('/api/pedidos/disponibilidade-senha') &&
+      resposta.request().postDataJSON().chassi === '9BG000000AB123457'
+  );
+  await chassi.fill('9BG000000AB123457');
+  await resposta;
+  await expect(aviso).toHaveCount(0);
+});
